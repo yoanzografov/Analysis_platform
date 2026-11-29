@@ -37,6 +37,7 @@ const InvestmentCalculatorModal = lazy(() => import('./components/InvestmentCalc
 const ProfitCalculatorModal = lazy(() => import('./components/ProfitCalculatorModal'));
 const FairValueCalculatorModal = lazy(() => import('./components/FairValueCalculatorModal'));
 const DcfCalculatorModal = lazy(() => import('./components/DcfCalculatorModal'));
+const DividendCalculatorModal = lazy(() => import('./components/DividendCalculatorModal'));
 import StockChecklistModal, { syncChecklistsWithCloud } from './components/StockChecklistModal';
 const FinancialFlagsModal = lazy(() => import('./components/FinancialFlagsModal'));
 const PercentCalculatorModal = lazy(() => import('./components/PercentCalculatorModal'));
@@ -84,7 +85,8 @@ import {
   Scale,
   BarChart2,
   Flame,
-  Search
+  Search,
+  DollarSign
 } from 'lucide-react';
 
 export default function App() {
@@ -155,6 +157,7 @@ export default function App() {
     const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
     return h.includes('percent-calculator') || h.includes('percentage-calculator') || h.includes('pctdifference');
   });
+ const [showDividendCalculatorModal, setShowDividendCalculatorModal] = useState(false);
   const [showRoiCalculatorModal, setShowRoiCalculatorModal] = useState(() => {
     const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
     return h.includes('roi-calculator');
@@ -2314,7 +2317,7 @@ export default function App() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-mono font-bold">
-                  4
+                  5
                 </span>
                 <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-200 shrink-0 ${isSidebarToolsOpen ? 'rotate-180 text-emerald-400' : ''}`} />
               </div>
@@ -2367,6 +2370,18 @@ export default function App() {
                   <span className="flex items-center gap-2">
                     <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                     <span>Сложна Лихва</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowDividendCalculatorModal(true)}
+                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                  title="Отвори Dividend & DRIP Калкулатор (MarketBeat стил)"
+                >
+                  <span className="flex items-center gap-2">
+                    <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Dividend Calculator</span>
                   </span>
                 </button>
               </div>
@@ -3237,6 +3252,13 @@ export default function App() {
     onSwitchTab={switchTab}
     onOpenCalendar={() => setShowEconomicCalendarModal(true)}
     onOpenDcf={() => setShowDcfModal(true)}
+  />
+
+  {/* MarketBeat-style Dividend & DRIP Calculator Modal */}
+  <DividendCalculatorModal
+    isOpen={showDividendCalculatorModal}
+    onClose={() => setShowDividendCalculatorModal(false)}
+    stocks={stocks}
   />
   </Suspense>
 
