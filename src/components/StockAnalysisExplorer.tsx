@@ -3114,8 +3114,23 @@ export default function StockAnalysisExplorer({
                             </div>
                             <div className="flex justify-between items-center px-3.5 py-2 hover:bg-accent/30 transition-colors">
                               <div className="flex flex-col">
+                                <span className="text-ink font-medium">EV / EBIT</span>
+                                <span className="text-[10px] text-ink-faint">EV / Оперативна печалба (EBIT)</span>
+                              </div>
+                              <span className="font-bold font-mono text-ink">
+                                {(() => {
+                                  const ebitTtm = financialStatementsBundle.income?.rows?.find(r => r.key === 'ebit')?.values?.['TTM'];
+                                  const ev = data.statistics.enterpriseValue;
+                                  return typeof ebitTtm === 'number' && ebitTtm > 0 && typeof ev === 'number' && ev > 0
+                                    ? formatStatRatio(ev / ebitTtm)
+                                    : '—';
+                                })()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center px-3.5 py-2 hover:bg-accent/30 transition-colors">
+                              <div className="flex flex-col">
                                 <span className="text-ink font-medium">EV / EBITDA</span>
-                                <span className="text-[10px] text-ink-faint">EV / Оперативна печалба</span>
+                                <span className="text-[10px] text-ink-faint">EV / Печалба преди амортизации</span>
                               </div>
                               <span className="font-bold font-mono text-ink">{formatStatRatio(data.statistics.evToEbitda)}</span>
                             </div>

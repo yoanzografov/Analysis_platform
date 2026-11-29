@@ -306,7 +306,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
       const revRow: FinancialStatementRow = { name: 'Revenue', key: 'revenue', isBold: true, format: 'currency', values: { 'TTM': 302970000000, '2026': 215938000000, '2025': 130497000000, '2024': 60922000000, '2023': 26974000000, '2022': 26914000000, '2021': 16675000000, '2020': 10918000000, '2019': 11716000000, '2018': 9714000000, '2017': 6910000000 } };
       const gpRow: FinancialStatementRow = { name: 'Gross Profit', key: 'gross_profit', isBold: true, format: 'currency', values: { 'TTM': 226241000000, '2026': 153463000000, '2025': 97858000000, '2024': 44301000000, '2023': 15356000000, '2022': 17475000000, '2021': 10396000000, '2020': 6704000000, '2019': 7171000000, '2018': 5818000000, '2017': 4063000000 } };
       const opExpRow: FinancialStatementRow = { name: 'Total Operating Expenses', key: 'total_op_exp', isBold: true, format: 'currency', values: { 'TTM': 28662000000, '2026': 23076000000, '2025': 16405000000, '2024': 11329000000, '2023': 9779000000, '2022': 7434000000, '2021': 5864000000, '2020': 3858000000, '2019': 3367000000, '2018': 2608000000, '2017': 2129000000 } };
-      const ebitRow: FinancialStatementRow = { name: 'Operating Income (EBIT)', key: 'ebit', isBold: true, format: 'currency', values: { 'TTM': 197579000000, '2026': 130387000000, '2025': 81453000000, '2024': 32972000000, '2023': 5577000000, '2022': 10041000000, '2021': 4532000000, '2020': 2846000000, '2019': 3804000000, '2018': 3210000000, '2017': 1934000000 } };
+      const ebitRow: FinancialStatementRow = { name: 'EBIT', key: 'ebit', isBold: true, format: 'currency', values: { 'TTM': 197579000000, '2026': 130387000000, '2025': 81453000000, '2024': 32972000000, '2023': 5577000000, '2022': 10041000000, '2021': 4532000000, '2020': 2846000000, '2019': 3804000000, '2018': 3210000000, '2017': 1934000000 } };
       const ebtRow: FinancialStatementRow = { name: 'Pretax Income (EBT)', key: 'ebt', isBold: true, format: 'currency', values: { 'TTM': 229743000000, '2026': 141450000000, '2025': 84026000000, '2024': 33818000000, '2023': 4181000000, '2022': 10210000000, '2021': 4412000000, '2020': 2801000000, '2019': 3896000000, '2018': 3210000000, '2017': 1934000000 } };
       const niRow: FinancialStatementRow = { name: 'Net Income', key: 'net_income', isBold: true, format: 'currency', values: { 'TTM': 192880000000, '2026': 120067000000, '2025': 72880000000, '2024': 29760000000, '2023': 4368000000, '2022': 9752000000, '2021': 4332000000, '2020': 2796000000, '2019': 4141000000, '2018': 3047000000, '2017': 1666000000 } };
       const sharesRow: FinancialStatementRow = { name: 'Shares Outstanding (Diluted)', key: 'shares_diluted', indent: 1, format: 'number', values: { 'TTM': 24750000000, '2026': 24650000000, '2025': 24500000000, '2024': 24640000000, '2023': 24870000000, '2022': 25050000000, '2021': 25100000000, '2020': 25150000000, '2019': 25200000000, '2018': 25250000000, '2017': 25300000000 } };
@@ -328,7 +328,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
         createGrowthRow(periods, opExpRow, 'Operating Expenses Growth (YoY)'),
         
         ebitRow,
-        createGrowthRow(periods, ebitRow, 'Operating Income Growth (YoY)', '_growth', { 'TTM': 118.5 }),
+        createGrowthRow(periods, ebitRow, 'EBIT Growth (YoY)', '_growth', { 'TTM': 118.5 }),
         { name: 'Operating Margin', key: 'oper_margin', indent: 1, format: 'percent', values: { 'TTM': 65.2, '2026': 60.4, '2025': 62.4, '2024': 54.1, '2023': 20.7, '2022': 37.3, '2021': 27.2, '2020': 26.1, '2019': 32.5, '2018': 33.0, '2017': 28.0 } },
         { name: 'Interest Expense / (Income)', key: 'interest_exp', indent: 1, format: 'currency', values: { 'TTM': -464000000, '2026': -259000000, '2025': -247000000, '2024': -257000000, '2023': -262000000, '2022': 236000000, '2021': 184000000, '2020': 58000000, '2019': 62000000, '2018': 61000000, '2017': 59000000 } },
         ebtRow,
@@ -352,7 +352,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
       const revRow: FinancialStatementRow = { name: 'Revenue', key: 'revenue', isBold: true, format: 'currency', values: { 'Q3 2026': 35082000000, 'Q2 2026': 30040000000, 'Q1 2026': 26044000000, 'Q4 2025': 22103000000, 'Q3 2025': 18120000000, 'Q2 2025': 13507000000, 'Q1 2025': 7192000000, 'Q4 2024': 6051000000 } };
       const gpRow: FinancialStatementRow = { name: 'Gross Profit', key: 'gross_profit', isBold: true, format: 'currency', values: { 'Q3 2026': 26312000000, 'Q2 2026': 22560000000, 'Q1 2026': 20544000000, 'Q4 2025': 16803000000, 'Q3 2025': 13400000000, 'Q2 2025': 9467000000, 'Q1 2025': 4652000000, 'Q4 2024': 3831000000 } };
       const opExpRow: FinancialStatementRow = { name: 'Total Operating Expenses', key: 'total_op_exp', isBold: true, format: 'currency', values: { 'Q3 2026': 4590000000, 'Q2 2026': 4140000000, 'Q1 2026': 3630000000, 'Q4 2025': 3290000000, 'Q3 2025': 2980000000, 'Q2 2025': 2660000000, 'Q1 2025': 2400000000, 'Q4 2024': 2570000000 } };
-      const ebitRow: FinancialStatementRow = { name: 'Operating Income (EBIT)', key: 'ebit', isBold: true, format: 'currency', values: { 'Q3 2026': 21722000000, 'Q2 2026': 18420000000, 'Q1 2026': 16914000000, 'Q4 2025': 13513000000, 'Q3 2025': 10420000000, 'Q2 2025': 6807000000, 'Q1 2025': 2252000000, 'Q4 2024': 1261000000 } };
+      const ebitRow: FinancialStatementRow = { name: 'EBIT', key: 'ebit', isBold: true, format: 'currency', values: { 'Q3 2026': 21722000000, 'Q2 2026': 18420000000, 'Q1 2026': 16914000000, 'Q4 2025': 13513000000, 'Q3 2025': 10420000000, 'Q2 2025': 6807000000, 'Q1 2025': 2252000000, 'Q4 2024': 1261000000 } };
       const niRow: FinancialStatementRow = { name: 'Net Income', key: 'net_income', isBold: true, format: 'currency', values: { 'Q3 2026': 19309000000, 'Q2 2026': 16599000000, 'Q1 2026': 14881000000, 'Q4 2025': 12285000000, 'Q3 2025': 9243000000, 'Q2 2025': 6188000000, 'Q1 2025': 2043000000, 'Q4 2024': 1414000000 } };
       const epsRow: FinancialStatementRow = { name: 'EPS (Diluted)', key: 'eps_diluted', isBold: true, format: 'currency', values: { 'Q3 2026': 0.78, 'Q2 2026': 0.67, 'Q1 2026': 0.60, 'Q4 2025': 0.49, 'Q3 2025': 0.37, 'Q2 2025': 0.25, 'Q1 2025': 0.08, 'Q4 2024': 0.06 } };
 
@@ -369,7 +369,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
         opExpRow,
         createGrowthRow(periods, opExpRow, 'Operating Expenses Growth (YoY)'),
         ebitRow,
-        createGrowthRow(periods, ebitRow, 'Operating Income Growth (YoY)'),
+        createGrowthRow(periods, ebitRow, 'EBIT Growth (YoY)'),
         { name: 'Operating Margin', key: 'oper_margin', indent: 1, format: 'percent', values: { 'Q3 2026': 61.9, 'Q2 2026': 61.3, 'Q1 2026': 64.9, 'Q4 2025': 61.1, 'Q3 2025': 57.5, 'Q2 2025': 50.4, 'Q1 2025': 31.3, 'Q4 2024': 20.8 } },
         niRow,
         createGrowthRow(periods, niRow, 'Net Income Growth (YoY)'),
@@ -450,7 +450,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
       };
 
       const ebitRow: FinancialStatementRow = { 
-        name: 'Operating Income (EBIT)', 
+        name: 'EBIT', 
         key: 'ebit', 
         isBold: true, 
         format: 'currency', 
@@ -697,7 +697,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
         opExpRow,
         createGrowthRow(periods, opExpRow, 'Operating Expenses Growth (YoY)'),
         ebitRow,
-        createGrowthRow(periods, ebitRow, 'Operating Income Growth (YoY)'),
+        createGrowthRow(periods, ebitRow, 'EBIT Growth (YoY)'),
         { 
           name: 'Operating Margin', 
           key: 'oper_margin', 
@@ -809,7 +809,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
       };
 
       const ebitRow: FinancialStatementRow = { 
-        name: 'Operating Income (EBIT)', 
+        name: 'EBIT', 
         key: 'ebit', 
         isBold: true, 
         format: 'currency', 
@@ -983,7 +983,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
         opExpRow,
         createGrowthRow(periods, opExpRow, 'Operating Expenses Growth (YoY)'),
         ebitRow,
-        createGrowthRow(periods, ebitRow, 'Operating Income Growth (YoY)'),
+        createGrowthRow(periods, ebitRow, 'EBIT Growth (YoY)'),
         { 
           name: 'Operating Margin', 
           key: 'oper_margin', 
@@ -1117,7 +1117,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
       };
 
       const ebitRow: FinancialStatementRow = { 
-        name: 'Operating Income (EBIT)', 
+        name: 'EBIT', 
         key: 'ebit', 
         isBold: true, 
         format: 'currency', 
@@ -1242,7 +1242,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
         opExpRow,
         createGrowthRow(periods, opExpRow, 'Operating Expenses Growth (YoY)'),
         ebitRow,
-        createGrowthRow(periods, ebitRow, 'Operating Income Growth (YoY)'),
+        createGrowthRow(periods, ebitRow, 'EBIT Growth (YoY)'),
         { 
           name: 'Operating Margin', 
           key: 'oper_margin', 
@@ -1334,7 +1334,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
     const revRow = makeRow('Revenue', 'revenue', rev, revFactors, { isBold: true, format: 'currency' });
     const gpRow = makeRow('Gross Profit', 'gross_profit', gp, revFactors, { isBold: true, format: 'currency' });
     const opExpRow = makeRow('Total Operating Expenses', 'total_op_exp', gp - op, revFactors, { isBold: true, format: 'currency' });
-    const ebitRow = makeRow('Operating Income (EBIT)', 'ebit', op, revFactors, { isBold: true, format: 'currency' });
+    const ebitRow = makeRow('EBIT', 'ebit', op, revFactors, { isBold: true, format: 'currency' });
     const ebtRow = makeRow('Pretax Income (EBT)', 'ebt', op * 0.96, revFactors, { isBold: true, format: 'currency' });
     const niRow = makeRow('Net Income', 'net_income', ni, niFactors, { isBold: true, format: 'currency' });
     const sharesRow = makeRow('Shares Outstanding (Diluted)', 'shares_diluted', shares, revFactors.map(() => 1.0), { indent: 1, format: 'number' });
@@ -1366,7 +1366,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
       opExpRow,
       createGrowthRow(periods, opExpRow, 'Operating Expenses Growth (YoY)'),
       ebitRow,
-      createGrowthRow(periods, ebitRow, 'Operating Income Growth (YoY)'),
+      createGrowthRow(periods, ebitRow, 'EBIT Growth (YoY)'),
       {
         name: 'Operating Margin',
         key: 'oper_margin',
@@ -1430,7 +1430,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
     const revRow = makeRow('Revenue', 'revenue', qrev, { isBold: true, format: 'currency' });
     const gpRow = makeRow('Gross Profit', 'gross_profit', qgp, { isBold: true, format: 'currency' });
     const opExpRow = makeRow('Total Operating Expenses', 'total_op_exp', qgp - qop, { isBold: true, format: 'currency' });
-    const ebitRow = makeRow('Operating Income (EBIT)', 'ebit', qop, { isBold: true, format: 'currency' });
+    const ebitRow = makeRow('EBIT', 'ebit', qop, { isBold: true, format: 'currency' });
     const niRow = makeRow('Net Income', 'net_income', qni, { isBold: true, format: 'currency' });
     const epsRow: FinancialStatementRow = {
       name: 'EPS (Diluted)',
@@ -1456,7 +1456,7 @@ export function buildIncomeStatement(params: FinancialBuildParams, freqOrQuarter
       opExpRow,
       createGrowthRow(periods, opExpRow, 'Operating Expenses Growth (YoY)'),
       ebitRow,
-      createGrowthRow(periods, ebitRow, 'Operating Income Growth (YoY)'),
+      createGrowthRow(periods, ebitRow, 'EBIT Growth (YoY)'),
       {
         name: 'Operating Margin',
         key: 'oper_margin',
