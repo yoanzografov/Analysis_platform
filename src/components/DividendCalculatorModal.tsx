@@ -49,6 +49,7 @@ interface YearRow {
   totalValue: number;
   annualDivGross: number;
   annualDivNet: number;
+  cumulativeDivGross: number;
   cumulativeDivNet: number;
   costBasis: number;
   yieldOnCostPct: number;
@@ -377,6 +378,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
     let currentShares = effectiveShares;
     let currentPrice = parsedPrice;
     let costBasis = parsedPrincipal;
+    let cumulativeDivGross = 0;
     let cumulativeDivNet = 0;
     let cashDividends = 0;
 
@@ -386,6 +388,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
       let yearDivGross = 0;
       let yearDivNet = 0;
       let remainingTaxExempt = parsedTaxExempt;
+      const costBasisBeforeEndContrib = costBasis;
 
       for (let p = 1; p <= periods; p++) {
         currentPrice = currentPrice * perPeriodPriceFactor;
@@ -399,6 +402,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
         yearDivGross += grossDiv;
         yearDivNet += netDiv;
+        cumulativeDivGross += grossDiv;
         cumulativeDivNet += netDiv;
 
         if (drip && currentPrice > 0) {
@@ -415,7 +419,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
       const portfolioValue = currentShares * currentPrice;
       const totalValue = portfolioValue + cashDividends;
-      const yieldOnCostPct = costBasis > 0 ? (yearDivGross / costBasis) * 100 : 0;
+      const yieldOnCostPct = costBasisBeforeEndContrib > 0 ? (yearDivGross / costBasisBeforeEndContrib) * 100 : 0;
 
       rows.push({
         year: y,
@@ -426,6 +430,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
         totalValue,
         annualDivGross: yearDivGross,
         annualDivNet: yearDivNet,
+        cumulativeDivGross,
         cumulativeDivNet,
         costBasis,
         yieldOnCostPct,
@@ -827,7 +832,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
               <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
                 <div className="text-[10px] font-black uppercase text-ink-faint">Annual Dividend Income</div>
                 <div className="text-base sm:text-lg font-black font-mono text-emerald-400 mt-1">
-                  {fmtMoney(finalRow.annualDivNet)}
+                  {fmtMoney(finalRow.shares * initialAnnualDivPerShare * Math.pow(1 + parsedDivGrowth, parsedYears))}
+                </div>
+                <div className="text-[10px] font-mono text-ink-faint mt-0.5">
+                  Г{parsedYears} нето: {fmtMoney(finalRow.annualDivNet)}
                 </div>
               </div>
 
@@ -836,7 +844,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
                   Total Dividend Payments Over {parsedYears} Yrs
                 </div>
                 <div className="text-base sm:text-lg font-black font-mono text-indigo-400 mt-1">
-                  {fmtMoney(finalRow.cumulativeDivNet)}
+                  {fmtMoney(finalRow.cumulativeDivGross)}
+                </div>
+                <div className="text-[10px] font-mono text-ink-faint mt-0.5">
+                  Нето: {fmtMoney(finalRow.cumulativeDivNet)}
                 </div>
               </div>
 
