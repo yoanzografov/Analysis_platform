@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { X, Coins, Search, Loader2, RefreshCw, Layers, RotateCcw, BarChart3 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { X, Coins, Search, Loader2, RotateCcw, Calculator, Layers } from 'lucide-react';
 import { Stock } from '../types';
 
 interface Props {
@@ -8,6 +8,7 @@ interface Props {
   stocks?: Stock[];
 }
 
+type InvestmentType = 'portfolio' | 'single-stock';
 type Frequency = 'annually' | 'semi-annually' | 'quarterly' | 'monthly' | 'every-4-weeks' | 'weekly';
 
 const FREQ_PERIODS: Record<Frequency, number> = {
@@ -20,12 +21,12 @@ const FREQ_PERIODS: Record<Frequency, number> = {
 };
 
 const FREQ_LABELS: Record<Frequency, string> = {
-  annually: 'Годишно (1x / год.)',
-  'semi-annually': 'Полугодишно (2x / год.)',
-  quarterly: 'Тримесечно (4x / год.)',
-  monthly: 'Месечно (12x / год.)',
-  'every-4-weeks': 'На всеки 4 седмици (13x / год.)',
-  weekly: 'Седмично (52x / год.)',
+  annually: 'Annually (Годишно)',
+  'semi-annually': 'Semi-Annually (Полугодишно)',
+  quarterly: 'Quarterly (Тримесечно)',
+  monthly: 'Monthly (Месечно)',
+  'every-4-weeks': 'Every Four Weeks (На 4 седмици)',
+  weekly: 'Weekly (Седмично)',
 };
 
 function mapApiFrequency(freqRaw?: string | null): Frequency | null {
@@ -50,14 +51,177 @@ interface YearRow {
   annualDivNet: number;
   cumulativeDivNet: number;
   costBasis: number;
-  principalPart: number;
-  contributionsPart: number;
-  dividendsPart: number;
-  growthPart: number;
   yieldOnCostPct: number;
 }
 
+function SvgLineChart({
+  title,
+  yLabel,
+  color,
+  values,
+  years,
+  formatY,
+  hoveredYear,
+  onHoverYear,
+}: {
+  title: string;
+  yLabel: string;
+  color: string;
+  values: number[];
+  years: number[];
+  formatY: (v: number) => string;
+  hoveredYear: number | null;
+  onHoverYear: (y: number | null) => void;
+}) {
+  const width = 760;
+  const height = 135;
+  const padL = 78;
+  const padR = 115;
+  const padT = 12;
+  const padB = 24;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  const maxVal = Math.max(...values, 0.0001);
+  const minVal = 0;
+  const range = maxVal - minVal || 1;
+
+  const pts = values.map((v, i) => {
+    const x = values.length === 1 ? padL + plotW / 2 : padL + (i / (values.length - 1)) * plotW;
+    const y = padT + plotH - ((v - minVal) / range) * plotH;
+    return { x, y, v, yr: years[i] };
+  });
+
+  const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const yTicks = [0, 0.5, 1].map(t => minVal + t * range);
+  const xStep = years.length <= 12 ? 1 : years.length <= 25 ? 2 : 5;
+
+  const hoveredPt = hoveredYear != null ? pts.find(p => p.yr === hoveredYear) : null;
+
+  return (
+    <div className="w-full overflow-x-auto">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full min-w-[540px] h-auto select-none"
+        onMouseLeave={() => onHoverYear(null)}
+      >
+        {/* Horizontal gridlines + Y labels */}
+        {yTicks.map((tick, idx) => {
+          const yPos = padT + plotH - ((tick - minVal) / range) * plotH;
+          return (
+            <g key={idx}>
+              <line
+                x1={padL}
+                y1={yPos}
+                x2={padL + plotW}
+                y2={yPos}
+                stroke="currentColor"
+                className="text-border/60"
+                strokeWidth="1"
+              />
+              <text
+                x={padL - 8}
+                y={yPos + 3.5}
+                textAnchor="end"
+                className="fill-ink-muted text-[9.5px] font-mono"
+              >
+                {formatY(tick)}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Y-axis vertical title */}
+        <text
+          x={14}
+          y={padT + plotH / 2}
+          textAnchor="middle"
+          transform={`rotate(-90 14 ${padT + plotH / 2})`}
+          className="fill-ink-faint text-[9.5px] font-semibold"
+        >
+          {yLabel}
+        </text>
+
+        {/* X-axis baseline & year ticks */}
+        <line
+          x1={padL}
+          y1={padT + plotH}
+          x2={padL + plotW}
+          y2={padT + plotH}
+          stroke="currentColor"
+          className="text-border"
+          strokeWidth="1"
+        />
+        {pts.map(p => {
+          const show = p.yr === 1 || p.yr === years[years.length - 1] || p.yr % xStep === 0;
+          if (!show) return null;
+          return (
+            <text
+              key={p.yr}
+              x={p.x}
+              y={padT + plotH + 14}
+              textAnchor="middle"
+              className="fill-ink-muted text-[9.5px] font-mono"
+            >
+              {p.yr}
+            </text>
+          );
+        })}
+
+        {/* Line Path */}
+        {pts.length > 0 && (
+          <path d={pathD} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+
+        {/* Hovered indicator */}
+        {hoveredPt && (
+          <g>
+            <line
+              x1={hoveredPt.x}
+              y1={padT}
+              x2={hoveredPt.x}
+              y2={padT + plotH}
+              stroke={color}
+              strokeOpacity="0.45"
+              strokeDasharray="3 3"
+              strokeWidth="1"
+            />
+            <circle cx={hoveredPt.x} cy={hoveredPt.y} r="4" fill={color} stroke="#0f172a" strokeWidth="1.5" />
+          </g>
+        )}
+
+        {/* Invisible hover columns for smooth scrubbing */}
+        {pts.map((p, idx) => {
+          const colW = plotW / Math.max(pts.length, 1);
+          return (
+            <rect
+              key={idx}
+              x={p.x - colW / 2}
+              y={padT}
+              width={colW}
+              height={plotH}
+              fill="transparent"
+              className="cursor-crosshair"
+              onMouseEnter={() => onHoverYear(p.yr)}
+            />
+          );
+        })}
+
+        {/* Right-side Legend (1:1 MarketBeat placement) */}
+        <g transform={`translate(${padL + plotW + 14}, ${padT + 14})`}>
+          <line x1="0" y1="0" x2="14" y2="0" stroke={color} strokeWidth="2.4" />
+          <text x="19" y="3.5" className="fill-ink text-[10px] font-bold">
+            {title}
+          </text>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }: Props) {
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+
   const [tickerQuery, setTickerQuery] = useState('');
   const [activeTicker, setActiveTicker] = useState('');
   const [activeName, setActiveName] = useState('');
@@ -68,17 +232,23 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
   const [lookupError, setLookupError] = useState('');
   const [hoveredYear, setHoveredYear] = useState<number | null>(null);
 
-  // MarketBeat-order inputs (all user-editable; zero fabricated values on lookup)
+  // MarketBeat exact fields & defaults
+  const [investmentType, setInvestmentType] = useState<InvestmentType>('portfolio');
+  const [startingPrincipal, setStartingPrincipal] = useState<string>('100000');
   const [sharePrice, setSharePrice] = useState<string>('100');
-  const [shares, setShares] = useState<string>('100');
-  const [years, setYears] = useState<string>('10');
-  const [divYieldPct, setDivYieldPct] = useState<string>('3.5');
-  const [frequency, setFrequency] = useState<Frequency>('quarterly');
-  const [divGrowthPct, setDivGrowthPct] = useState<string>('5');
-  const [priceGrowthPct, setPriceGrowthPct] = useState<string>('6');
-  const [annualContrib, setAnnualContrib] = useState<string>('0');
-  const [taxRatePct, setTaxRatePct] = useState<string>('10');
+  const [shares, setShares] = useState<string>('1000');
+  const [divYieldPct, setDivYieldPct] = useState<string>('5');
+
+  const [frequency, setFrequency] = useState<Frequency>('annually');
+  const [annualContrib, setAnnualContrib] = useState<string>('20000');
+  const [divGrowthPct, setDivGrowthPct] = useState<string>('3');
+
   const [drip, setDrip] = useState<boolean>(true);
+  const [taxRatePct, setTaxRatePct] = useState<string>('15');
+  const [priceGrowthPct, setPriceGrowthPct] = useState<string>('3');
+
+  const [taxExemptAnnual, setTaxExemptAnnual] = useState<string>('0');
+  const [years, setYears] = useState<string>('20');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -97,16 +267,19 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
     setApiDivGrowth1Y(null);
     setApiFreqLabel('');
     setLookupError('');
+    setInvestmentType('portfolio');
+    setStartingPrincipal('100000');
     setSharePrice('100');
-    setShares('100');
-    setYears('10');
-    setDivYieldPct('3.5');
-    setFrequency('quarterly');
-    setDivGrowthPct('5');
-    setPriceGrowthPct('6');
-    setAnnualContrib('0');
-    setTaxRatePct('10');
+    setShares('1000');
+    setDivYieldPct('5');
+    setFrequency('annually');
+    setAnnualContrib('20000');
+    setDivGrowthPct('3');
     setDrip(true);
+    setTaxRatePct('15');
+    setPriceGrowthPct('3');
+    setTaxExemptAnnual('0');
+    setYears('20');
   };
 
   const loadTickerData = async (raw: string) => {
@@ -151,9 +324,9 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
         setFrequency(mappedFreq);
       }
 
-      const curInv = (parseFloat(sharePrice) || 0) * (parseFloat(shares) || 0);
-      if (curInv > 0) {
-        setShares((curInv / px).toFixed(2));
+      const principal = Math.max(0, parseFloat(startingPrincipal) || 0);
+      if (principal > 0) {
+        setShares((principal / px).toFixed(2));
       }
     } catch (err: any) {
       setLookupError(err?.message || 'Неуспешно зареждане на тикера.');
@@ -173,21 +346,27 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             ? '¥'
             : '$';
 
-  const parsedPrice = Math.max(0, parseFloat(sharePrice) || 0);
+  const parsedPrice = Math.max(0.01, parseFloat(sharePrice) || 100);
   const parsedShares = Math.max(0, parseFloat(shares) || 0);
+  const parsedPrincipal =
+    investmentType === 'single-stock'
+      ? parsedPrice * parsedShares
+      : Math.max(0, parseFloat(startingPrincipal) || 0);
+  const effectiveShares = investmentType === 'single-stock' ? parsedShares : parsedPrincipal / parsedPrice;
+
   const parsedYears = Math.max(1, Math.min(50, Math.round(parseFloat(years) || 1)));
   const parsedYield = Math.max(0, parseFloat(divYieldPct) || 0) / 100;
   const parsedDivGrowth = (parseFloat(divGrowthPct) || 0) / 100;
   const parsedPriceGrowth = (parseFloat(priceGrowthPct) || 0) / 100;
   const parsedContrib = Math.max(0, parseFloat(annualContrib) || 0);
   const parsedTax = Math.max(0, Math.min(100, parseFloat(taxRatePct) || 0)) / 100;
+  const parsedTaxExempt = Math.max(0, parseFloat(taxExemptAnnual) || 0);
 
-  const initialInvestment = parsedPrice * parsedShares;
   const initialAnnualDivPerShare = parsedPrice * parsedYield;
 
   const simulation = useMemo(() => {
     const rows: YearRow[] = [];
-    if (parsedPrice <= 0 || parsedShares <= 0) {
+    if (parsedPrincipal <= 0) {
       return { rows, finalRow: null };
     }
 
@@ -195,10 +374,9 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
     const perPeriodPriceFactor = Math.pow(1 + parsedPriceGrowth, 1 / periods);
     const contribPerPeriod = parsedContrib / periods;
 
-    let currentShares = parsedShares;
+    let currentShares = effectiveShares;
     let currentPrice = parsedPrice;
-    let costBasis = initialInvestment;
-    let totalContribs = 0;
+    let costBasis = parsedPrincipal;
     let cumulativeDivNet = 0;
     let cashDividends = 0;
 
@@ -207,11 +385,18 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
       const dpsPerPeriod = annualDpsForYear / periods;
       let yearDivGross = 0;
       let yearDivNet = 0;
+      let remainingTaxExempt = parsedTaxExempt;
 
       for (let p = 1; p <= periods; p++) {
         currentPrice = currentPrice * perPeriodPriceFactor;
         const grossDiv = currentShares * dpsPerPeriod;
-        const netDiv = grossDiv * (1 - parsedTax);
+
+        // Apply annual tax-exempt dividend income allowance first
+        const exemptPart = Math.min(grossDiv, remainingTaxExempt);
+        remainingTaxExempt = Math.max(0, remainingTaxExempt - exemptPart);
+        const taxablePart = Math.max(0, grossDiv - exemptPart);
+        const netDiv = exemptPart + taxablePart * (1 - parsedTax);
+
         yearDivGross += grossDiv;
         yearDivNet += netDiv;
         cumulativeDivNet += netDiv;
@@ -225,18 +410,12 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
         if (contribPerPeriod > 0 && currentPrice > 0) {
           currentShares += contribPerPeriod / currentPrice;
           costBasis += contribPerPeriod;
-          totalContribs += contribPerPeriod;
         }
       }
 
       const portfolioValue = currentShares * currentPrice;
       const totalValue = portfolioValue + cashDividends;
       const yieldOnCostPct = costBasis > 0 ? (yearDivGross / costBasis) * 100 : 0;
-
-      const principalPart = initialInvestment;
-      const contributionsPart = totalContribs;
-      const dividendsPart = cumulativeDivNet;
-      const growthPart = Math.max(0, totalValue - principalPart - contributionsPart - dividendsPart);
 
       rows.push({
         year: y,
@@ -249,10 +428,6 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
         annualDivNet: yearDivNet,
         cumulativeDivNet,
         costBasis,
-        principalPart,
-        contributionsPart,
-        dividendsPart,
-        growthPart,
         yieldOnCostPct,
       });
     }
@@ -262,16 +437,17 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
       finalRow: rows.length > 0 ? rows[rows.length - 1] : null,
     };
   }, [
+    parsedPrincipal,
+    effectiveShares,
     parsedPrice,
-    parsedShares,
     parsedYears,
     parsedDivGrowth,
     parsedPriceGrowth,
     parsedContrib,
     parsedTax,
+    parsedTaxExempt,
     frequency,
     drip,
-    initialInvestment,
     initialAnnualDivPerShare,
   ]);
 
@@ -279,12 +455,6 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
   const fmtMoney = (v: number) =>
     `${sym}${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-  const fmtCompact = (v: number) => {
-    if (v >= 1_000_000) return `${sym}${(v / 1_000_000).toFixed(2)}M`;
-    if (v >= 1_000) return `${sym}${(v / 1_000).toFixed(1)}k`;
-    return `${sym}${v.toFixed(0)}`;
-  };
 
   const matchingSuggestions =
     tickerQuery.trim().length >= 1
@@ -297,22 +467,20 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
           .slice(0, 6)
       : [];
 
-  const totalAdditions = parsedContrib * parsedYears;
-  const totalGain = simulation.finalRow ? simulation.finalRow.totalValue - simulation.finalRow.costBasis : 0;
-  const totalGainPct =
-    simulation.finalRow && simulation.finalRow.costBasis > 0
-      ? (totalGain / simulation.finalRow.costBasis) * 100
+  const finalRow = simulation.finalRow;
+  const totalReturnPct =
+    finalRow && finalRow.costBasis > 0
+      ? ((finalRow.totalValue - finalRow.costBasis) / finalRow.costBasis) * 100
       : 0;
-
-  const maxChartVal =
-    simulation.rows.length > 0
-      ? Math.max(...simulation.rows.map(r => r.totalValue), 1)
-      : 1;
+  const avgAnnualReturnPct =
+    finalRow && finalRow.costBasis > 0
+      ? (Math.pow(finalRow.totalValue / finalRow.costBasis, 1 / parsedYears) - 1) * 100
+      : 0;
 
   const activeHoverRow =
     hoveredYear != null
-      ? simulation.rows.find(r => r.year === hoveredYear) || simulation.finalRow
-      : simulation.finalRow;
+      ? simulation.rows.find(r => r.year === hoveredYear) || finalRow
+      : finalRow;
 
   return (
     <div
@@ -320,273 +488,230 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-7xl max-h-[94vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl p-4 sm:p-6 space-y-5"
+        className="relative w-full max-w-7xl max-h-[94vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl p-4 sm:p-6 space-y-6"
         onClick={e => e.stopPropagation()}
       >
-        {/* Top Page Header (MarketBeat structure, platform styling) */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 pb-4">
+        {/* Top Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-border/70 pb-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shrink-0">
               <Coins className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black tracking-tight text-ink">
-                Dividend &amp; DRIP Калкулатор
+                Dividend Calculator
               </h2>
               <p className="text-xs text-ink-muted">
-                Изчислете дивидентния доход, ефекта на реинвестирането (DRIP) и растежа на портфейла във времето
+                Изчислете доходността от дивиденти, данъци, годишни вноски и DRIP реинвестиране във времето
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={resetDefaults}
-              className="px-3 py-1.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-xs font-bold text-ink-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Нулирай</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* Ticker Lookup Bar */}
-        <div className="rounded-xl border border-border bg-bg/60 p-3.5 space-y-2">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-ink-faint absolute left-3 top-2.5 pointer-events-none" />
-              <input
-                type="text"
-                value={tickerQuery}
-                onChange={e => setTickerQuery(e.target.value.toUpperCase())}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') loadTickerData(tickerQuery);
-                }}
-                placeholder="Въведете тикер за автоматично зареждане на цена и дивидент (напр. SCHD, AAPL, KO, O, VU.PA)..."
-                className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => loadTickerData(tickerQuery)}
-              disabled={fetchingTicker || !tickerQuery.trim()}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-            >
-              {fetchingTicker ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>Зареди тикер</span>
-            </button>
-          </div>
-
-          {matchingSuggestions.length > 0 && !activeTicker && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {matchingSuggestions.map(s => (
-                <button
-                  key={s.ticker}
-                  type="button"
-                  onClick={() => {
-                    setTickerQuery(s.ticker);
-                    loadTickerData(s.ticker);
+        {/* SECTION 1: MarketBeat Form (Choose a Stock + 3-Column Input Grid + Reset/Calculate) */}
+        <div className="rounded-2xl border border-border bg-bg/40 p-4 sm:p-5 space-y-4">
+          {/* Choose a Stock to Populate Dividend Data (optional) */}
+          <div className="max-w-md space-y-1.5">
+            <label className="block text-[11px] font-bold text-ink-muted">
+              Choose a Stock to Populate Dividend Data: <span className="text-ink-faint">(по избор)</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-ink-faint absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={tickerQuery}
+                  onChange={e => setTickerQuery(e.target.value.toUpperCase())}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') loadTickerData(tickerQuery);
                   }}
-                  className="px-2 py-0.5 rounded-md bg-card border border-border hover:border-emerald-500/40 text-[11px] font-mono font-bold text-ink-muted hover:text-ink cursor-pointer"
-                >
-                  {s.ticker}
-                </button>
-              ))}
+                  placeholder="Търси тикер (SCHD, AAPL, KO, O, VU.PA)..."
+                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => loadTickerData(tickerQuery)}
+                disabled={fetchingTicker || !tickerQuery.trim()}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                {fetchingTicker && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Зареди</span>
+              </button>
             </div>
-          )}
-
-          {activeTicker && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-emerald-400 font-semibold pt-0.5">
-              <span>
-                Актив: <strong className="font-mono">{activeTicker}</strong> ({activeName})
-              </span>
-              <span className="text-ink-muted">Валута: {currency}</span>
-              {apiFreqLabel && <span className="text-ink-muted">Честота: {apiFreqLabel}</span>}
-              {apiDivGrowth1Y !== null && (
-                <span className="text-ink-muted">
-                  1Y Ръст дивидент: <strong className="font-mono text-ink">{apiDivGrowth1Y.toFixed(2)}%</strong>
+            {matchingSuggestions.length > 0 && !activeTicker && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {matchingSuggestions.map(s => (
+                  <button
+                    key={s.ticker}
+                    type="button"
+                    onClick={() => {
+                      setTickerQuery(s.ticker);
+                      loadTickerData(s.ticker);
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-card border border-border hover:border-emerald-500/40 text-[11px] font-mono font-bold text-ink-muted hover:text-ink cursor-pointer"
+                  >
+                    {s.ticker}
+                  </button>
+                ))}
+              </div>
+            )}
+            {activeTicker && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-emerald-400 font-semibold">
+                <span>
+                  <strong className="font-mono">{activeTicker}</strong> ({activeName}) · {currency}
                 </span>
-              )}
+                {apiFreqLabel && <span className="text-ink-muted">Честота: {apiFreqLabel}</span>}
+                {apiDivGrowth1Y !== null && (
+                  <span className="text-ink-muted">1Y Ръст див.: {apiDivGrowth1Y.toFixed(2)}%</span>
+                )}
+              </div>
+            )}
+            {lookupError && <div className="text-[11px] text-rose-400 font-semibold">{lookupError}</div>}
+          </div>
+
+          {/* Exact 3-Column MarketBeat Input Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* ROW 1: Investment Type | Starting Principal | Initial Annual Dividend Yield */}
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">Investment Type:</label>
+              <select
+                value={investmentType}
+                onChange={e => setInvestmentType(e.target.value as InvestmentType)}
+                className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50 cursor-pointer"
+              >
+                <option value="portfolio">Portfolio (Общ капитал)</option>
+                <option value="single-stock">Single Stock (Брой акции × Цена)</option>
+              </select>
             </div>
-          )}
-          {lookupError && <div className="text-xs text-rose-400 font-semibold">{lookupError}</div>}
-        </div>
 
-        {/* Main 2-Column MarketBeat Calculator Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* LEFT: Calculator Inputs */}
-          <div className="lg:col-span-5 rounded-2xl border border-border bg-bg/40 p-4 space-y-3.5">
-            <div className="text-[11px] font-black uppercase tracking-wider text-ink-muted border-b border-border/60 pb-2">
-              Входни параметри
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {investmentType === 'portfolio' ? (
               <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Цена на акция ({sym.trim()})
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={sharePrice}
-                  onChange={e => setSharePrice(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
-                />
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">Starting Principal:</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
+                  <input
+                    type="number"
+                    step="100"
+                    min="0"
+                    value={startingPrincipal}
+                    onChange={e => setStartingPrincipal(e.target.value)}
+                    className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
               </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Брой акции
-                </label>
-                <input
-                  type="number"
-                  step="1"
-                  min="0"
-                  value={shares}
-                  onChange={e => setShares(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
-                />
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-ink-muted mb-1">Share Price:</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={sharePrice}
+                    onChange={e => setSharePrice(e.target.value)}
+                    className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-ink-muted mb-1">Shares:</label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    value={shares}
+                    onChange={e => setShares(e.target.value)}
+                    className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
               </div>
+            )}
 
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Начална инвестиция ({sym.trim()})
-                </label>
-                <input
-                  type="number"
-                  step="100"
-                  min="0"
-                  value={initialInvestment > 0 ? Number(initialInvestment.toFixed(2)) : ''}
-                  onChange={e => {
-                    const amt = parseFloat(e.target.value);
-                    if (Number.isFinite(amt) && parsedPrice > 0) {
-                      setShares((amt / parsedPrice).toFixed(4));
-                    } else if (!e.target.value) {
-                      setShares('0');
-                    }
-                  }}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Период (години)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={years}
-                  onChange={e => setYears(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Дивидент Yield (%)
-                </label>
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">Initial Annual Dividend Yield:</label>
+              <div className="relative">
                 <input
                   type="number"
                   step="0.01"
                   min="0"
                   value={divYieldPct}
                   onChange={e => setDivYieldPct(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-400 focus:outline-none focus:border-emerald-500/50"
+                  className="w-full bg-card border border-border rounded-xl pl-3 pr-7 py-2 text-xs font-mono font-bold text-emerald-400 focus:outline-none focus:border-emerald-500/50"
                 />
+                <span className="absolute right-3 top-2 text-xs font-mono font-bold text-ink-faint">%</span>
               </div>
+            </div>
 
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Годишен дивидент / акция ({sym.trim()})
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={initialAnnualDivPerShare > 0 ? Number(initialAnnualDivPerShare.toFixed(2)) : '0'}
-                  onChange={e => {
-                    const dps = parseFloat(e.target.value);
-                    if (Number.isFinite(dps) && dps >= 0 && parsedPrice > 0) {
-                      setDivYieldPct(((dps / parsedPrice) * 100).toFixed(2));
-                    } else if (!e.target.value) {
-                      setDivYieldPct('0');
-                    }
-                  }}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-400 focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
+            {/* ROW 2: Distribution Frequency | Annual Contribution | Expected Annual Dividend Amount Increase % */}
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">Distribution Frequency:</label>
+              <select
+                value={frequency}
+                onChange={e => setFrequency(e.target.value as Frequency)}
+                className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50 cursor-pointer"
+              >
+                {(Object.keys(FREQ_LABELS) as Frequency[]).map(k => (
+                  <option key={k} value={k}>
+                    {FREQ_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Честота на изплащане (Distribution Frequency)
-                </label>
-                <select
-                  value={frequency}
-                  onChange={e => setFrequency(e.target.value as Frequency)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50 cursor-pointer"
-                >
-                  {(Object.keys(FREQ_LABELS) as Frequency[]).map(k => (
-                    <option key={k} value={k}>
-                      {FREQ_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Ръст на дивидента (%/год.)
-                </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={divGrowthPct}
-                  onChange={e => setDivGrowthPct(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Ръст на цената (%/год.)
-                </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={priceGrowthPct}
-                  onChange={e => setPriceGrowthPct(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Годишна вноска ({sym.trim()})
-                </label>
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">Annual Contribution:</label>
+              <div className="relative">
+                <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
                 <input
                   type="number"
                   step="100"
                   min="0"
                   value={annualContrib}
                   onChange={e => setAnnualContrib(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
                 />
               </div>
+            </div>
 
-              <div>
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  Данък дивидент (%)
-                </label>
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                Expected Annual Dividend Amount Increase % (per year):
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="0.1"
+                  value={divGrowthPct}
+                  onChange={e => setDivGrowthPct(e.target.value)}
+                  className="w-full bg-card border border-border rounded-xl pl-3 pr-7 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                />
+                <span className="absolute right-3 top-2 text-xs font-mono font-bold text-ink-faint">%</span>
+              </div>
+            </div>
+
+            {/* ROW 3: DRIP | Dividend Tax Rate | Expected Annual Share Price Appreciation % */}
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">DRIP:</label>
+              <select
+                value={drip ? 'yes' : 'no'}
+                onChange={e => setDrip(e.target.value === 'yes')}
+                className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50 cursor-pointer"
+              >
+                <option value="yes">Yes (Реинвестиране)</option>
+                <option value="no">No (Кеш)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">Dividend Tax Rate:</label>
+              <div className="relative">
                 <input
                   type="number"
                   step="1"
@@ -594,215 +719,221 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
                   max="100"
                   value={taxRatePct}
                   onChange={e => setTaxRatePct(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                  className="w-full bg-card border border-border rounded-xl pl-3 pr-7 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                />
+                <span className="absolute right-3 top-2 text-xs font-mono font-bold text-ink-faint">%</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                Expected Annual Share Price Appreciation % (per year):
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="0.1"
+                  value={priceGrowthPct}
+                  onChange={e => setPriceGrowthPct(e.target.value)}
+                  className="w-full bg-card border border-border rounded-xl pl-3 pr-7 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+                />
+                <span className="absolute right-3 top-2 text-xs font-mono font-bold text-ink-faint">%</span>
+              </div>
+            </div>
+
+            {/* ROW 4: empty | Tax-Exempt Dividend Income Allowed Per Year | Years Invested */}
+            <div className="hidden md:block" />
+
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                Tax-Exempt Dividend Income Allowed Per Year:
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
+                <input
+                  type="number"
+                  step="100"
+                  min="0"
+                  value={taxExemptAnnual}
+                  onChange={e => setTaxExemptAnnual(e.target.value)}
+                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
                 />
               </div>
+            </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">
-                  DRIP (Реинвестиране на дивидентите)
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDrip(true)}
-                    className={`py-2 rounded-xl text-xs font-black cursor-pointer border ${
-                      drip
-                        ? 'bg-emerald-600 text-white border-emerald-500'
-                        : 'bg-card text-ink-muted border-border'
-                    }`}
-                  >
-                    Да (DRIP)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDrip(false)}
-                    className={`py-2 rounded-xl text-xs font-black cursor-pointer border ${
-                      !drip
-                        ? 'bg-indigo-600 text-white border-indigo-500'
-                        : 'bg-card text-ink-muted border-border'
-                    }`}
-                  >
-                    Не (Кеш)
-                  </button>
-                </div>
-              </div>
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">Years Invested:</label>
+              <input
+                type="number"
+                min="1"
+                max="50"
+                value={years}
+                onChange={e => setYears(e.target.value)}
+                className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500/50"
+              />
             </div>
           </div>
 
-          {/* RIGHT: MarketBeat Results Summary + Stacked Bar Chart */}
-          <div className="lg:col-span-7 space-y-4">
-            {simulation.finalRow ? (
-              <>
-                {/* Hero Result + Key Metrics */}
-                <div className="rounded-2xl border border-border bg-bg/40 p-4 space-y-4">
-                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-[10px] font-black uppercase text-emerald-400">
-                        Крайна стойност на портфейла (след {parsedYears} г.)
-                      </div>
-                      <div className="text-2xl sm:text-3xl font-black font-mono text-ink mt-1">
-                        {fmtMoney(simulation.finalRow.totalValue)}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] font-black uppercase text-ink-faint">Обща доходност</div>
-                      <div className="text-lg font-black font-mono text-emerald-400 mt-0.5">
-                        +{totalGainPct.toFixed(1)}%
-                      </div>
-                      <div className="text-[11px] font-mono text-ink-muted">+{fmtMoney(totalGain)}</div>
-                    </div>
-                  </div>
+          {/* Action Buttons: RESET + CALCULATE DIVIDENDS > */}
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={resetDefaults}
+              className="px-4 py-2 rounded-xl border border-border bg-card hover:bg-card-hover text-xs font-black uppercase text-ink-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              <span>Calculate Dividends &rsaquo;</span>
+            </button>
+          </div>
+        </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                    <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-                      <div className="text-[10px] font-black uppercase text-ink-faint">Начална инвестиция</div>
-                      <div className="font-mono font-black text-ink mt-0.5">{fmtMoney(initialInvestment)}</div>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-                      <div className="text-[10px] font-black uppercase text-ink-faint">Допълнителни вноски</div>
-                      <div className="font-mono font-black text-ink mt-0.5">{fmtMoney(totalAdditions)}</div>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-                      <div className="text-[10px] font-black uppercase text-ink-faint">Натрупани дивиденти</div>
-                      <div className="font-mono font-black text-indigo-400 mt-0.5">
-                        {fmtMoney(simulation.finalRow.cumulativeDivNet)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-                      <div className="text-[10px] font-black uppercase text-ink-faint">Годишен дивидент (Г{parsedYears})</div>
-                      <div className="font-mono font-black text-emerald-400 mt-0.5">
-                        {fmtMoney(simulation.finalRow.annualDivNet)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-                      <div className="text-[10px] font-black uppercase text-ink-faint">Краен брой акции</div>
-                      <div className="font-mono font-black text-ink mt-0.5">
-                        {simulation.finalRow.shares.toFixed(2)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-                      <div className="text-[10px] font-black uppercase text-ink-faint">Yield on Cost</div>
-                      <div className="font-mono font-black text-emerald-400 mt-0.5">
-                        {simulation.finalRow.yieldOnCostPct.toFixed(2)}%
-                      </div>
-                    </div>
-                  </div>
+        {/* SECTION 2: "Your Dividend Portfolio After X Years" + 6 KPI Cards */}
+        {finalRow && (
+          <div ref={resultsRef} className="space-y-4">
+            <h3 className="text-base sm:text-lg font-black text-ink">
+              Your Dividend Portfolio After {parsedYears} {parsedYears === 1 ? 'Year' : 'Years'}
+            </h3>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
+                <div className="text-[10px] font-black uppercase text-ink-faint">Ending Balance</div>
+                <div className="text-base sm:text-lg font-black font-mono text-ink mt-1">
+                  {fmtMoney(finalRow.totalValue)}
                 </div>
-
-                {/* MarketBeat-style Stacked Growth Chart */}
-                <div className="rounded-2xl border border-border bg-bg/40 p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
-                      <BarChart3 className="w-4 h-4 text-emerald-400" />
-                      <span>Графика на растежа (Stacked Projection)</span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-ink-muted">
-                      <span className="inline-flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-slate-500 inline-block" /> Начален капитал
-                      </span>
-                      {parsedContrib > 0 && (
-                        <span className="inline-flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block" /> Вноски
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block" /> Дивиденти
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" /> Ценови ръст
-                      </span>
-                    </div>
-                  </div>
-
-                  {activeHoverRow && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card/80 border border-border/60 px-3 py-2 text-[11px] font-mono">
-                      <span className="font-black text-ink">Година {activeHoverRow.year}</span>
-                      <span className="text-ink-muted">Общо: <strong className="text-ink">{fmtMoney(activeHoverRow.totalValue)}</strong></span>
-                      <span className="text-indigo-400">Див. (нето): {fmtMoney(activeHoverRow.cumulativeDivNet)}</span>
-                      <span className="text-emerald-400">Год. див.: {fmtMoney(activeHoverRow.annualDivNet)}</span>
-                    </div>
-                  )}
-
-                  <div className="h-48 flex items-end gap-1 pt-4 pb-1 px-1 border-b border-border/60">
-                    {simulation.rows.map(r => {
-                      const totalH = (r.totalValue / maxChartVal) * 100;
-                      const pPct = r.totalValue > 0 ? (r.principalPart / r.totalValue) * 100 : 0;
-                      const cPct = r.totalValue > 0 ? (r.contributionsPart / r.totalValue) * 100 : 0;
-                      const dPct = r.totalValue > 0 ? (r.dividendsPart / r.totalValue) * 100 : 0;
-                      const gPct = Math.max(0, 100 - pPct - cPct - dPct);
-
-                      return (
-                        <div
-                          key={r.year}
-                          onMouseEnter={() => setHoveredYear(r.year)}
-                          onMouseLeave={() => setHoveredYear(null)}
-                          className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer"
-                          title={`Година ${r.year}: ${fmtMoney(r.totalValue)}`}
-                        >
-                          <div
-                            style={{ height: `${Math.max(4, totalH)}%` }}
-                            className="w-full max-w-[26px] rounded-t-md overflow-hidden flex flex-col-reverse transition-opacity group-hover:opacity-90 border border-white/5"
-                          >
-                            <div style={{ height: `${pPct}%` }} className="w-full bg-slate-500/85" />
-                            {cPct > 0 && <div style={{ height: `${cPct}%` }} className="w-full bg-sky-500/85" />}
-                            <div style={{ height: `${dPct}%` }} className="w-full bg-indigo-500/90" />
-                            <div style={{ height: `${gPct}%` }} className="w-full bg-emerald-500/90" />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="flex justify-between text-[10px] font-mono text-ink-faint px-1">
-                    <span>Година 1</span>
-                    <span>{fmtCompact(maxChartVal)} макс.</span>
-                    <span>Година {parsedYears}</span>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="rounded-2xl border border-border bg-bg/40 p-8 text-center text-xs text-ink-muted">
-                Въведете валидна цена на акция и брой акции, за да видите графиката и прогнозата.
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Bottom Full-Width Year-by-Year Breakdown Table */}
-        <div className="rounded-2xl border border-border bg-bg/40 overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-border/60 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
-            <Layers className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Годишна разбивка (Dividend Schedule)</span>
+              <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
+                <div className="text-[10px] font-black uppercase text-ink-faint">Total Return</div>
+                <div className="text-base sm:text-lg font-black font-mono text-emerald-400 mt-1">
+                  {totalReturnPct.toFixed(2)}%
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
+                <div className="text-[10px] font-black uppercase text-ink-faint">Average Annual Return</div>
+                <div className="text-base sm:text-lg font-black font-mono text-ink mt-1">
+                  {avgAnnualReturnPct.toFixed(2)}%
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
+                <div className="text-[10px] font-black uppercase text-ink-faint">Annual Dividend Income</div>
+                <div className="text-base sm:text-lg font-black font-mono text-emerald-400 mt-1">
+                  {fmtMoney(finalRow.annualDivNet)}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
+                <div className="text-[10px] font-black uppercase text-ink-faint">
+                  Total Dividend Payments Over {parsedYears} Yrs
+                </div>
+                <div className="text-base sm:text-lg font-black font-mono text-indigo-400 mt-1">
+                  {fmtMoney(finalRow.cumulativeDivNet)}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
+                <div className="text-[10px] font-black uppercase text-ink-faint">Yield On Cost</div>
+                <div className="text-base sm:text-lg font-black font-mono text-emerald-400 mt-1">
+                  {finalRow.yieldOnCostPct.toFixed(2)}%
+                </div>
+              </div>
+            </div>
+
+            {/* SECTION 3: 3 Stacked Line Charts (Portfolio Balance, Dividend Income, Yield On Cost) */}
+            <div className="rounded-2xl border border-border bg-bg/40 p-4 space-y-3">
+              {activeHoverRow && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card/80 border border-border/60 px-3.5 py-2 text-xs font-mono">
+                  <span className="font-black text-ink">Year {activeHoverRow.year}</span>
+                  <span className="text-amber-400">
+                    Portfolio Balance: <strong>{fmtMoney(activeHoverRow.totalValue)}</strong>
+                  </span>
+                  <span className="text-rose-400">
+                    Dividend Income: <strong>{fmtMoney(activeHoverRow.annualDivNet)}</strong>
+                  </span>
+                  <span className="text-indigo-400">
+                    Yield On Cost: <strong>{activeHoverRow.yieldOnCostPct.toFixed(2)}%</strong>
+                  </span>
+                </div>
+              )}
+
+              <SvgLineChart
+                title="Portfolio Balance"
+                yLabel={`Total (${sym.trim()})`}
+                color="#d97706"
+                values={simulation.rows.map(r => r.totalValue)}
+                years={simulation.rows.map(r => r.year)}
+                formatY={v => fmtMoney(v)}
+                hoveredYear={hoveredYear}
+                onHoverYear={setHoveredYear}
+              />
+
+              <SvgLineChart
+                title="Dividend Income"
+                yLabel={`Total (${sym.trim()})`}
+                color="#e11d48"
+                values={simulation.rows.map(r => r.annualDivNet)}
+                years={simulation.rows.map(r => r.year)}
+                formatY={v => fmtMoney(v)}
+                hoveredYear={hoveredYear}
+                onHoverYear={setHoveredYear}
+              />
+
+              <SvgLineChart
+                title="Yield On Cost"
+                yLabel="Yield On Cost (%)"
+                color="#4f46e5"
+                values={simulation.rows.map(r => r.yieldOnCostPct)}
+                years={simulation.rows.map(r => r.year)}
+                formatY={v => `${v.toFixed(0)}%`}
+                hoveredYear={hoveredYear}
+                onHoverYear={setHoveredYear}
+              />
+            </div>
+
+            {/* SECTION 4: Year-by-Year Schedule Table */}
+            <div className="rounded-2xl border border-border bg-bg/40 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-border/60 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
+                <Layers className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Годишна разбивка (Dividend Schedule)</span>
+              </div>
+              <div className="overflow-x-auto max-h-72">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="sticky top-0 bg-card border-b border-border text-[10px] font-black uppercase text-ink-muted">
+                    <tr>
+                      <th className="py-2.5 px-3">Година</th>
+                      <th className="py-2.5 px-3 text-right">Вложен капитал</th>
+                      <th className="py-2.5 px-3 text-right">Годишен дивидент (нето)</th>
+                      <th className="py-2.5 px-3 text-right">Натрупани дивиденти</th>
+                      <th className="py-2.5 px-3 text-right">Yield On Cost</th>
+                      <th className="py-2.5 px-3 text-right">Ending Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/40 font-mono">
+                    {simulation.rows.map(r => (
+                      <tr key={r.year} className="hover:bg-card-hover/60">
+                        <td className="py-2 px-3 font-bold text-ink">Year {r.year}</td>
+                        <td className="py-2 px-3 text-right text-ink-muted">{fmtMoney(r.costBasis)}</td>
+                        <td className="py-2 px-3 text-right font-bold text-emerald-400">{fmtMoney(r.annualDivNet)}</td>
+                        <td className="py-2 px-3 text-right text-indigo-400">{fmtMoney(r.cumulativeDivNet)}</td>
+                        <td className="py-2 px-3 text-right text-ink-muted">{r.yieldOnCostPct.toFixed(2)}%</td>
+                        <td className="py-2 px-3 text-right font-bold text-ink">{fmtMoney(r.totalValue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <div className="overflow-x-auto max-h-72">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 bg-card border-b border-border text-[10px] font-black uppercase text-ink-muted">
-                <tr>
-                  <th className="py-2.5 px-3">Година</th>
-                  <th className="py-2.5 px-3 text-right">Цена</th>
-                  <th className="py-2.5 px-3 text-right">Акции</th>
-                  <th className="py-2.5 px-3 text-right">Годишен дивидент (нето)</th>
-                  <th className="py-2.5 px-3 text-right">Натрупани дивиденти</th>
-                  <th className="py-2.5 px-3 text-right">Yield on Cost</th>
-                  <th className="py-2.5 px-3 text-right">Краен баланс</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40 font-mono">
-                {simulation.rows.map(r => (
-                  <tr key={r.year} className="hover:bg-card-hover/60">
-                    <td className="py-2 px-3 font-bold text-ink">Година {r.year}</td>
-                    <td className="py-2 px-3 text-right text-ink-muted">{fmtMoney(r.sharePrice)}</td>
-                    <td className="py-2 px-3 text-right text-ink-muted">{r.shares.toFixed(2)}</td>
-                    <td className="py-2 px-3 text-right font-bold text-emerald-400">{fmtMoney(r.annualDivNet)}</td>
-                    <td className="py-2 px-3 text-right text-indigo-400">{fmtMoney(r.cumulativeDivNet)}</td>
-                    <td className="py-2 px-3 text-right text-ink-muted">{r.yieldOnCostPct.toFixed(2)}%</td>
-                    <td className="py-2 px-3 text-right font-bold text-ink">{fmtMoney(r.totalValue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
