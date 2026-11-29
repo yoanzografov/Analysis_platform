@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import { Stock, MarketIndex, PriceAlert, NotificationLog, TableFilter, PortfolioPosition, PortfolioTransaction, PortfolioDividendRecord } from './types';
 import { consolidatePositions } from './utils/portfolioCalculations';
 import { RAW_SPREADSHEET_CSV, parseCSVData } from './data/initialStocks';
@@ -13,15 +13,15 @@ import IndicesStrip from './components/IndicesStrip';
 import { getSectorForStock, formatDividend } from './utils/sectorHelper';
 import CsvUploader from './components/CsvUploader';
 import BentoCharts from './components/BentoCharts';
-import PriceAlertPlanner from './components/PriceAlertPlanner';
-import PortfolioTracker from './components/PortfolioTracker';
+const PriceAlertPlanner = lazy(() => import('./components/PriceAlertPlanner'));
+const PortfolioTracker = lazy(() => import('./components/PortfolioTracker'));
 import MarketSummaryWidgets from './components/MarketSummaryWidgets';
 import MorningBriefingCard from './components/MorningBriefingCard';
 import HomeLandingView from './components/HomeLandingView';
-import EtfExplorerView from './components/EtfExplorerView';
-import AiEquityResearchView from './components/AiEquityResearchView';
-import StockTable from './components/StockTable';
-import CompanyNewsContainer from './components/CompanyNewsContainer';
+const EtfExplorerView = lazy(() => import('./components/EtfExplorerView'));
+const AiEquityResearchView = lazy(() => import('./components/AiEquityResearchView'));
+const StockTable = lazy(() => import('./components/StockTable'));
+const CompanyNewsContainer = lazy(() => import('./components/CompanyNewsContainer'));
 import ThemeToggle from './components/ThemeToggle';
 import { DisplayCurrency, FxRates, DEFAULT_FX_RATES, fetchLiveFxRates } from './utils/currencyConverter';
 import { db, auth } from './lib/firebase';
@@ -29,18 +29,19 @@ import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { AuthModal } from './components/AuthModal';
 import { LandingAuthGate } from './components/LandingAuthGate';
-import EconomicCalendarModal from './components/EconomicCalendarModal';
+const EconomicCalendarModal = lazy(() => import('./components/EconomicCalendarModal'));
 import DataSourcesStatusPill from './components/DataSourcesStatusPill';
-import RoiCalculatorModal from './components/RoiCalculatorModal';
-import InvestmentCalculatorModal from './components/InvestmentCalculatorModal';
-import ProfitCalculatorModal from './components/ProfitCalculatorModal';
-import FairValueCalculatorModal from './components/FairValueCalculatorModal';
-import DcfCalculatorModal from './components/DcfCalculatorModal';
+const CommandPaletteModal = lazy(() => import('./components/CommandPaletteModal'));
+const RoiCalculatorModal = lazy(() => import('./components/RoiCalculatorModal'));
+const InvestmentCalculatorModal = lazy(() => import('./components/InvestmentCalculatorModal'));
+const ProfitCalculatorModal = lazy(() => import('./components/ProfitCalculatorModal'));
+const FairValueCalculatorModal = lazy(() => import('./components/FairValueCalculatorModal'));
+const DcfCalculatorModal = lazy(() => import('./components/DcfCalculatorModal'));
 import StockChecklistModal, { syncChecklistsWithCloud } from './components/StockChecklistModal';
-import FinancialFlagsModal from './components/FinancialFlagsModal';
-import PercentCalculatorModal from './components/PercentCalculatorModal';
+const FinancialFlagsModal = lazy(() => import('./components/FinancialFlagsModal'));
+const PercentCalculatorModal = lazy(() => import('./components/PercentCalculatorModal'));
 import WelcomeQuoteModal from './components/WelcomeQuoteModal';
-import StockAnalysisExplorer from './components/StockAnalysisExplorer';
+const StockAnalysisExplorer = lazy(() => import('./components/StockAnalysisExplorer'));
 import StockAnalysisSearchCombobox from './components/StockAnalysisSearchCombobox';
 import { calculateBuySellStatus, calculateSignalStatus, calculateDifference } from './utils/stockCalculations';
 import { 
@@ -82,7 +83,8 @@ import {
   Percent,
   Scale,
   BarChart2,
-  Flame
+  Flame,
+  Search
 } from 'lucide-react';
 
 export default function App() {
@@ -132,6 +134,18 @@ export default function App() {
  }, []);
 
  const [showEconomicCalendarModal, setShowEconomicCalendarModal] = useState(false);
+ const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+ useEffect(() => {
+   const onGlobalKey = (e: KeyboardEvent) => {
+     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+       e.preventDefault();
+       setIsCommandPaletteOpen(prev => !prev);
+     }
+   };
+   window.addEventListener('keydown', onGlobalKey);
+   return () => window.removeEventListener('keydown', onGlobalKey);
+ }, []);
  const [isCsvUploaderOpen, setIsCsvUploaderOpen] = useState(false);
  const [isSidebarToolsOpen, setIsSidebarToolsOpen] = useState(false);
  const [isSidebarFairValueOpen, setIsSidebarFairValueOpen] = useState(false);
@@ -1993,6 +2007,22 @@ export default function App() {
 
       {/* LEFT SIDEBAR NAVIGATION (StockAnalysis.com Style) */}
       <aside className="w-full lg:w-64 xl:w-72 shrink-0 z-20 flex flex-col gap-2.5 lg:gap-3 lg:pr-5 lg:self-start lg:sticky lg:top-4 mb-3 lg:mb-0">
+        {/* Global Cmd+K Quick Search Trigger */}
+        <button
+          type="button"
+          onClick={() => setIsCommandPaletteOpen(true)}
+          className="hidden lg:flex w-full items-center justify-between gap-2 px-3 py-2 rounded-xl border border-border/80 bg-card/60 hover:bg-card-hover text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer shadow-2xs"
+          title="Бързо търсене и навигация (Cmd+K / Ctrl+K)"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <Search className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span className="truncate font-semibold">Бързо търсене...</span>
+          </span>
+          <kbd className="px-1.5 py-0.5 rounded bg-bg border border-border text-[10px] font-mono font-bold text-ink-faint shrink-0">
+            ⌘K
+          </kbd>
+        </button>
+
         {/* Navigation Menu Card */}
         <div className="bg-transparent border border-border rounded-2xl p-2 sm:p-3 lg:p-3.5 shadow-xs flex flex-col gap-1.5 lg:gap-2">
           {/* Header Title / Platform Nav label */}
@@ -2513,6 +2543,20 @@ export default function App() {
 
       {/* RIGHT MAIN CONTENT AREA */}
       <div className="flex-1 min-w-0 w-full space-y-4 lg:pl-5">
+        <Suspense
+          fallback={
+            <div className="space-y-4 animate-pulse">
+              <div className="h-28 rounded-2xl border border-border bg-card/60" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="h-24 rounded-2xl border border-border bg-card/50" />
+                <div className="h-24 rounded-2xl border border-border bg-card/50" />
+                <div className="h-24 rounded-2xl border border-border bg-card/50" />
+                <div className="h-24 rounded-2xl border border-border bg-card/50" />
+              </div>
+              <div className="h-64 rounded-2xl border border-border bg-card/40" />
+            </div>
+          }
+        >
 
         {/* Dynamic indices banner strip (Index Markets / US Markets) */}
         <IndicesStrip 
@@ -2979,12 +3023,13 @@ export default function App() {
       </div>
     )}
 
+        </Suspense>
       </div>
     </div>
 
 
-  {/* TradingView Economic Calendar Modal Popup */}
-  {/* Global Economic Calendar Modal (Investing.com Style) */}
+  {/* Global Economic Calendar Modal & Lazy Modals */}
+  <Suspense fallback={null}>
   <EconomicCalendarModal
     isOpen={showEconomicCalendarModal}
     onClose={() => setShowEconomicCalendarModal(false)}
@@ -3179,6 +3224,21 @@ export default function App() {
     isOpen={isQuoteModalOpen}
     onClose={() => setIsQuoteModalOpen(false)}
   />
+
+  {/* Global Cmd+K Command Palette */}
+  <CommandPaletteModal
+    isOpen={isCommandPaletteOpen}
+    onClose={() => setIsCommandPaletteOpen(false)}
+    stocks={stocks}
+    onSelectStock={(st) => {
+      setSelectedStockForStocksTab(st);
+      switchTab('stocks');
+    }}
+    onSwitchTab={switchTab}
+    onOpenCalendar={() => setShowEconomicCalendarModal(true)}
+    onOpenDcf={() => setShowDcfModal(true)}
+  />
+  </Suspense>
 
   {/* Logo Preview Lightbox Modal */}
   {showLogoModal && (

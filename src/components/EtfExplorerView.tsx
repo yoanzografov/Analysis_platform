@@ -264,11 +264,20 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
             </thead>
             <tbody className="divide-y divide-border/40 text-xs">
               {loading && etfs.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="py-10 text-center text-ink-muted">
-                    Зареждане на ETF данни от Yahoo Finance и justETF...
-                  </td>
-                </tr>
+                Array.from({ length: 8 }).map((_, idx) => (
+                  <tr key={`etf-skel-${idx}`} className="animate-pulse">
+                    <td className="py-3 px-4"><div className="h-4 w-16 rounded bg-border/50" /></td>
+                    <td className="py-3 px-4"><div className="h-4 w-48 rounded bg-border/50" /></td>
+                    <td className="py-3 px-4"><div className="h-4 w-28 rounded bg-border/40" /></td>
+                    <td className="py-3 px-4 text-right"><div className="h-4 w-16 rounded bg-border/40 ml-auto" /></td>
+                    <td className="py-3 px-4 text-right"><div className="h-4 w-14 rounded bg-border/50 ml-auto" /></td>
+                    <td className="py-3 px-4 text-right"><div className="h-4 w-12 rounded bg-border/40 ml-auto" /></td>
+                    <td className="py-3 px-4 text-right"><div className="h-4 w-24 rounded bg-border/40 ml-auto" /></td>
+                    <td className="py-3 px-4 text-right"><div className="h-4 w-10 rounded bg-border/40 ml-auto" /></td>
+                    <td className="py-3 px-4 text-right"><div className="h-4 w-10 rounded bg-border/40 ml-auto" /></td>
+                    <td className="py-3 px-4"></td>
+                  </tr>
+                ))
               ) : filtered.length === 0 && remoteHits.length > 0 ? (
                 remoteHits.map(hit => {
                   const guessCcy =
