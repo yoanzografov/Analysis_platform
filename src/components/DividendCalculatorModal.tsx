@@ -75,11 +75,11 @@ function SvgLineChart({
   onHoverYear: (y: number | null) => void;
 }) {
   const width = 760;
-  const height = 135;
+  const height = 145;
   const padL = 78;
   const padR = 115;
   const padT = 12;
-  const padB = 24;
+  const padB = 34;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
@@ -95,7 +95,7 @@ function SvgLineChart({
 
   const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   const yTicks = [0, 0.5, 1].map(t => minVal + t * range);
-  const xStep = years.length <= 12 ? 1 : years.length <= 25 ? 2 : 5;
+  const xStep = years.length <= 25 ? 1 : 5;
 
   const hoveredPt = hoveredYear != null ? pts.find(p => p.yr === hoveredYear) : null;
 
@@ -160,7 +160,7 @@ function SvgLineChart({
             <text
               key={p.yr}
               x={p.x}
-              y={padT + plotH + 14}
+              y={padT + plotH + 13}
               textAnchor="middle"
               className="fill-ink-muted text-[9.5px] font-mono"
             >
@@ -168,6 +168,14 @@ function SvgLineChart({
             </text>
           );
         })}
+        <text
+          x={padL + plotW / 2}
+          y={padT + plotH + 27}
+          textAnchor="middle"
+          className="fill-ink-faint text-[9.5px] italic font-semibold"
+        >
+          Year
+        </text>
 
         {/* Line Path */}
         {pts.length > 0 && (
@@ -868,7 +876,8 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
                     Portfolio Balance: <strong>{fmtMoney(activeHoverRow.totalValue)}</strong>
                   </span>
                   <span className="text-rose-400">
-                    Dividend Income: <strong>{fmtMoney(activeHoverRow.annualDivNet)}</strong>
+                    Dividend Income: <strong>{fmtMoney(activeHoverRow.annualDivGross)}</strong>{' '}
+                    <span className="text-ink-faint">(Net: {fmtMoney(activeHoverRow.annualDivNet)})</span>
                   </span>
                   <span className="text-indigo-400">
                     Yield On Cost: <strong>{activeHoverRow.yieldOnCostPct.toFixed(2)}%</strong>
@@ -891,7 +900,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
                 title="Dividend Income"
                 yLabel={`Total (${sym.trim()})`}
                 color="#e11d48"
-                values={simulation.rows.map(r => r.annualDivNet)}
+                values={simulation.rows.map(r => r.annualDivGross)}
                 years={simulation.rows.map(r => r.year)}
                 formatY={v => fmtMoney(v)}
                 hoveredYear={hoveredYear}
