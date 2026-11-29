@@ -259,12 +259,15 @@ async function fetchTradingViewScanner(tickers: string[]): Promise<Record<string
 }
 
 function buildResult(q: any) {
-  const price = q.regularMarketPrice ?? q.bid;
-  if (price == null) return null;
+  const rawPrice = q.regularMarketPrice ?? q.bid;
+  if (rawPrice == null) return null;
 
-  const prevClose = q.regularMarketPreviousClose;
+  const isPence = q.currency === "GBp" || q.currency === "GBX";
+  const div = isPence ? 100 : 1;
+  const price = rawPrice / div;
+  const prevClose = q.regularMarketPreviousClose != null ? q.regularMarketPreviousClose / div : undefined;
   let changePct = q.regularMarketChangePercent;
-  let changeVal = q.regularMarketChange;
+  let changeVal = q.regularMarketChange != null ? q.regularMarketChange / div : undefined;
   if (changePct == null && prevClose && price) {
     changePct = ((price - prevClose) / prevClose) * 100;
   }
@@ -280,9 +283,9 @@ function buildResult(q: any) {
     dailyChangePct: parseFloat((changePct ?? 0).toFixed(2)),
     changeVal: changeVal != null ? parseFloat(changeVal.toFixed(2)) : 0,
     companyName: q.longName || q.shortName || undefined,
-    currency: q.currency || undefined,
-    low52: q.fiftyTwoWeekLow != null ? parseFloat(q.fiftyTwoWeekLow.toFixed(2)) : undefined,
-    high52: q.fiftyTwoWeekHigh != null ? parseFloat(q.fiftyTwoWeekHigh.toFixed(2)) : undefined,
+    currency: isPence ? "GBP" : (q.currency || undefined),
+    low52: q.fiftyTwoWeekLow != null ? parseFloat((q.fiftyTwoWeekLow / div).toFixed(2)) : undefined,
+    high52: q.fiftyTwoWeekHigh != null ? parseFloat((q.fiftyTwoWeekHigh / div).toFixed(2)) : undefined,
     peRatio: pe != null ? parseFloat(pe.toFixed(2)) : undefined,
     eps: eps != null ? parseFloat(eps.toFixed(2)) : undefined,
     marketCap: q.marketCap || undefined,
@@ -4613,7 +4616,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
       let currentPrice = (fhQuote?.c && fhQuote.c > 0)
         ? fhQuote.c
-        : (tv?.close ?? yfQPrice ?? (fhMetrics?.['52WeekHigh'] && fhMetrics?.['52WeekLow'] ? (fhMetrics['52WeekHigh'] + fhMetrics['52WeekLow']) / 2 : 100));
+        : (yfQPrice ?? tv?.close ?? (fhMetrics?.['52WeekHigh'] && fhMetrics?.['52WeekLow'] ? (fhMetrics['52WeekHigh'] + fhMetrics['52WeekLow']) / 2 : 100));
 
       let prevClose = (fhQuote?.pc && fhQuote.pc > 0)
         ? fhQuote.pc
@@ -4621,7 +4624,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
       let dailyChangePct = fhQuote?.dp != null
         ? fhQuote.dp
-        : (tv?.change ?? yfQChangePct ?? (prevClose > 0 ? ((currentPrice - prevClose) / prevClose) * 100 : 0));
+        : (yfQChangePct ?? tv?.change ?? (prevClose > 0 ? ((currentPrice - prevClose) / prevClose) * 100 : 0));
 
       let dailyChangeAmount = fhQuote?.d != null
         ? fhQuote.d
@@ -5292,21 +5295,21 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           if (tv.high52 !== undefined && (!results[t].high52 || results[t].high52 <= 0)) {
             results[t].high52 = tv.high52;
           }
-          if (tv.peRatio !== undefined) results[t].peRatio = tv.peRatio;
-          if (tv.eps !== undefined) results[t].eps = tv.eps;
-          if (tv.marketCap !== undefined) results[t].marketCap = tv.marketCap;
-          if (tv.dividend !== undefined) results[t].dividend = tv.dividend;
-          if (tv.dividendYield !== undefined) results[t].dividendYield = tv.dividendYield;
-          if (tv.currentPrice !== undefined && tv.currentPrice > 0) {
+          if (tv.peRatio !== undefined && results[t].peRatio == null) results[t].peRatio = tv.peRatio;
+          if (tv.eps !== undefined && results[t].eps == null) results[t].eps = tv.eps;
+          if (tv.marketCap !== undefined && !results[t].marketCap) results[t].marketCap = tv.marketCap;
+          if (tv.dividend !== undefined && results[t].dividend == null) results[t].dividend = tv.dividend;
+          if (tv.dividendYield !== undefined && results[t].dividendYield == null) results[t].dividendYield = tv.dividendYield;
+          if (tv.currentPrice !== undefined && tv.currentPrice > 0 && (!results[t].currentPrice || results[t].currentPrice <= 0)) {
             results[t].currentPrice = tv.currentPrice;
           }
           const baseSym = t.split('.')[0].split(':')[1] || t.split('.')[0];
           if (results[baseSym] && !t.includes(':')) {
-            if (tv.peRatio !== undefined) results[baseSym].peRatio = tv.peRatio;
-            if (tv.eps !== undefined) results[baseSym].eps = tv.eps;
-            if (tv.dividend !== undefined) results[baseSym].dividend = tv.dividend;
-            if (tv.dividendYield !== undefined) results[baseSym].dividendYield = tv.dividendYield;
-            if (tv.currentPrice !== undefined && tv.currentPrice > 0) {
+            if (tv.peRatio !== undefined && results[baseSym].peRatio == null) results[baseSym].peRatio = tv.peRatio;
+            if (tv.eps !== undefined && results[baseSym].eps == null) results[baseSym].eps = tv.eps;
+            if (tv.dividend !== undefined && results[baseSym].dividend == null) results[baseSym].dividend = tv.dividend;
+            if (tv.dividendYield !== undefined && results[baseSym].dividendYield == null) results[baseSym].dividendYield = tv.dividendYield;
+            if (tv.currentPrice !== undefined && tv.currentPrice > 0 && (!results[baseSym].currentPrice || results[baseSym].currentPrice <= 0)) {
               results[baseSym].currentPrice = tv.currentPrice;
             }
           }
