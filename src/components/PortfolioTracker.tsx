@@ -3277,11 +3277,11 @@ export default function PortfolioTracker({
 
       {/* Interactive Stock Chart Modal Popup */}
       {tvModalTicker && (() => {
-        const matchedPos = consolidatedPositions.find(p => p.ticker.toUpperCase() === tvModalTicker.toUpperCase());
+        const matchedPos = positions.find(p => p.ticker.toUpperCase() === tvModalTicker.toUpperCase());
         const matchedStock = stocks.find(s => s.ticker.toUpperCase() === tvModalTicker.toUpperCase());
-        const chartPrice = matchedPos?.currentPrice ?? matchedStock?.currentPrice ?? 0;
+        const chartPrice = matchedStock?.currentPrice ?? matchedPos?.buyPrice ?? 0;
         const chartName = matchedPos?.companyName ?? matchedStock?.companyName ?? tvModalTicker;
-        const chartCurrency = matchedPos?.currency ?? matchedStock?.currency ?? 'USD';
+        const chartCurrency = matchedStock?.currency ?? matchedPos?.currency ?? 'USD';
 
         return (
           <div 
