@@ -7,6 +7,7 @@ import { doc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { AuthModal } from './AuthModal';
 import BrokerImportModal from './BrokerImportModal';
+import GoogleFinanceChart from './GoogleFinanceChart';
 import { getSectorForStock } from '../utils/sectorHelper';
 import { convertCurrency } from '../utils/currencyConverter';
 import { 
@@ -417,6 +418,7 @@ export default function PortfolioTracker({
   const [activeSubTab, setActiveSubTab] = useState<'overview' | 'diversification' | 'dividends' | 'holdings' | 'transactions'>('overview');
   const [isAiAuditOpen, setIsAiAuditOpen] = useState(false);
   const [tvModalTicker, setTvModalTicker] = useState<string | null>(null);
+  const [tvChartMode, setTvChartMode] = useState<'interactive' | 'tradingview'>('interactive');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isCashModalOpen, setIsCashModalOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
@@ -3273,37 +3275,82 @@ export default function PortfolioTracker({
         </div>
       )}
 
-      {/* TradingView Live Chart Modal Popup */}
-      {tvModalTicker && (
-        <div 
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 bg-bg/80 backdrop-blur-md font-sans"
-          onClick={(e) => { if (e.target === e.currentTarget) setTvModalTicker(null); }}
-        >
-          <div className="w-full max-w-4xl bg-card border-2 border-indigo-500/40 rounded-3xl p-5 shadow-2xl relative h-[80vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-border/40 pb-3 mb-3">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-sm font-extrabold uppercase text-ink">
-                  TradingView НА ЖИВО Графика — {tvModalTicker}
-                </h3>
+      {/* Interactive Stock Chart Modal Popup */}
+      {tvModalTicker && (() => {
+        const matchedPos = consolidatedPositions.find(p => p.ticker.toUpperCase() === tvModalTicker.toUpperCase());
+        const matchedStock = stocks.find(s => s.ticker.toUpperCase() === tvModalTicker.toUpperCase());
+        const chartPrice = matchedPos?.currentPrice ?? matchedStock?.currentPrice ?? 0;
+        const chartName = matchedPos?.companyName ?? matchedStock?.companyName ?? tvModalTicker;
+        const chartCurrency = matchedPos?.currency ?? matchedStock?.currency ?? 'USD';
+
+        return (
+          <div 
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-3 bg-bg/80 backdrop-blur-md font-sans"
+            onClick={(e) => { if (e.target === e.currentTarget) setTvModalTicker(null); }}
+          >
+            <div className="w-full max-w-4xl bg-card border-2 border-indigo-500/40 rounded-3xl p-5 shadow-2xl relative max-h-[88vh] flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3 mb-3">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-indigo-400" />
+                  <h3 className="text-sm font-extrabold uppercase text-ink">
+                    Графика — {tvModalTicker}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="inline-flex rounded-xl border border-border bg-bg p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setTvChartMode('interactive')}
+                      className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                        tvChartMode === 'interactive'
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      Интерактивна
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTvChartMode('tradingview')}
+                      className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                        tvChartMode === 'tradingview'
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      TradingView
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => setTvModalTicker(null)}
+                    className="p-1.5 rounded-full hover:bg-card/60 text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
-              <button
-                onClick={() => setTvModalTicker(null)}
-                className="p-1.5 rounded-full hover:bg-card/60 text-ink-muted hover:text-ink transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1 w-full h-full rounded-2xl overflow-hidden bg-bg">
-              <iframe
-                title={`TradingView Chart for ${tvModalTicker}`}
-                src={`https://s.tradingview.com/widgetembed/?frameElementId=tradingview_1&symbol=${tvModalTicker}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg=f1f3f6&studies=[]&theme=dark&style=1&timezone=Etc%2FUTC`}
-                className="w-full h-full border-0 rounded-2xl"
-              />
+              <div className="flex-1 w-full rounded-2xl overflow-hidden bg-bg p-2 sm:p-4">
+                {tvChartMode === 'interactive' ? (
+                  <GoogleFinanceChart
+                    ticker={tvModalTicker}
+                    companyName={chartName}
+                    currentPrice={chartPrice}
+                    currency={chartCurrency}
+                    initialTimeframe="1Y"
+                    height={380}
+                  />
+                ) : (
+                  <iframe
+                    title={`TradingView Chart for ${tvModalTicker}`}
+                    src={`https://s.tradingview.com/widgetembed/?frameElementId=tradingview_1&symbol=${tvModalTicker}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg=f1f3f6&studies=[]&theme=dark&style=1&timezone=Etc%2FUTC`}
+                    className="w-full h-[420px] border-0 rounded-2xl"
+                  />
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* EDIT TRANSACTION MODAL DIALOG */}
       {isEditTxModalOpen && editingTx && (
