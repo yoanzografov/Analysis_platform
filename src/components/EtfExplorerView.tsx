@@ -354,7 +354,17 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                       className="hover:bg-indigo-500/10 transition-colors cursor-pointer group"
                     >
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-black text-indigo-400 font-mono">{item.ticker}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-black text-indigo-400 font-mono">{item.ticker}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-mono font-black text-emerald-400">
+                            {item.currency}
+                          </span>
+                          {item.listings && item.listings[0] && (
+                            <span className="text-[10px] font-bold text-ink-faint">
+                              {item.listings[0].exchange}
+                            </span>
+                          )}
+                        </div>
                         {item.isin && (
                           <div className="text-[10px] font-mono text-ink-faint">{item.isin}</div>
                         )}
@@ -362,7 +372,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                           <div className="flex flex-wrap gap-1 mt-1">
                             {extraListings.map(l => (
                               <button
-                                key={l.ticker}
+                                key={`${l.exchange}-${l.ticker}-${l.currency}`}
                                 type="button"
                                 onClick={e => {
                                   e.stopPropagation();
@@ -375,7 +385,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                                 className="px-1.5 py-0.5 rounded bg-bg/80 hover:bg-indigo-500/20 border border-border/70 hover:border-indigo-500/40 text-[9px] font-mono font-bold text-ink-muted hover:text-indigo-300 cursor-pointer transition-colors"
                                 title={`Отвори на борса ${l.exchange} (${l.currency})`}
                               >
-                                {l.exchange}:{l.ticker}
+                                {l.exchange}: {l.ticker} ({l.currency})
                               </button>
                             ))}
                           </div>

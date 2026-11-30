@@ -10,13 +10,17 @@ import {
   BarChart3,
   Coins,
   Loader2,
+  Building2,
 } from 'lucide-react';
 import GoogleFinanceChart from './GoogleFinanceChart';
 
 export interface EtfListing {
   ticker: string;
+  symbol?: string;
   exchange: string;
   currency: string;
+  bloomberg?: string;
+  reuters?: string;
 }
 
 export interface SelectedEtfInput {
@@ -79,7 +83,7 @@ interface EtfProfileData {
   justEtfAvailable?: boolean;
 }
 
-type ProfileTab = 'overview' | 'holdings' | 'performance' | 'dividends';
+type ProfileTab = 'overview' | 'exchanges' | 'holdings' | 'performance' | 'dividends';
 
 interface Props {
   etf: SelectedEtfInput;
@@ -346,6 +350,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
         <div className="flex items-center gap-1.5 border-t border-border/60 pt-3 overflow-x-auto no-scrollbar">
           {[
             { id: 'overview' as const, label: 'Overview (Преглед)' },
+            { id: 'exchanges' as const, label: `Борси и валути (${activeListings.length || 1})` },
             { id: 'holdings' as const, label: `Holdings (${profile?.topHoldings?.length || 0})` },
             { id: 'performance' as const, label: 'Performance (Доходност)' },
             { id: 'dividends' as const, label: 'Dividends (Дивиденти)' },
@@ -432,6 +437,73 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                 </div>
               </div>
             )}
+
+            {/* Stock Exchanges & Trading Currencies Card (justETF #stock-exchange style) */}
+            {activeListings.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card/70 overflow-hidden">
+                <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
+                    <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Борси и валути (Stock Exchanges)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('exchanges')}
+                    className="text-[11px] font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer"
+                  >
+                    Виж всички ({activeListings.length}) →
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-bg/60 border-b border-border/60 text-[10px] font-black uppercase text-ink-faint">
+                      <tr>
+                        <th className="py-2 px-3">Борса</th>
+                        <th className="py-2 px-3">Валута</th>
+                        <th className="py-2 px-3">Тикер</th>
+                        <th className="py-2 px-3 text-right">Избор</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {activeListings.slice(0, 6).map((l, i) => {
+                        const canSwitch = l.ticker && l.ticker !== '—' && (l.ticker.includes('.') || !profile?.isin);
+                        const isActive = l.ticker.toUpperCase() === selectedTicker.toUpperCase();
+                        return (
+                          <tr key={`${l.exchange}-${l.currency}-${l.ticker}-${i}`} className="hover:bg-card-hover/50">
+                            <td className="py-2 px-3 font-bold text-ink">{l.exchange}</td>
+                            <td className="py-2 px-3">
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono font-black text-[11px]">
+                                {l.currency}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 font-mono font-bold text-indigo-400">
+                              {l.reuters || l.symbol || l.ticker}
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              {isActive ? (
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 text-[10px] font-black">
+                                  Активна
+                                </span>
+                              ) : canSwitch ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedTicker(l.ticker)}
+                                  className="px-2 py-0.5 rounded-md border border-border bg-bg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 text-[10px] font-bold text-ink-muted cursor-pointer transition-colors"
+                                >
+                                  Превключи
+                                </button>
+                              ) : (
+                                <span className="text-[10px] text-ink-faint">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right: Key Fund Info + Top 5 Holdings Preview */}
@@ -462,6 +534,78 @@ export default function EtfProfileView({ etf, onBack }: Props) {
               />
             )}
           </div>
+        </div>
+      )}
+
+      {tab === 'exchanges' && (
+        <div className="rounded-2xl border border-border bg-card/70 overflow-hidden">
+          <div className="px-4 py-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
+              <Building2 className="w-4 h-4 text-indigo-400" />
+              <span>Борси и валути на търговия (Stock Exchanges)</span>
+            </div>
+            <span className="text-[11px] text-ink-muted">
+              Валута на фонда: <strong className="font-mono text-ink">{profile?.fundCurrency || currency}</strong>
+            </span>
+          </div>
+          {activeListings.length === 0 ? (
+            <div className="p-6 text-center text-xs text-ink-muted">
+              Няма налични допълнителни борсови листинги за този ETF. Текуща борса: <strong>{profile?.exchange || '—'}</strong> ({currency}).
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-bg/70 border-b border-border text-[10px] font-black uppercase text-ink-muted">
+                  <tr>
+                    <th className="py-3 px-4">Борса (Listing)</th>
+                    <th className="py-3 px-4">Валута (Trade Currency)</th>
+                    <th className="py-3 px-4">Тикер (Ticker)</th>
+                    <th className="py-3 px-4">Reuters RIC</th>
+                    <th className="py-3 px-4">Bloomberg</th>
+                    <th className="py-3 px-4 text-right">Котировка</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {activeListings.map((l, i) => {
+                    const canSwitch = l.ticker && l.ticker !== '—' && (l.ticker.includes('.') || !profile?.isin);
+                    const isActive = l.ticker.toUpperCase() === selectedTicker.toUpperCase();
+                    return (
+                      <tr key={`${l.exchange}-${l.currency}-${l.ticker}-${i}`} className="hover:bg-card-hover/60">
+                        <td className="py-2.5 px-4 font-bold text-ink">{l.exchange}</td>
+                        <td className="py-2.5 px-4">
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono font-black text-[11px]">
+                            {l.currency}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 font-mono font-black text-indigo-400">
+                          {l.symbol || l.ticker}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono text-ink-muted">{l.reuters || '—'}</td>
+                        <td className="py-2.5 px-4 font-mono text-ink-muted">{l.bloomberg || '—'}</td>
+                        <td className="py-2.5 px-4 text-right">
+                          {isActive ? (
+                            <span className="px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[11px] font-black">
+                              Активна ({currency})
+                            </span>
+                          ) : canSwitch ? (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTicker(l.ticker)}
+                              className="px-2.5 py-1 rounded-lg border border-border bg-bg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 text-[11px] font-bold text-ink-muted cursor-pointer transition-colors"
+                            >
+                              Превключи →
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-ink-faint">Само за справка</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

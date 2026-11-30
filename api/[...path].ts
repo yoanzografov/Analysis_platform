@@ -1820,6 +1820,64 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         "tl_etf-holdings_sectors_value_percentage"
       );
 
+      // Parse live Stock Exchanges & Trading Currencies table (#stock-exchange)
+      const listings: Array<{
+        ticker: string;
+        symbol: string;
+        exchange: string;
+        currency: string;
+        bloomberg?: string;
+        reuters?: string;
+      }> = [];
+      const rowRx = /data-testid="etf-trade-data-panel_row-([a-z0-9-]+)"([\s\S]{0,2200}?)<\/tr>/gi;
+      let rm: RegExpExecArray | null;
+      while ((rm = rowRx.exec(html)) !== null) {
+        const key = rm[1];
+        const rowHtml = rm[2];
+        const pickCell = (field: string) => {
+          const m = rowHtml.match(new RegExp(`data-testid="etf-trade-data-panel_row-${key}_${field}"[^>]*>([^<]*)`, "i"));
+          return m ? decodeHtml(m[1]).trim() : "";
+        };
+        const exchange = pickCell("listing");
+        const tradeCurrency = pickCell("trade-currency");
+        const rawTicker = pickCell("ticker");
+        const reuters = pickCell("reuters");
+        const bloomberg = pickCell("bloomberg");
+        if (!exchange || !tradeCurrency) continue;
+
+        const cleanReuters = reuters && reuters !== "-" ? reuters : "";
+        // Convert JustETF SIX suffix (.S) to Yahoo Finance suffix (.SW)
+        const yahooTicker = cleanReuters
+          ? cleanReuters.replace(/\.S$/i, ".SW")
+          : rawTicker && rawTicker !== "-"
+            ? exchange.toLowerCase().includes("xetra")
+              ? `${rawTicker}.DE`
+              : exchange.toLowerCase().includes("stuttgart")
+                ? `${rawTicker}.SG`
+                : exchange.toLowerCase().includes("italiana")
+                  ? `${rawTicker}.MI`
+                  : exchange.toLowerCase().includes("amsterdam")
+                    ? `${rawTicker}.AS`
+                    : ""
+            : "";
+
+        const displaySymbol =
+          rawTicker && rawTicker !== "-"
+            ? rawTicker
+            : cleanReuters
+              ? cleanReuters.split(".")[0]
+              : "—";
+
+        listings.push({
+          ticker: yahooTicker || displaySymbol,
+          symbol: displaySymbol,
+          exchange,
+          currency: tradeCurrency,
+          bloomberg: bloomberg && bloomberg !== "-" ? bloomberg : undefined,
+          reuters: cleanReuters || undefined,
+        });
+      }
+
       return {
         isin: cleanIsin,
         justEtfName: pickByTestId("etf-profile-header_etf-name"),
@@ -1837,6 +1895,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         topHoldings: topHoldings.slice(0, 10),
         countries: countries.slice(0, 10),
         sectors: sectors.slice(0, 10),
+        listings,
         justEtfUrl: `https://www.justetf.com/en/etf-profile.html?isin=${cleanIsin}`,
       };
     }, false);
@@ -2204,7 +2263,19 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
           justEtfUrl: justEtfProfile?.justEtfUrl || (isin ? `https://www.justetf.com/en/etf-profile.html?isin=${isin}` : null),
           totalPerformancePct: typeof justEtfChart?.performance?.raw === "number" ? justEtfChart.performance.raw : null,
           totalReturnSeries,
-          listings: isin ? (UCITS_LISTINGS_BY_ISIN[isin] || []) : [],
+          listings:
+            justEtfProfile?.listings && justEtfProfile.listings.length > 0
+              ? justEtfProfile.listings
+              : isin && UCITS_LISTINGS_BY_ISIN[isin]
+                ? UCITS_LISTINGS_BY_ISIN[isin]
+                : [
+                    {
+                      ticker,
+                      symbol: ticker,
+                      exchange: yfQuote?.fullExchangeName || yfQuote?.exchange || (isin ? "XETRA / EU" : "US"),
+                      currency,
+                    },
+                  ],
           justEtfAvailable: isin ? Boolean(justEtfProfile?.ter || justEtfProfile?.topHoldings?.length) : true,
         };
       }, false);
