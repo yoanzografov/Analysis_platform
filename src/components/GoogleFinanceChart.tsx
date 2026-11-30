@@ -584,55 +584,73 @@ export default function GoogleFinanceChart({
             </g>
           )}
 
-          {/* ─── Hover Single Point Cursor Indicator (StockAnalysis 1:1) ─── */}
-          {!selectedRangeData && activePoint && hoverIndex !== null && (
-            <g>
-              {/* Dotted Vertical Guide Line */}
-              <line
-                x1={getX(hoverIndex)}
-                y1={margin.top}
-                x2={getX(hoverIndex)}
-                y2={margin.top + plotHeight}
-                stroke="currentColor"
-                className="text-ink-muted/60"
-                strokeDasharray="2 2"
-              />
+          {/* ─── Hover Single Point Cursor Indicator (Apple Stocks Style) ─── */}
+          {!selectedRangeData && activePoint && hoverIndex !== null && (() => {
+            const xPos = getX(hoverIndex);
+            const yPos = getY(activePoint.price);
+            const valStr = `${currencySymbol}${activePoint.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            const labelText = `${valStr} · ${activePoint.fullDate}`;
+            const pillW = Math.max(120, Math.min(220, labelText.length * 6.2 + 16));
+            const pillX = Math.max(margin.left, Math.min(margin.left + plotWidth - pillW, xPos - pillW / 2));
+            const pillY = Math.max(0, margin.top - 22);
 
-              {/* Dot on the Line */}
-              <circle
-                cx={getX(hoverIndex)}
-                cy={getY(activePoint.price)}
-                r={4}
-                fill="#ffffff"
-                stroke={strokeColor}
-                strokeWidth={2}
-              />
+            return (
+              <g pointerEvents="none">
+                {/* Crisp Vertical Guide Line */}
+                <line
+                  x1={xPos}
+                  y1={margin.top}
+                  x2={xPos}
+                  y2={margin.top + plotHeight}
+                  stroke={strokeColor}
+                  strokeOpacity={0.55}
+                  strokeWidth={1.25}
+                />
 
-              {/* Tooltip Card: e.g. "Nov 13, 2026, 2:19 PM EST" */}
-              {(() => {
-                const xPos = getX(hoverIndex);
-                const isRightSide = xPos > dimensions.width - 150;
-                const cardX = isRightSide ? xPos - 145 : xPos + 10;
-                const cardY = margin.top - 5;
+                {/* Glowing Dot on the Line */}
+                <circle
+                  cx={xPos}
+                  cy={yPos}
+                  r={9}
+                  fill={strokeColor}
+                  fillOpacity={0.22}
+                />
+                <circle
+                  cx={xPos}
+                  cy={yPos}
+                  r={4.75}
+                  fill={strokeColor}
+                  stroke="#ffffff"
+                  strokeWidth={1.75}
+                />
 
-                return (
-                  <g transform={`translate(${cardX}, ${cardY})`}>
-                    <rect
-                      width={140}
-                      height={24}
-                      rx={4}
-                      fill="#1f2937"
-                      stroke="rgba(255, 255, 255, 0.15)"
-                      filter="drop-shadow(0 2px 4px rgba(0,0,0,0.35))"
-                    />
-                    <text x={70} y={16} textAnchor="middle" fill="#ffffff" fontSize={10} fontWeight={600} fontFamily="sans-serif">
-                      {activePoint.fullDate}
-                    </text>
-                  </g>
-                );
-              })()}
-            </g>
-          )}
+                {/* Top Floating Value + Date Badge */}
+                <g transform={`translate(${pillX}, ${pillY})`}>
+                  <rect
+                    width={pillW}
+                    height={20}
+                    rx={6}
+                    fill="#0f172a"
+                    fillOpacity={0.92}
+                    stroke={strokeColor}
+                    strokeOpacity={0.5}
+                    strokeWidth={1}
+                  />
+                  <text
+                    x={pillW / 2}
+                    y={13.5}
+                    textAnchor="middle"
+                    fill="#f8fafc"
+                    fontSize={10}
+                    fontWeight={700}
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                  >
+                    {labelText}
+                  </text>
+                </g>
+              </g>
+            );
+          })()}
 
           {/* Bottom X-axis Dates/Times */}
           {xTickIndices.map((idx) => {

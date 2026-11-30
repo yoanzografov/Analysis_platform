@@ -316,27 +316,33 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
                       strokeWidth="2.2"
                       strokeLinejoin="round"
                     />
-                    {hoverIdx != null && chartGeometry.coords[hoverIdx] && (
-                      <g>
-                        <line
-                          x1={chartGeometry.coords[hoverIdx].x}
-                          y1={10}
-                          x2={chartGeometry.coords[hoverIdx].x}
-                          y2={chartGeometry.height - 10}
-                          stroke="#6366f1"
-                          strokeWidth="1"
-                          strokeDasharray="3 3"
-                        />
-                        <circle
-                          cx={chartGeometry.coords[hoverIdx].x}
-                          cy={chartGeometry.coords[hoverIdx].y}
-                          r="4"
-                          fill="#10b981"
-                          stroke="#ffffff"
-                          strokeWidth="1.5"
-                        />
-                      </g>
-                    )}
+                    {hoverIdx != null && chartGeometry.coords[hoverIdx] && (() => {
+                      const pt = chartGeometry.coords[hoverIdx];
+                      const label = `€${pt.value.toFixed(2)} · ${pt.date}`;
+                      const pillW = Math.max(96, label.length * 6 + 14);
+                      const pillX = Math.max(12, Math.min(chartGeometry.width - 12 - pillW, pt.x - pillW / 2));
+                      return (
+                        <g pointerEvents="none">
+                          <line
+                            x1={pt.x}
+                            y1={10}
+                            x2={pt.x}
+                            y2={chartGeometry.height - 10}
+                            stroke="#10b981"
+                            strokeOpacity="0.6"
+                            strokeWidth="1.25"
+                          />
+                          <circle cx={pt.x} cy={pt.y} r="8" fill="#10b981" fillOpacity="0.22" />
+                          <circle cx={pt.x} cy={pt.y} r="4.5" fill="#10b981" stroke="#ffffff" strokeWidth="1.75" />
+                          <g transform={`translate(${pillX}, 2)`}>
+                            <rect width={pillW} height="18" rx="5" fill="#0f172a" fillOpacity="0.92" stroke="#10b981" strokeOpacity="0.55" strokeWidth="1" />
+                            <text x={pillW / 2} y="12.5" textAnchor="middle" fill="#f8fafc" fontSize="9.5" fontWeight="700" fontFamily="ui-monospace, monospace">
+                              {label}
+                            </text>
+                          </g>
+                        </g>
+                      );
+                    })()}
                   </svg>
                   <div className="flex justify-between text-[10px] font-mono text-ink-faint px-1">
                     <span>{chartGeometry.coords[0]?.date}</span>

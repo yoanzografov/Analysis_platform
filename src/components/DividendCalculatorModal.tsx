@@ -208,22 +208,33 @@ function SvgLineChart({
           <path d={pathD} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         )}
 
-        {/* Hovered indicator */}
-        {hoveredPt && (
-          <g>
-            <line
-              x1={hoveredPt.x}
-              y1={padT}
-              x2={hoveredPt.x}
-              y2={padT + plotH}
-              stroke={color}
-              strokeOpacity="0.45"
-              strokeDasharray="3 3"
-              strokeWidth="1"
-            />
-            <circle cx={hoveredPt.x} cy={hoveredPt.y} r="4" fill={color} stroke="#0f172a" strokeWidth="1.5" />
-          </g>
-        )}
+        {/* Hovered indicator (Apple Stocks Style) */}
+        {hoveredPt && (() => {
+          const label = formatY(hoveredPt.v);
+          const pillW = Math.max(66, label.length * 6.5 + 16);
+          const pillX = Math.max(padL, Math.min(padL + plotW - pillW, hoveredPt.x - pillW / 2));
+          return (
+            <g pointerEvents="none">
+              <line
+                x1={hoveredPt.x}
+                y1={padT}
+                x2={hoveredPt.x}
+                y2={padT + plotH}
+                stroke={color}
+                strokeOpacity="0.65"
+                strokeWidth="1.25"
+              />
+              <circle cx={hoveredPt.x} cy={hoveredPt.y} r="8" fill={color} fillOpacity="0.22" />
+              <circle cx={hoveredPt.x} cy={hoveredPt.y} r="4.5" fill={color} stroke="#ffffff" strokeWidth="1.5" />
+              <g transform={`translate(${pillX}, 1)`}>
+                <rect width={pillW} height="17" rx="5" fill="#0f172a" fillOpacity="0.92" stroke={color} strokeOpacity="0.6" strokeWidth="1" />
+                <text x={pillW / 2} y="11.5" textAnchor="middle" fill="#f8fafc" fontSize="9.5" fontWeight="700" fontFamily="ui-monospace, monospace">
+                  {label}
+                </text>
+              </g>
+            </g>
+          );
+        })()}
 
         {/* Invisible hover columns for smooth scrubbing */}
         {pts.map((p, idx) => {
