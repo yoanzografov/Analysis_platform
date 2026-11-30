@@ -1,6 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Coins, Search, Loader2, RotateCcw, Calculator, Layers } from 'lucide-react';
+import { X, Coins, Search, Loader2, RotateCcw, Calculator, Layers, Info } from 'lucide-react';
 import { Stock } from '../types';
+
+function FieldInfoTip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span
+      className="relative inline-flex items-center ml-1 align-middle"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        onBlur={() => setOpen(false)}
+        aria-label="Информация за полето"
+        className="w-3.5 h-3.5 rounded-full inline-flex items-center justify-center text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/15 transition-colors cursor-pointer"
+      >
+        <Info className="w-3 h-3" />
+      </button>
+      {open && (
+        <span className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 z-50 w-56 rounded-xl border border-border bg-card px-2.5 py-2 text-[11px] font-medium leading-snug text-ink shadow-xl pointer-events-none">
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
 
 interface Props {
   isOpen: boolean;
@@ -594,7 +620,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* ROW 1: Investment Type | Starting Principal | Initial Annual Dividend Yield */}
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">Investment Type:</label>
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Investment Type:</span>
+                <FieldInfoTip text="Изберете Portfolio (въвеждате обща сума) или Single Stock (въвеждате цена на акция и брой акции)." />
+              </label>
               <select
                 value={investmentType}
                 onChange={e => setInvestmentType(e.target.value as InvestmentType)}
@@ -607,7 +636,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
             {investmentType === 'portfolio' ? (
               <div>
-                <label className="block text-[11px] font-bold text-ink-muted mb-1">Starting Principal:</label>
+                <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                  <span>Starting Principal:</span>
+                  <FieldInfoTip text="Началният капитал, който инвестирате в началото на периода (в избраната валута)." />
+                </label>
                 <div className="relative">
                   <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
                   <input
@@ -623,7 +655,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-ink-muted mb-1">Share Price:</label>
+                  <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                    <span>Share Price:</span>
+                    <FieldInfoTip text="Текущата пазарна цена на 1 акция или ETF дял." />
+                  </label>
                   <input
                     type="number"
                     step="0.01"
@@ -634,7 +669,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-ink-muted mb-1">Shares:</label>
+                  <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                    <span>Shares:</span>
+                    <FieldInfoTip text="Началният брой акции/дялове, които притежавате или купувате." />
+                  </label>
                   <input
                     type="number"
                     step="1"
@@ -648,7 +686,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             )}
 
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">Initial Annual Dividend Yield:</label>
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Initial Annual Dividend Yield:</span>
+                <FieldInfoTip text="Началната годишна дивидентна доходност (%). Зарежда се автоматично при избор на тикер." />
+              </label>
               <div className="relative">
                 <input
                   type="number"
@@ -664,7 +705,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
             {/* ROW 2: Distribution Frequency | Annual Contribution | Expected Annual Dividend Amount Increase % */}
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">Distribution Frequency:</label>
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Distribution Frequency:</span>
+                <FieldInfoTip text="Колко пъти годишно се изплаща дивидентът (годишно, полугодишно, тримесечно, месечно и т.н.)." />
+              </label>
               <select
                 value={frequency}
                 onChange={e => setFrequency(e.target.value as Frequency)}
@@ -679,7 +723,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">Annual Contribution:</label>
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Annual Contribution:</span>
+                <FieldInfoTip text="Допълнителната сума, която планирате да довнасяте всяка година в инвестицията." />
+              </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
                 <input
@@ -694,8 +741,9 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">
-                Expected Annual Dividend Amount Increase % (per year):
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Expected Annual Dividend Amount Increase % (per year):</span>
+                <FieldInfoTip text="Очакваният среден годишен ръст на дивидента на акция (в %). Напр. 3%–7% за стабилни дивидентни компании." />
               </label>
               <div className="relative">
                 <input
@@ -711,7 +759,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
             {/* ROW 3: DRIP | Dividend Tax Rate | Expected Annual Share Price Appreciation % */}
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">DRIP:</label>
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>DRIP:</span>
+                <FieldInfoTip text="Dividend Reinvestment Plan — при Yes нетният дивидент автоматично купува нови дялове и ускорява сложната лихва." />
+              </label>
               <select
                 value={drip ? 'yes' : 'no'}
                 onChange={e => setDrip(e.target.value === 'yes')}
@@ -723,7 +774,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">Dividend Tax Rate:</label>
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Dividend Tax Rate:</span>
+                <FieldInfoTip text="Данъчната ставка върху дивидентите (%). Напр. 5% в България, 15% за US акции с W-8BEN, 0% при акумулиращ UCITS ETF." />
+              </label>
               <div className="relative">
                 <input
                   type="number"
@@ -739,8 +793,9 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">
-                Expected Annual Share Price Appreciation % (per year):
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Expected Annual Share Price Appreciation % (per year):</span>
+                <FieldInfoTip text="Очакваният годишен ръст на цената на самата акция/ETF (без дивидентите)." />
               </label>
               <div className="relative">
                 <input
@@ -758,8 +813,9 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             <div className="hidden md:block" />
 
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">
-                Tax-Exempt Dividend Income Allowed Per Year:
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Tax-Exempt Dividend Income Allowed Per Year:</span>
+                <FieldInfoTip text="Годишна необлагаема сума от дивиденти (ако ползвате данъчно облекчение). Облага се само доходът над този праг." />
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
@@ -775,7 +831,10 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-ink-muted mb-1">Years Invested:</label>
+              <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
+                <span>Years Invested:</span>
+                <FieldInfoTip text="Инвестиционният хоризонт в години (от 1 до 50 години), за който се изчислява прогнозата." />
+              </label>
               <input
                 type="number"
                 min="1"
