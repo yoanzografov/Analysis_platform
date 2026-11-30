@@ -588,7 +588,8 @@ export default function GoogleFinanceChart({
           {!selectedRangeData && activePoint && hoverIndex !== null && (() => {
             const xPos = getX(hoverIndex);
             const yPos = getY(activePoint.price);
-            const valStr = `${currencySymbol}${activePoint.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            const cSym = currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : currency === 'CHF' ? 'CHF ' : currency === 'JPY' ? '¥' : '$';
+            const valStr = `${cSym}${activePoint.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
             const labelText = `${valStr} · ${activePoint.fullDate}`;
             const pillW = Math.max(120, Math.min(220, labelText.length * 6.2 + 16));
             const pillX = Math.max(margin.left, Math.min(margin.left + plotWidth - pillW, xPos - pillW / 2));
