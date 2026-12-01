@@ -158,6 +158,13 @@ export default function App() {
     return h.includes('percent-calculator') || h.includes('percentage-calculator') || h.includes('pctdifference');
   });
  const [showDividendCalculatorModal, setShowDividendCalculatorModal] = useState(false);
+ const [showBentoAnalytics, setShowBentoAnalytics] = useState<boolean>(() => {
+   try {
+     return localStorage.getItem('show_bento_analytics') === 'true';
+   } catch {
+     return false;
+   }
+ });
   const [showRoiCalculatorModal, setShowRoiCalculatorModal] = useState(() => {
     const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
     return h.includes('roi-calculator');
@@ -2618,17 +2625,39 @@ export default function App() {
             fxRates={fxRates}
           />
 
-          {/* Bento Board: Analytics charts, Distribution */}
-          <BentoCharts 
-            stocks={stocks} 
-            activeFilter={activeFilter}
-            onSetActiveFilter={setActiveFilter}
-            buyThreshold={buyThreshold}
-            sellThreshold={sellThreshold}
-            onUpdateThresholds={handleUpdateThresholds}
-            signalThreshold={signalThreshold}
-            onUpdateSignalThreshold={handleUpdateSignalThreshold}
-          />
+          {/* Bento Board Toggle & Collapsible Analytics */}
+          <div className="mb-3 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                setShowBentoAnalytics(prev => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem('show_bento_analytics', String(next));
+                  } catch {}
+                  return next;
+                });
+              }}
+              className="px-3.5 py-2 rounded-xl border border-border bg-card/70 hover:bg-card-hover text-xs font-bold text-ink inline-flex items-center gap-2 cursor-pointer transition-colors"
+            >
+              <PieChart className="w-4 h-4 text-indigo-400" />
+              <span>Аналитични графики (Over/Under · Deal Finder · Сигнали)</span>
+              <ChevronDown className={`w-3.5 h-3.5 text-ink-muted transition-transform ${showBentoAnalytics ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+
+          {showBentoAnalytics && (
+            <BentoCharts 
+              stocks={stocks} 
+              activeFilter={activeFilter}
+              onSetActiveFilter={setActiveFilter}
+              buyThreshold={buyThreshold}
+              sellThreshold={sellThreshold}
+              onUpdateThresholds={handleUpdateThresholds}
+              signalThreshold={signalThreshold}
+              onUpdateSignalThreshold={handleUpdateSignalThreshold}
+            />
+          )}
         </>
       )}
 
