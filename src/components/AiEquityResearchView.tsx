@@ -359,6 +359,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
 
     const esc = (s: string) =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const origin = window.location.origin;
 
     win.document.open();
     win.document.write(`<!doctype html>
@@ -368,54 +369,95 @@ export default function AiEquityResearchView({ stocks }: Props) {
   <title>AI Анализ — ${esc(cleanTick)} (${esc(cleanExch)})</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-    .card { width: 100%; max-width: 680px; background: #111827; border: 1px solid #1f2937; border-radius: 20px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
-    .badge { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #34d399; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 4px 10px; border-radius: 999px; margin-bottom: 12px; }
-    h1 { margin: 0 0 6px; font-size: 20px; font-weight: 900; }
-    p.sub { margin: 0 0 20px; font-size: 13px; color: #94a3b8; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .field { background: #0b1120; border: 1px solid #1e293b; border-radius: 12px; padding: 12px 14px; }
-    .lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
-    .val { font-size: 14px; font-weight: 800; color: #f8fafc; }
-    .val.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #818cf8; }
-    pre { margin: 0 0 18px; background: #0b1120; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; font-family: ui-monospace, monospace; font-size: 12px; color: #cbd5e1; white-space: pre-wrap; line-height: 1.5; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-    button { border: 0; border-radius: 12px; padding: 12px 18px; font-size: 13px; font-weight: 800; cursor: pointer; }
-    .btn-copy { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
-    .btn-copy:hover { background: #334155; }
-    .btn-go { flex: 1; background: #059669; color: #ffffff; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #f8fafc; min-height: 100vh; padding: 24px; }
+    .wrap { max-width: 960px; margin: 0 auto; space-y: 16px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 20px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); margin-bottom: 18px; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #818cf8; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3); padding: 4px 10px; border-radius: 999px; margin-bottom: 10px; }
+    h1 { margin: 0 0 14px; font-size: 20px; font-weight: 900; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+    @media (max-width: 720px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .field label { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px; }
+    .field input { width: 100%; background: #0b1120; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px; color: #f8fafc; font-size: 12px; font-weight: 700; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button { border: 0; border-radius: 12px; padding: 11px 18px; font-size: 12px; font-weight: 800; text-transform: uppercase; cursor: pointer; }
+    .btn-run { background: #4f46e5; color: #ffffff; }
+    .btn-run:hover { background: #6366f1; }
+    .btn-run:disabled { opacity: 0.55; cursor: wait; }
+    .btn-go { background: #059669; color: #ffffff; }
     .btn-go:hover { background: #10b981; }
-    .status { margin-top: 12px; font-size: 12px; color: #34d399; font-weight: 700; min-height: 18px; }
+    .status { margin-top: 10px; font-size: 12px; color: #34d399; font-weight: 700; min-height: 18px; }
+    .report { background: #111827; border: 1px solid #1f2937; border-radius: 20px; padding: 24px; line-height: 1.6; font-size: 13.5px; display: none; white-space: pre-wrap; }
+    .err { color: #fb7185; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="badge">AI Анализ · Заредени параметри</div>
-    <h1>${esc(cleanName)} (${esc(cleanTick)})</h1>
-    <p class="sub">Параметрите са заредени и копирани. Натиснете бутона долу, влезте в Google акаунта си в Gemini и поставете с Ctrl+V / Cmd+V.</p>
-    <div class="grid">
-      <div class="field"><div class="lbl">Тикер *</div><div class="val mono">${esc(cleanTick)}</div></div>
-      <div class="field"><div class="lbl">Компания</div><div class="val">${esc(cleanName)}</div></div>
-      <div class="field"><div class="lbl">Борса</div><div class="val">${esc(cleanExch)}</div></div>
-      <div class="field"><div class="lbl">Към дата</div><div class="val">${esc(dateLabel)}</div></div>
+  <div class="wrap">
+    <div class="card">
+      <div class="badge">AI Анализ — MASTER PROMPT 5.0</div>
+      <h1>${esc(cleanName)} (${esc(cleanTick)})</h1>
+      <div class="grid">
+        <div class="field"><label>Тикер *</label><input id="f_tick" value="${esc(cleanTick)}" /></div>
+        <div class="field"><label>Компания</label><input id="f_name" value="${esc(cleanName)}" /></div>
+        <div class="field"><label>Борса</label><input id="f_exch" value="${esc(cleanExch)}" /></div>
+        <div class="field"><label>Към дата ${isHistorical ? '(Историческа)' : '(Текуща)'}</label><input id="f_date" type="date" value="${esc(asOfDate)}" /></div>
+      </div>
+      <div class="actions">
+        <button id="btnRun" class="btn-run" onclick="runLocalAnalysis()">▶ Анализирай компанията</button>
+        <button class="btn-go" onclick="goGemini()">Отвори Google Gemini →</button>
+      </div>
+      <div class="status" id="st"></div>
     </div>
-    <pre id="qbox">${esc(shortQuery)}</pre>
-    <div class="actions">
-      <button class="btn-copy" onclick="copyParams()">Копирай отново</button>
-      <button class="btn-go" onclick="goGemini()">Продължи към Google Gemini →</button>
-    </div>
-    <div class="status" id="st">✓ Готово за поставяне (Ctrl+V / Cmd+V)</div>
+    <div id="out" class="report"></div>
   </div>
   <script>
-    function copyParams() {
-      var t = document.getElementById('qbox').innerText;
-      navigator.clipboard && navigator.clipboard.writeText(t).then(function() {
-        document.getElementById('st').innerText = '✓ Копирано в клипборда!';
-      });
+    var API_ORIGIN = ${JSON.stringify(origin)};
+    var MODEL = ${JSON.stringify(selectedModel)};
+    var USER_KEY = ${JSON.stringify(userApiKey || '')};
+    async function runLocalAnalysis() {
+      var btn = document.getElementById('btnRun');
+      var st = document.getElementById('st');
+      var out = document.getElementById('out');
+      var tick = document.getElementById('f_tick').value.trim().toUpperCase();
+      var name = document.getElementById('f_name').value.trim();
+      var exch = document.getElementById('f_exch').value.trim();
+      var dt = document.getElementById('f_date').value;
+      btn.disabled = true;
+      st.className = 'status';
+      st.innerText = 'Извличане на данни и генериране на анализ по MASTER PROMPT 5.0...';
+      out.style.display = 'none';
+      try {
+        var r = await fetch(API_ORIGIN + '/api/ai-equity-research', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ticker: tick,
+            companyName: name,
+            exchange: exch,
+            asOfDate: dt,
+            model: MODEL,
+            enableGoogleSearch: true,
+            userApiKey: USER_KEY || undefined
+          })
+        });
+        var d = await r.json();
+        if (!r.ok) throw new Error(d && d.error ? d.error : 'Грешка при анализа');
+        out.textContent = d.markdown || '';
+        out.style.display = 'block';
+        st.innerText = '✓ Анализът е готов (' + (d.modelUsed || MODEL) + ')';
+      } catch (e) {
+        st.className = 'status err';
+        st.innerText = 'Грешка: ' + (e && e.message ? e.message : 'Неуспешна заявка');
+      } finally {
+        btn.disabled = false;
+      }
     }
     function goGemini() {
-      var t = document.getElementById('qbox').innerText;
-      if (navigator.clipboard) { try { navigator.clipboard.writeText(t); } catch(e) {} }
+      var tick = document.getElementById('f_tick').value.trim().toUpperCase();
+      var name = document.getElementById('f_name').value.trim();
+      var exch = document.getElementById('f_exch').value.trim();
+      var dt = document.getElementById('f_date').value;
+      var q = 'Тикер: ' + tick + '\\nКомпания: ' + name + '\\nБорса: ' + exch + '\\nКъм дата: ' + dt;
+      if (navigator.clipboard) { try { navigator.clipboard.writeText(q); } catch(e) {} }
       window.location.href = 'https://gemini.google.com/app';
     }
   </script>
@@ -752,12 +794,31 @@ export default function AiEquityResearchView({ stocks }: Props) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => runAnalysis()}
+              disabled={loading}
+              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-indigo-600/20 transition-all"
+            >
+              {loading ? (
+                <>
+                  <Sparkles className="w-4 h-4 animate-spin" />
+                  <span>Анализиране...</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Анализирай компанията</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={handleOpenInGeminiWindow}
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-emerald-600/20 transition-all"
-              title="Отвори Google Gemini в нов прозорец с твоя Google профил"
+              title="Отвори в нов прозорец"
             >
               <ExternalLink className="w-4 h-4" />
-              <span>Отвори в Google Gemini (Нов прозорец)</span>
+              <span>Отвори в нов прозорец</span>
             </button>
           </div>
         </div>
