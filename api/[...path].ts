@@ -2114,9 +2114,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
           ticker ? yahooFinance.quote(ticker).catch(() => null) : Promise.resolve(null),
           ticker
             ? yahooFinance.quoteSummary(ticker, {
-                modules: isin
-                  ? ["summaryDetail", "defaultKeyStatistics"]
-                  : ["topHoldings", "fundProfile", "summaryDetail", "defaultKeyStatistics"],
+                modules: ["topHoldings", "fundProfile", "summaryDetail", "defaultKeyStatistics"],
               }).catch(() => null)
             : Promise.resolve(null),
           /^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) ? fetchJustEtfProfile(isin).catch(() => null) : Promise.resolve(null),
@@ -2287,7 +2285,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
 
   if (url.includes("etf-list")) {
     try {
-      const data = await getCachedOrFetch("etf_list_v3", 5 * 60_000, async () => {
+      const data = await getCachedOrFetch("etf_list_v4", 5 * 60_000, async () => {
         const etfCatalog: Array<{
           ticker: string;
           name: string;
@@ -2340,22 +2338,39 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         return etfCatalog.map(item => {
           const q = qMap.get(item.ticker.toUpperCase());
           const je = item.isin ? jeMap.get(item.isin.toUpperCase()) : null;
+          const rawCcy = String(q?.currency || (item.ticker.endsWith(".DE") || item.ticker.endsWith(".PA") ? "EUR" : "USD"));
+          const isPence = rawCcy === "GBp" || rawCcy === "GBX";
+          const ccy = isPence ? "GBP" : rawCcy;
+          const pxDiv = isPence ? 100 : 1;
+          const liveListings =
+            je?.listings && je.listings.length > 0
+              ? je.listings
+              : item.isin && UCITS_LISTINGS_BY_ISIN[item.isin]
+                ? UCITS_LISTINGS_BY_ISIN[item.isin]
+                : [
+                    {
+                      ticker: item.ticker,
+                      symbol: item.ticker,
+                      exchange: q?.fullExchangeName || q?.exchange || (item.isin ? "XETRA" : "US"),
+                      currency: ccy,
+                    },
+                  ];
           return {
             ...item,
             name: je?.justEtfName || q?.shortName || q?.longName || item.name,
             expenseRatio: je?.ter || item.expenseRatio,
-            price: typeof q?.regularMarketPrice === "number" ? q.regularMarketPrice : null,
+            price: typeof q?.regularMarketPrice === "number" ? q.regularMarketPrice / pxDiv : null,
             changePct: typeof q?.regularMarketChangePercent === "number" ? q.regularMarketChangePercent : null,
-            currency: q?.currency || (item.ticker.endsWith(".DE") || item.ticker.endsWith(".PA") ? "EUR" : "USD"),
-            low52: typeof q?.fiftyTwoWeekLow === "number" ? q.fiftyTwoWeekLow : null,
-            high52: typeof q?.fiftyTwoWeekHigh === "number" ? q.fiftyTwoWeekHigh : null,
+            currency: ccy,
+            low52: typeof q?.fiftyTwoWeekLow === "number" ? q.fiftyTwoWeekLow / pxDiv : null,
+            high52: typeof q?.fiftyTwoWeekHigh === "number" ? q.fiftyTwoWeekHigh / pxDiv : null,
             divYield: typeof q?.trailingAnnualDividendYield === "number" ? parseFloat((q.trailingAnnualDividendYield * 100).toFixed(2)) : null,
             fundSize: je?.fundSize || null,
             distributionPolicy: je?.distributionPolicy || null,
             replication: je?.replication || null,
             domicile: je?.domicile || null,
             justEtfUrl: je?.justEtfUrl || (item.isin ? `https://www.justetf.com/en/etf-profile.html?isin=${item.isin}` : null),
-            listings: item.isin ? (UCITS_LISTINGS_BY_ISIN[item.isin] || []) : [],
+            listings: liveListings,
           };
         });
       }, false);
