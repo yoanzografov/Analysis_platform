@@ -662,8 +662,8 @@ export default function AiEquityResearchView({ stocks }: Props) {
           </div>
         </div>
 
-        {/* Model Selector & Thinking Controls */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-border/50">
+        {/* Model Selector & Open in Google Gemini */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border/50">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-2 bg-bg border border-border rounded-xl px-3 py-1.5">
               <Cpu className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
@@ -680,61 +680,9 @@ export default function AiEquityResearchView({ stocks }: Props) {
                 ))}
               </select>
             </div>
-
-            {currentModelObj?.supportsThinking && (
-              <div className="flex items-center gap-2 bg-bg border border-border rounded-xl px-3 py-1.5">
-                <span className="text-[11px] font-bold text-ink-muted whitespace-nowrap">Мислене:</span>
-                <select
-                  value={thinkingBudget}
-                  onChange={e => setThinkingBudget(e.target.value)}
-                  className="bg-transparent text-xs font-black text-amber-400 outline-none cursor-pointer"
-                >
-                  <option value="auto" className="bg-bg text-ink">Dynamic (Auto)</option>
-                  <option value="24576" className="bg-bg text-ink">High (Max Thinking)</option>
-                  <option value="8192" className="bg-bg text-ink">Medium</option>
-                  <option value="1024" className="bg-bg text-ink">Low</option>
-                  <option value="0" className="bg-bg text-ink">Off</option>
-                </select>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setEnableGoogleSearch(prev => !prev)}
-              disabled={isHistorical}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
-                enableGoogleSearch && !isHistorical
-                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                  : 'bg-bg text-ink-muted border-border'
-              }`}
-              title={isHistorical ? 'Изключено при историческа дата (без hindsight bias)' : 'Използвай Google Search Grounding за актуални новини и отчети'}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Google Search: {enableGoogleSearch && !isHistorical ? 'ВКЛ' : 'ИЗКЛ'}</span>
-            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => runAnalysis()}
-              disabled={loading}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-indigo-600/20 transition-all"
-              title="Стартирай пълния анализ по MASTER PROMPT 5.0 директно тук"
-            >
-              {loading ? (
-                <>
-                  <Sparkles className="w-4 h-4 animate-spin" />
-                  <span>Анализиране...</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>Анализирай компанията</span>
-                </>
-              )}
-            </button>
-
             <button
               type="button"
               onClick={handleOpenInGeminiWindow}
@@ -744,16 +692,6 @@ export default function AiEquityResearchView({ stocks }: Props) {
               <ExternalLink className="w-4 h-4" />
               <span>Отвори в Google Gemini (Нов прозорец)</span>
             </button>
-          </div>
-        </div>
-
-        {/* Compact Quick Guide for Users */}
-        <div className="rounded-xl bg-bg/50 border border-border/60 px-3.5 py-2.5 text-[11px] text-ink-muted flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <span className="font-bold text-ink">Как работи:</span>{' '}
-            Въведи <strong className="text-ink">Тикер</strong>, <strong className="text-ink">Компания</strong>, <strong className="text-ink">Борса</strong> и <strong className="text-ink">Към дата</strong> и натисни{' '}
-            <strong className="text-indigo-400">Анализирай компанията</strong> (за директен анализ по MASTER PROMPT 5.0 тук) или{' '}
-            <strong className="text-emerald-400">Отвори в Google Gemini (Нов прозорец)</strong>, за да поставиш параметрите (<code className="px-1 py-0.5 rounded bg-muted/60 font-mono">Ctrl+V / Cmd+V</code>).
           </div>
         </div>
 
