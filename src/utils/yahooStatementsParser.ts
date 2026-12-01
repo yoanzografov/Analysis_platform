@@ -243,7 +243,7 @@ export function buildStatementsFromYahoo(
     const cor = calcCostOfRev(r);
     return (rev !== null && cor !== null) ? (rev - cor) : num(r, 'grossProfit');
   };
-  const calcEbit = (r: YahooTsRecord | undefined) => num(r, 'operatingIncome', 'totalOperatingIncomeAsReported');
+  const calcEbit = (r: YahooTsRecord | undefined) => num(r, 'operatingIncome', 'totalOperatingIncomeAsReported', 'EBIT');
   const calcDa = (r: YahooTsRecord | undefined) => num(r, 'depreciationAndAmortization', 'depreciationAmortizationDepletion', 'reconciledDepreciation');
   const calcEbitda = (r: YahooTsRecord | undefined) => {
     const ebit = calcEbit(r);
@@ -273,15 +273,25 @@ export function buildStatementsFromYahoo(
     const gpRow = extractRow(periods, map, 'Gross Profit', 'gross_profit', { isBold: true, format: 'currency' }, calcGrossProfit);
     const rndRow = extractRow(periods, map, 'Research & Development (R&D)', 'rnd', { indent: 1, format: 'currency' }, r => num(r, 'researchAndDevelopment'));
     const sgaRow = extractRow(periods, map, 'Selling, General & Admin (SG&A)', 'sga', { indent: 1, format: 'currency' }, r => num(r, 'sellingGeneralAndAdministration'));
-    const opExpRow = extractRow(periods, map, 'Total Operating Expenses', 'total_op_exp', { isBold: true, format: 'currency' }, r => num(r, 'operatingExpense'));
+    const opExpRow = extractRow(periods, map, 'Total Operating Expenses', 'total_op_exp', { isBold: true, format: 'currency' }, r => {
+      const direct = num(r, 'operatingExpense');
+      if (direct !== null) return direct;
+      const rnd = num(r, 'researchAndDevelopment');
+      const sga = num(r, 'sellingGeneralAndAdministration');
+      if (rnd !== null || sga !== null) return (rnd ?? 0) + (sga ?? 0);
+      return null;
+    });
     const ebitRow = extractRow(periods, map, 'Operating Income (EBIT)', 'ebit', { isBold: true, format: 'currency' }, calcEbit);
     const intRow = extractRow(periods, map, 'Interest Expense / (Income)', 'interest_exp', { indent: 1, format: 'currency' }, r => num(r, 'interestExpense', 'interestExpenseNonOperating', 'netInterestIncome'));
     const ebtRow = extractRow(periods, map, 'Pretax Income (EBT)', 'ebt', { isBold: true, format: 'currency' }, r => num(r, 'pretaxIncome'));
     const taxRow = extractRow(periods, map, 'Income Tax', 'income_tax', { indent: 1, format: 'currency' }, r => num(r, 'taxProvision'));
     const niRow = extractRow(periods, map, 'Net Income', 'net_income', { isBold: true, format: 'currency' }, r => num(r, 'netIncome', 'netIncomeCommonStockholders', 'netIncomeContinuousOperations'));
+    const sharesBasicRow = extractRow(periods, map, 'Shares Outstanding (Basic)', 'shares_basic', { indent: 1, format: 'number' }, r => num(r, 'basicAverageShares'));
     const sharesRow = extractRow(periods, map, 'Shares Outstanding (Diluted)', 'shares_diluted', { indent: 1, format: 'number' }, r => num(r, 'dilutedAverageShares', 'basicAverageShares'));
+    const epsBasicRow = extractRow(periods, map, 'EPS (Basic)', 'eps_basic', { indent: 1, format: 'currency' }, r => num(r, 'basicEPS'));
     const epsRow = extractRow(periods, map, 'EPS (Diluted)', 'eps_diluted', { isBold: true, format: 'currency' }, r => num(r, 'dilutedEPS', 'basicEPS'));
     const ebitdaRow = extractRow(periods, map, 'EBITDA', 'ebitda', { isBold: true, format: 'currency' }, calcEbitda);
+    const fcfIncRow = extractRow(periods, map, 'Free Cash Flow', 'fcf', { isBold: true, format: 'currency' }, calcFcf);
 
     const rows: FinancialStatementRow[] = [
       revRow,
@@ -303,9 +313,13 @@ export function buildStatementsFromYahoo(
       niRow,
       buildGrowthRow(periods, niRow.values, 'Net Income Growth (YoY)', 'net_income_growth'),
       buildMarginRow(periods, niRow.values, revRow.values, 'Net Profit Margin', 'net_margin'),
+      sharesBasicRow,
       sharesRow,
+      epsBasicRow,
       epsRow,
       buildGrowthRow(periods, epsRow.values, 'EPS Growth (YoY)', 'eps_growth'),
+      fcfIncRow,
+      buildMarginRow(periods, fcfIncRow.values, revRow.values, 'Free Cash Flow Margin', 'fcf_margin'),
       ebitdaRow,
       buildMarginRow(periods, ebitdaRow.values, revRow.values, 'EBITDA Margin', 'ebitda_margin'),
     ];
@@ -475,13 +489,15 @@ export function buildStatementsFromYahoo(
     const priceInFin = marketCtx.currentPrice / fx;
     const mCapInFin = marketCtx.marketCap / fx;
 
+    const isLatestValuationPeriod = (p: string) => p === 'TTM' || p === periods[0];
+
     const peRow: FinancialStatementRow = {
       name: 'P/E Ratio',
       key: 'pe',
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const eps = num(map[p], 'dilutedEPS', 'basicEPS');
-        return [p, p === 'TTM' && eps !== null && eps > 0 && priceInFin > 0 ? parseFloat((priceInFin / eps).toFixed(2)) : null];
+        return [p, isLatestValuationPeriod(p) && eps !== null && eps > 0 && priceInFin > 0 ? parseFloat((priceInFin / eps).toFixed(2)) : null];
       })),
     };
 
@@ -490,8 +506,8 @@ export function buildStatementsFromYahoo(
       key: 'ps',
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
-        const rev = num(map[p], 'totalRevenue');
-        return [p, p === 'TTM' && rev !== null && rev > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / rev).toFixed(2)) : null];
+        const rev = num(map[p], 'totalRevenue', 'operatingRevenue');
+        return [p, isLatestValuationPeriod(p) && rev !== null && rev > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / rev).toFixed(2)) : null];
       })),
     };
 
@@ -500,8 +516,8 @@ export function buildStatementsFromYahoo(
       key: 'pb',
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
-        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
-        return [p, p === 'TTM' && eq !== null && eq > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / eq).toFixed(2)) : null];
+        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity', 'totalEquityGrossMinorityInterest');
+        return [p, isLatestValuationPeriod(p) && eq !== null && eq > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / eq).toFixed(2)) : null];
       })),
     };
 
@@ -511,7 +527,7 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const fcf = calcFcf(map[p]);
-        return [p, p === 'TTM' && fcf !== null && fcf > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / fcf).toFixed(2)) : null];
+        return [p, isLatestValuationPeriod(p) && fcf !== null && fcf > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / fcf).toFixed(2)) : null];
       })),
     };
 
@@ -655,18 +671,23 @@ export function buildStatementsFromYahoo(
   const trailingPeriods: string[] = [];
   const trailingEndDates: Record<string, string> = {};
   const trailingByPeriod: Record<string, YahooTsRecord> = {};
+  const trailingBsByPeriod: Record<string, YahooTsRecord> = {};
   for (const rec of trailingSorted.slice(0, 10)) {
     const dt = toDate(rec.date)!;
-    const lbl = `TTM ${getQuarterLabel(dt)}`;
+    const qLbl = getQuarterLabel(dt);
+    const lbl = `TTM ${qLbl}`;
     if (!trailingByPeriod[lbl]) {
       trailingPeriods.push(lbl);
       trailingEndDates[lbl] = formatPeriodEnd(dt);
       trailingByPeriod[lbl] = rec;
+      const matchingBs = quarterlyByPeriod[qLbl] || latestBsSnap;
+      const mergedBs: YahooTsRecord = { ...(matchingBs || {}), ...rec };
+      trailingBsByPeriod[lbl] = mergedBs;
     }
   }
   const trailingIncomeStatement = trailingPeriods.length > 0 ? makeIncome(trailingPeriods, trailingEndDates, trailingByPeriod) : incomeStatement;
   const trailingCashFlow = trailingPeriods.length > 0 ? makeCashFlow(trailingPeriods, trailingEndDates, trailingByPeriod) : cashFlow;
-  const trailingRatios = trailingPeriods.length > 0 ? makeRatios(trailingPeriods, trailingEndDates, trailingByPeriod) : ratios;
+  const trailingRatios = trailingPeriods.length > 0 ? makeRatios(trailingPeriods, trailingEndDates, trailingBsByPeriod) : ratios;
 
   const refRec = latestTtmRec || annualSorted[0];
   const bsRef = latestBsSnap || annualSorted[0];
