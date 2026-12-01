@@ -1,4 +1,4 @@
-import { FinancialStatementTable, FinancialStatementRow } from './financialStatementsBuilder';
+import { FinancialStatementTable, FinancialStatementRow } from '../types/stockAnalysis';
 
 type StatementTab = 'income' | 'balance' | 'cashflow' | 'ratios';
 
