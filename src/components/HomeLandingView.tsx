@@ -137,7 +137,7 @@ export default function HomeLandingView({
   useEffect(() => {
     let active = true;
     setLoadingNews(true);
-    fetch('/api/global-news?tab=stocks')
+    fetch('/api/global-news?tab=markets')
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (!active || !data) return;
@@ -148,7 +148,7 @@ export default function HomeLandingView({
           title: item.titleBg || item.title || 'Financial News',
           url: (item.url && String(item.url).startsWith('http')) ? item.url : 'https://stockanalysis.com/news/',
           source: item.source || 'Market News',
-          publishedAt: item.time || item.timeEn || '',
+          publishedAt: item.time || item.timeEn || item.timeAgo || item.publishedAt || '',
         }));
         setHeadlines(mapped);
       })

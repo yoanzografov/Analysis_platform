@@ -712,7 +712,8 @@ async function translateArticlesBatchToBg(articles: any[]): Promise<any[]> {
 }
 
 async function fetchTopGlobalFinancialFeeds(tab: string = 'all'): Promise<any[]> {
-  const normalizedTab = (tab || 'all').toLowerCase();
+  const rawTab = (tab || 'all').toLowerCase();
+  const normalizedTab = rawTab === 'stocks' ? 'markets' : rawTab;
 
   // Official publisher RSS feeds (WSJ, CNBC, MarketWatch, Reuters, Investing.com, Yahoo Finance, The Guardian, Seeking Alpha, GlobeNewsWire, PRNewsWire, Business Wire, Investor.bg)
   const allFeedConfigs = [
