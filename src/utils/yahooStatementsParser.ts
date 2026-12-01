@@ -281,7 +281,8 @@ export function buildStatementsFromYahoo(
       if (rnd !== null || sga !== null) return (rnd ?? 0) + (sga ?? 0);
       return null;
     });
-    const ebitRow = extractRow(periods, map, 'Operating Income (EBIT)', 'ebit', { isBold: true, format: 'currency' }, calcEbit);
+    const opIncomeRow = extractRow(periods, map, 'Operating Income', 'operating_income', { isBold: true, format: 'currency' }, calcEbit);
+    const ebitStandaloneRow = extractRow(periods, map, 'EBIT', 'ebit', { isBold: true, format: 'currency' }, r => num(r, 'EBIT') ?? calcEbit(r));
     const intRow = extractRow(periods, map, 'Interest Expense / (Income)', 'interest_exp', { indent: 1, format: 'currency' }, r => num(r, 'interestExpense', 'interestExpenseNonOperating', 'netInterestIncome'));
     const ebtRow = extractRow(periods, map, 'Pretax Income (EBT)', 'ebt', { isBold: true, format: 'currency' }, r => num(r, 'pretaxIncome'));
     const taxRow = extractRow(periods, map, 'Income Tax', 'income_tax', { indent: 1, format: 'currency' }, r => num(r, 'taxProvision'));
@@ -304,9 +305,9 @@ export function buildStatementsFromYahoo(
       rndRow,
       sgaRow,
       opExpRow,
-      ebitRow,
-      buildGrowthRow(periods, ebitRow.values, 'Operating Income Growth (YoY)', 'ebit_growth'),
-      buildMarginRow(periods, ebitRow.values, revRow.values, 'Operating Margin', 'oper_margin'),
+      opIncomeRow,
+      buildGrowthRow(periods, opIncomeRow.values, 'Operating Income Growth (YoY)', 'ebit_growth'),
+      buildMarginRow(periods, opIncomeRow.values, revRow.values, 'Operating Margin', 'oper_margin'),
       intRow,
       ebtRow,
       taxRow,
@@ -322,6 +323,8 @@ export function buildStatementsFromYahoo(
       buildMarginRow(periods, fcfIncRow.values, revRow.values, 'Free Cash Flow Margin', 'fcf_margin'),
       ebitdaRow,
       buildMarginRow(periods, ebitdaRow.values, revRow.values, 'EBITDA Margin', 'ebitda_margin'),
+      ebitStandaloneRow,
+      buildMarginRow(periods, ebitStandaloneRow.values, revRow.values, 'EBIT Margin', 'ebit_margin'),
     ];
     return { periods, periodEndDates: endDates, rows };
   };
