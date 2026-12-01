@@ -350,11 +350,78 @@ export default function AiEquityResearchView({ stocks }: Props) {
       setTimeout(() => setGeminiToast(''), 7000);
     } catch {}
 
-    window.open(
-      'https://gemini.google.com/app',
+    const win = window.open(
+      '',
       'gemini_master_prompt',
       'width=1240,height=860,menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes'
     );
+    if (!win) return;
+
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    win.document.open();
+    win.document.write(`<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8" />
+  <title>AI Анализ — ${esc(cleanTick)} (${esc(cleanExch)})</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .card { width: 100%; max-width: 680px; background: #111827; border: 1px solid #1f2937; border-radius: 20px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
+    .badge { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #34d399; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 4px 10px; border-radius: 999px; margin-bottom: 12px; }
+    h1 { margin: 0 0 6px; font-size: 20px; font-weight: 900; }
+    p.sub { margin: 0 0 20px; font-size: 13px; color: #94a3b8; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .field { background: #0b1120; border: 1px solid #1e293b; border-radius: 12px; padding: 12px 14px; }
+    .lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+    .val { font-size: 14px; font-weight: 800; color: #f8fafc; }
+    .val.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #818cf8; }
+    pre { margin: 0 0 18px; background: #0b1120; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; font-family: ui-monospace, monospace; font-size: 12px; color: #cbd5e1; white-space: pre-wrap; line-height: 1.5; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button { border: 0; border-radius: 12px; padding: 12px 18px; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .btn-copy { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+    .btn-copy:hover { background: #334155; }
+    .btn-go { flex: 1; background: #059669; color: #ffffff; }
+    .btn-go:hover { background: #10b981; }
+    .status { margin-top: 12px; font-size: 12px; color: #34d399; font-weight: 700; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">AI Анализ · Заредени параметри</div>
+    <h1>${esc(cleanName)} (${esc(cleanTick)})</h1>
+    <p class="sub">Параметрите са заредени и копирани. Натиснете бутона долу, влезте в Google акаунта си в Gemini и поставете с Ctrl+V / Cmd+V.</p>
+    <div class="grid">
+      <div class="field"><div class="lbl">Тикер *</div><div class="val mono">${esc(cleanTick)}</div></div>
+      <div class="field"><div class="lbl">Компания</div><div class="val">${esc(cleanName)}</div></div>
+      <div class="field"><div class="lbl">Борса</div><div class="val">${esc(cleanExch)}</div></div>
+      <div class="field"><div class="lbl">Към дата</div><div class="val">${esc(dateLabel)}</div></div>
+    </div>
+    <pre id="qbox">${esc(shortQuery)}</pre>
+    <div class="actions">
+      <button class="btn-copy" onclick="copyParams()">Копирай отново</button>
+      <button class="btn-go" onclick="goGemini()">Продължи към Google Gemini →</button>
+    </div>
+    <div class="status" id="st">✓ Готово за поставяне (Ctrl+V / Cmd+V)</div>
+  </div>
+  <script>
+    function copyParams() {
+      var t = document.getElementById('qbox').innerText;
+      navigator.clipboard && navigator.clipboard.writeText(t).then(function() {
+        document.getElementById('st').innerText = '✓ Копирано в клипборда!';
+      });
+    }
+    function goGemini() {
+      var t = document.getElementById('qbox').innerText;
+      if (navigator.clipboard) { try { navigator.clipboard.writeText(t); } catch(e) {} }
+      window.location.href = 'https://gemini.google.com/app';
+    }
+  </script>
+</body>
+</html>`);
+    win.document.close();
   };
 
   const fullReportText = messages
