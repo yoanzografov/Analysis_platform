@@ -4759,11 +4759,11 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         ? yfRevConverted * yfFD0.profitMargins
         : null;
 
-      let totalRev = yfRevConverted ?? tv?.totalRevenue ?? (mCap * 0.32);
-      let grossProf = yfGpConverted ?? tv?.grossProfit ?? (totalRev * 0.62);
-      let operInc = yfOperIncDerived ?? tv?.operatingIncome ?? (totalRev * 0.30);
-      let netInc = yfNetIncDerived ?? tv?.netIncome ?? (totalRev * 0.24);
-      let fcf = yfFcfConverted ?? tv?.freeCashFlow ?? (netInc * 1.1);
+      let totalRev: number | null = yfRevConverted ?? tv?.totalRevenue ?? null;
+      let grossProf: number | null = yfGpConverted ?? tv?.grossProfit ?? null;
+      let operInc: number | null = yfOperIncDerived ?? tv?.operatingIncome ?? null;
+      let netInc: number | null = yfNetIncDerived ?? tv?.netIncome ?? null;
+      let fcf: number | null = yfFcfConverted ?? tv?.freeCashFlow ?? null;
 
       const yfTrailingEps = typeof yfKS0?.trailingEps === 'number' ? yfKS0.trailingEps : null;
       const yfForwardEps = typeof yfKS0?.forwardEps === 'number' ? yfKS0.forwardEps : null;
@@ -4771,66 +4771,76 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         ? yfKS0.forwardPE
         : (typeof yfSD0?.forwardPE === 'number' ? yfSD0.forwardPE : null);
 
-      let peVal = (typeof yfSD0?.trailingPE === 'number' ? yfSD0.trailingPE : null)
+      let peVal: number | null = (typeof yfSD0?.trailingPE === 'number' ? yfSD0.trailingPE : null)
         ?? (typeof yfQuote?.trailingPE === 'number' ? yfQuote.trailingPE : null)
         ?? tv?.pe ?? fhMetrics?.peTTM
-        ?? (yfTrailingEps && yfTrailingEps > 0 ? (currentPrice / yfTrailingEps) : (tv?.eps && tv.eps > 0 ? (currentPrice / tv.eps) : 28.5));
-      let fwdPeVal = yfForwardPe ?? fhMetrics?.forwardPE ?? (yfForwardEps && yfForwardEps > 0 ? (currentPrice / yfForwardEps) : (peVal ? peVal * 0.88 : 24.0));
-      let pegVal = (typeof yfKS0?.pegRatio === 'number' ? yfKS0.pegRatio : null) ?? tv?.peg ?? fhMetrics?.forwardPEG ?? fhMetrics?.pegTTM ?? 1.15;
-      let psVal = (totalRev > 0 && mCap > 0 ? (mCap / totalRev) : null)
+        ?? (yfTrailingEps && yfTrailingEps > 0 ? (currentPrice / yfTrailingEps) : (tv?.eps && tv.eps > 0 ? (currentPrice / tv.eps) : null));
+      let fwdPeVal: number | null = yfForwardPe ?? fhMetrics?.forwardPE ?? (yfForwardEps && yfForwardEps > 0 ? (currentPrice / yfForwardEps) : null);
+      let pegVal: number | null = (typeof yfKS0?.pegRatio === 'number' ? yfKS0.pegRatio : null) ?? tv?.peg ?? fhMetrics?.forwardPEG ?? fhMetrics?.pegTTM ?? null;
+      let psVal: number | null = (totalRev != null && totalRev > 0 && mCap > 0 ? (mCap / totalRev) : null)
         ?? (typeof yfSD0?.priceToSalesTrailing12Months === 'number' ? yfSD0.priceToSalesTrailing12Months : null)
-        ?? tv?.ps ?? fhMetrics?.psTTM ?? 6.5;
-      let pbVal = (typeof yfKS0?.priceToBook === 'number' ? yfKS0.priceToBook : null) ?? tv?.pb ?? fhMetrics?.pb ?? 4.8;
-      let evEbitdaVal = (typeof yfKS0?.enterpriseToEbitda === 'number' ? yfKS0.enterpriseToEbitda : null) ?? tv?.evEbitda ?? fhMetrics?.evEbitdaTTM ?? 18.5;
+        ?? tv?.ps ?? fhMetrics?.psTTM ?? null;
+      let pbVal: number | null = (typeof yfKS0?.priceToBook === 'number' ? yfKS0.priceToBook : null) ?? tv?.pb ?? fhMetrics?.pb ?? null;
+      let evEbitdaVal: number | null = (typeof yfKS0?.enterpriseToEbitda === 'number' ? yfKS0.enterpriseToEbitda : null) ?? tv?.evEbitda ?? fhMetrics?.evEbitdaTTM ?? null;
 
-      const roeVal = (typeof yfFD0?.returnOnEquity === 'number' ? yfFD0.returnOnEquity * 100 : null) ?? tv?.roe ?? fhMetrics?.roeTTM ?? 18.5;
-      const roaVal = (typeof yfFD0?.returnOnAssets === 'number' ? yfFD0.returnOnAssets * 100 : null) ?? tv?.roa ?? fhMetrics?.roaTTM ?? 9.2;
-      const operMarginVal = (typeof yfFD0?.operatingMargins === 'number' ? yfFD0.operatingMargins * 100 : null) ?? tv?.operMargin ?? fhMetrics?.operatingMarginTTM ?? 32.0;
-      const netMarginVal = (typeof yfFD0?.profitMargins === 'number' ? yfFD0.profitMargins * 100 : null) ?? tv?.netMargin ?? fhMetrics?.netProfitMarginTTM ?? 24.5;
-      const currRatioVal = (typeof yfFD0?.currentRatio === 'number' ? yfFD0.currentRatio : null) ?? tv?.currentRatio ?? fhMetrics?.currentRatioQuarterly ?? 1.6;
-      const quickRatioVal = (typeof yfFD0?.quickRatio === 'number' ? yfFD0.quickRatio : null) ?? tv?.quickRatio ?? fhMetrics?.quickRatioQuarterly ?? 1.2;
-      const debtEqVal = (typeof yfFD0?.debtToEquity === 'number' ? yfFD0.debtToEquity / 100 : null) ?? tv?.debtEquity ?? fhMetrics?.["totalDebt/totalEquityQuarterly"] ?? 0.35;
+      const roeVal: number | null = (typeof yfFD0?.returnOnEquity === 'number' ? yfFD0.returnOnEquity * 100 : null) ?? tv?.roe ?? fhMetrics?.roeTTM ?? null;
+      const roaVal: number | null = (typeof yfFD0?.returnOnAssets === 'number' ? yfFD0.returnOnAssets * 100 : null) ?? tv?.roa ?? fhMetrics?.roaTTM ?? null;
+      const operMarginVal: number | null = (typeof yfFD0?.operatingMargins === 'number' ? yfFD0.operatingMargins * 100 : null) ?? tv?.operMargin ?? fhMetrics?.operatingMarginTTM ?? null;
+      const netMarginVal: number | null = (typeof yfFD0?.profitMargins === 'number' ? yfFD0.profitMargins * 100 : null) ?? tv?.netMargin ?? fhMetrics?.netProfitMarginTTM ?? null;
+      const currRatioVal: number | null = (typeof yfFD0?.currentRatio === 'number' ? yfFD0.currentRatio : null) ?? tv?.currentRatio ?? fhMetrics?.currentRatioQuarterly ?? null;
+      const quickRatioVal: number | null = (typeof yfFD0?.quickRatio === 'number' ? yfFD0.quickRatio : null) ?? tv?.quickRatio ?? fhMetrics?.quickRatioQuarterly ?? null;
+      const debtEqVal: number | null = (typeof yfFD0?.debtToEquity === 'number' ? yfFD0.debtToEquity / 100 : null) ?? tv?.debtEquity ?? fhMetrics?.["totalDebt/totalEquityQuarterly"] ?? null;
 
-      const epsTrailing = yfTrailingEps ?? tv?.eps ?? fhMetrics?.epsTTM ?? (netInc / (mCap / currentPrice));
-      const epsForward = yfForwardEps ?? fhMetrics?.epsForward ?? (epsTrailing * 1.14);
       let sharesOut = (typeof yfKS0?.sharesOutstanding === 'number' && yfKS0.sharesOutstanding > 0)
         ? yfKS0.sharesOutstanding
-        : ((mCap > 0 && currentPrice > 0) ? (mCap / currentPrice) : 500000000);
-      const revPerShare = fhMetrics?.revenuePerShareTTM ?? (totalRev / sharesOut);
-      const bookPerShare = (typeof yfKS0?.bookValue === 'number' ? yfKS0.bookValue * finToTradeFx : null) ?? fhMetrics?.bookValuePerShareQuarterly ?? (currentPrice / (pbVal || 4));
-      const cashPerShare = (typeof yfFD0?.totalCashPerShare === 'number' ? yfFD0.totalCashPerShare * finToTradeFx : null) ?? fhMetrics?.cashPerSharePerShareQuarterly ?? 4.5;
-      const fcfPerShare = fcf > 0 ? (fcf / sharesOut) : (fhMetrics?.cashFlowPerShareTTM ?? 7.8);
+        : ((mCap > 0 && currentPrice > 0) ? (mCap / currentPrice) : 0);
+      const epsTrailing: number | null = yfTrailingEps ?? tv?.eps ?? fhMetrics?.epsTTM ?? (netInc != null && sharesOut > 0 ? (netInc / sharesOut) : null);
+      const epsForward: number | null = yfForwardEps ?? fhMetrics?.epsForward ?? null;
+      const revPerShare: number | null = fhMetrics?.revenuePerShareTTM ?? (totalRev != null && sharesOut > 0 ? (totalRev / sharesOut) : null);
+      const bookPerShare: number | null = (typeof yfKS0?.bookValue === 'number' ? yfKS0.bookValue * finToTradeFx : null) ?? fhMetrics?.bookValuePerShareQuarterly ?? null;
+      const cashPerShare: number | null = (typeof yfFD0?.totalCashPerShare === 'number' ? yfFD0.totalCashPerShare * finToTradeFx : null) ?? fhMetrics?.cashPerSharePerShareQuarterly ?? null;
+      const fcfPerShare: number | null = (fcf != null && sharesOut > 0) ? (fcf / sharesOut) : (fhMetrics?.cashFlowPerShareTTM ?? null);
 
       let divYield = tv?.divYield ?? fhMetrics?.currentDividendYieldTTM ?? (typeof yfSD0?.dividendYield === 'number' ? yfSD0.dividendYield * 100 : null);
       let divRate = tv?.dps ?? fhMetrics?.dividendPerShareTTM ?? (typeof yfSD0?.dividendRate === 'number' ? yfSD0.dividendRate : (divYield && currentPrice ? (currentPrice * (divYield / 100)) : null));
-      const payoutRatio = (typeof yfSD0?.payoutRatio === 'number' ? yfSD0.payoutRatio * 100 : null) ?? fhMetrics?.payoutRatioTTM ?? (peVal && divYield ? peVal * divYield : 35.0);
+      const payoutRatio: number | null = (typeof yfSD0?.payoutRatio === 'number' ? yfSD0.payoutRatio * 100 : null) ?? fhMetrics?.payoutRatioTTM ?? (peVal && divYield ? peVal * divYield : null);
 
-      // Target prices & ratings (prioritize real Yahoo Finance analyst consensus)
-      let targetMean = (typeof yfFD0?.targetMeanPrice === 'number' ? yfFD0.targetMeanPrice : null) ?? tv?.targetMean ?? (cleanTicker === 'AAPL' ? 348.52 : currentPrice * 1.15);
-      let targetLow = (typeof yfFD0?.targetLowPrice === 'number' ? yfFD0.targetLowPrice : null) ?? tv?.targetLow ?? (cleanTicker === 'AAPL' ? 250.00 : currentPrice * 0.88);
-      let targetHigh = (typeof yfFD0?.targetHighPrice === 'number' ? yfFD0.targetHighPrice : null) ?? tv?.targetHigh ?? (cleanTicker === 'AAPL' ? 425.00 : currentPrice * 1.35);
-      let targetMedian = (typeof yfFD0?.targetMedianPrice === 'number' ? yfFD0.targetMedianPrice : null) ?? tv?.targetMedian ?? targetMean;
-      let upsidePercent = parseFloat((((targetMean - currentPrice) / currentPrice) * 100).toFixed(2));
+      // Target prices & ratings (strictly from real Yahoo Finance / Finnhub / TradingView, zero fabricated estimates)
+      let targetMean: number | null = (typeof yfFD0?.targetMeanPrice === 'number' ? yfFD0.targetMeanPrice : null) ?? tv?.targetMean ?? null;
+      let targetLow: number | null = (typeof yfFD0?.targetLowPrice === 'number' ? yfFD0.targetLowPrice : null) ?? tv?.targetLow ?? null;
+      let targetHigh: number | null = (typeof yfFD0?.targetHighPrice === 'number' ? yfFD0.targetHighPrice : null) ?? tv?.targetHigh ?? null;
+      let targetMedian: number | null = (typeof yfFD0?.targetMedianPrice === 'number' ? yfFD0.targetMedianPrice : null) ?? tv?.targetMedian ?? targetMean;
+      let upsidePercent: number | null = (targetMean != null && currentPrice > 0) ? parseFloat((((targetMean - currentPrice) / currentPrice) * 100).toFixed(2)) : null;
 
+      const yfRecTrend = Array.isArray(yfSummary?.recommendationTrend?.trend) ? yfSummary.recommendationTrend.trend[0] : null;
       const ratings = fhRecs ? {
-        strongBuy: fhRecs.strongBuy ?? 11,
-        buy: fhRecs.buy ?? 19,
-        hold: fhRecs.hold ?? 15,
+        strongBuy: fhRecs.strongBuy ?? 0,
+        buy: fhRecs.buy ?? 0,
+        hold: fhRecs.hold ?? 0,
         underperform: 0,
-        sell: fhRecs.sell ?? 3,
+        sell: fhRecs.sell ?? 0,
         strongSell: fhRecs.strongSell ?? 0
-      } : {
-        strongBuy: 11,
-        buy: 19,
-        hold: 15,
+      } : yfRecTrend ? {
+        strongBuy: yfRecTrend.strongBuy ?? 0,
+        buy: yfRecTrend.buy ?? 0,
+        hold: yfRecTrend.hold ?? 0,
         underperform: 0,
-        sell: 3,
+        sell: yfRecTrend.sell ?? 0,
+        strongSell: yfRecTrend.strongSell ?? 0
+      } : {
+        strongBuy: 0,
+        buy: 0,
+        hold: 0,
+        underperform: 0,
+        sell: 0,
         strongSell: 0
       };
 
-      const totalAnalysts = (ratings.strongBuy + ratings.buy + ratings.hold + ratings.underperform + ratings.sell + (ratings.strongSell || 0)) || 45;
-      const recKey = ratings.strongBuy >= ratings.buy ? 'STRONG BUY' : (ratings.buy > ratings.hold ? 'BUY' : 'HOLD');
-      const recMean = cleanTicker === 'AAPL' ? 2.18 : 2.25;
+      const totalAnalysts = ratings.strongBuy + ratings.buy + ratings.hold + ratings.underperform + ratings.sell + (ratings.strongSell || 0);
+      const recKey = totalAnalysts === 0
+        ? (yfFD0?.recommendationKey ? String(yfFD0.recommendationKey).toUpperCase().replace(/_/g, ' ') : 'N/A')
+        : (ratings.strongBuy >= ratings.buy ? 'STRONG BUY' : (ratings.buy > ratings.hold ? 'BUY' : 'HOLD'));
+      const recMean: number | null = typeof yfFD0?.recommendationMean === 'number' ? yfFD0.recommendationMean : null;
 
       const trendArr: any[] = Array.isArray(yfSummary?.earningsTrend?.trend) ? yfSummary.earningsTrend.trend : [];
       const fy0 = trendArr.find((t: any) => t?.period === '0y');
@@ -4897,16 +4907,16 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         { period: 'FY 2028', year: '2028', avg: epsTrailing * 1.28, low: epsTrailing * 1.15, high: epsTrailing * 1.38, growth: 12.3, forwardPE: 21.8, numberOfAnalysts: 24 }
       ]);
 
-      const recentRatings = cleanTicker === 'AAPL' ? [
-        { date: '11 ноем. 2026', firm: 'China Renaissance', toGrade: 'Buy', fromGrade: 'Hold', action: 'Повишава (Upgrade)', currentPriceTarget: 425, priorPriceTarget: 375 },
-        { date: '4 ноем. 2026', firm: 'Bernstein', toGrade: 'Buy', fromGrade: 'Buy', action: 'Потвърждава (Maintains)', currentPriceTarget: 380, priorPriceTarget: 370 },
-        { date: '3 ноем. 2026', firm: 'JP Morgan', toGrade: 'Overweight', fromGrade: 'Overweight', action: 'Потвърждава (Maintains)', currentPriceTarget: 355, priorPriceTarget: 360 },
-        { date: '28 окт. 2026', firm: 'Morgan Stanley', toGrade: 'Overweight', fromGrade: 'Overweight', action: 'Потвърждава (Maintains)', currentPriceTarget: 375, priorPriceTarget: 365 },
-        { date: '15 окт. 2026', firm: 'Wedbush', toGrade: 'Outperform', fromGrade: 'Outperform', action: 'Потвърждава (Maintains)', currentPriceTarget: 400, priorPriceTarget: 375 }
-      ] : [
-        { date: 'Ноем. 2026', firm: 'Morgan Stanley', toGrade: 'Overweight', action: 'Потвърждава (Maintains)', currentPriceTarget: targetHigh, priorPriceTarget: targetMean },
-        { date: 'Окт. 2026', firm: 'JP Morgan', toGrade: 'Buy', action: 'Повишава (Upgrade)', currentPriceTarget: targetMean, priorPriceTarget: targetLow }
-      ];
+      const yfUpgrades = Array.isArray(yfSummary?.upgradeDowngradeHistory?.history)
+        ? yfSummary.upgradeDowngradeHistory.history.slice(0, 6)
+        : [];
+      const recentRatings = yfUpgrades.map((u: any) => ({
+        date: u.epochGradeDate ? new Date(u.epochGradeDate * 1000).toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—',
+        firm: u.firm || '—',
+        toGrade: u.toGrade || '—',
+        fromGrade: u.fromGrade || undefined,
+        action: u.action === 'up' ? 'Повишава (Upgrade)' : u.action === 'down' ? 'Понижава (Downgrade)' : u.action === 'init' ? 'Инициира (Initiates)' : 'Потвърждава (Maintains)',
+      }));
 
       // finalCurrency already resolved above with FX rate (finToTradeFx)
       const currencySymMap: Record<string, string> = {
@@ -5130,13 +5140,13 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           grossProfit: grossProf,
           operatingIncome: operInc,
           netIncome: netInc,
-          operatingCashFlow: yahooBundle?.latestTtm?.operatingCashFlow ?? (fcf * 1.15),
-          freeCashFlow: fcf,
-          totalCash: yahooBundle?.latestTtm?.totalCash ?? (mCap * 0.08),
-          totalDebt: yahooBundle?.latestTtm?.totalDebt ?? (mCap * (debtEqVal || 0.25)),
-          grossMargin: parseFloat(((grossProf / (totalRev || 1)) * 100).toFixed(1)),
-          operatingMargin: parseFloat(operMarginVal.toFixed(1)),
-          profitMargin: parseFloat(netMarginVal.toFixed(1)),
+          operatingCashFlow: yahooBundle?.latestTtm?.operatingCashFlow != null ? yahooBundle.latestTtm.operatingCashFlow * finToTradeFx : null,
+          freeCashFlow: realFcf,
+          totalCash: realTotalCash,
+          totalDebt: realTotalDebt,
+          grossMargin: (grossProf != null && totalRev != null && totalRev > 0) ? parseFloat(((grossProf / totalRev) * 100).toFixed(1)) : null,
+          operatingMargin: operMarginVal != null ? parseFloat(operMarginVal.toFixed(1)) : null,
+          profitMargin: netMarginVal != null ? parseFloat(netMarginVal.toFixed(1)) : null,
           statementRows,
           incomeStatement,
           balanceSheet,
@@ -5154,10 +5164,10 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           platformMarkets: companySegments.platformMarkets
         },
         forecast: {
-          targetLow: parseFloat(Number(targetLow).toFixed(2)),
-          targetMean: parseFloat(Number(targetMean).toFixed(2)),
-          targetHigh: parseFloat(Number(targetHigh).toFixed(2)),
-          targetMedian: parseFloat(Number(targetMedian).toFixed(2)),
+          targetLow: targetLow != null ? parseFloat(Number(targetLow).toFixed(2)) : null,
+          targetMean: targetMean != null ? parseFloat(Number(targetMean).toFixed(2)) : null,
+          targetHigh: targetHigh != null ? parseFloat(Number(targetHigh).toFixed(2)) : null,
+          targetMedian: targetMedian != null ? parseFloat(Number(targetMedian).toFixed(2)) : null,
           currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
           recommendationKey: recKey,
           recommendationMean: recMean,
