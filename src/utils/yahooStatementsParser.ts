@@ -141,6 +141,7 @@ export function buildStatementsFromYahoo(
     currentPrice: number;
     marketCap: number;
     employees?: number | null;
+    finToTradeFx?: number;
   }
 ): ParsedStatementsBundle | null {
   const annualSorted = sortDescByDate(annualRaw).filter(
@@ -470,13 +471,17 @@ export function buildStatementsFromYahoo(
       })),
     };
 
+    const fx = marketCtx.finToTradeFx && marketCtx.finToTradeFx > 0 ? marketCtx.finToTradeFx : 1;
+    const priceInFin = marketCtx.currentPrice / fx;
+    const mCapInFin = marketCtx.marketCap / fx;
+
     const peRow: FinancialStatementRow = {
       name: 'P/E Ratio',
       key: 'pe',
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const eps = num(map[p], 'dilutedEPS', 'basicEPS');
-        return [p, p === 'TTM' && eps !== null && eps > 0 && marketCtx.currentPrice > 0 ? parseFloat((marketCtx.currentPrice / eps).toFixed(2)) : null];
+        return [p, p === 'TTM' && eps !== null && eps > 0 && priceInFin > 0 ? parseFloat((priceInFin / eps).toFixed(2)) : null];
       })),
     };
 
@@ -486,7 +491,7 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const rev = num(map[p], 'totalRevenue');
-        return [p, p === 'TTM' && rev !== null && rev > 0 && marketCtx.marketCap > 0 ? parseFloat((marketCtx.marketCap / rev).toFixed(2)) : null];
+        return [p, p === 'TTM' && rev !== null && rev > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / rev).toFixed(2)) : null];
       })),
     };
 
@@ -496,7 +501,7 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
-        return [p, p === 'TTM' && eq !== null && eq > 0 && marketCtx.marketCap > 0 ? parseFloat((marketCtx.marketCap / eq).toFixed(2)) : null];
+        return [p, p === 'TTM' && eq !== null && eq > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / eq).toFixed(2)) : null];
       })),
     };
 
@@ -506,7 +511,7 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const fcf = calcFcf(map[p]);
-        return [p, p === 'TTM' && fcf !== null && fcf > 0 && marketCtx.marketCap > 0 ? parseFloat((marketCtx.marketCap / fcf).toFixed(2)) : null];
+        return [p, p === 'TTM' && fcf !== null && fcf > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / fcf).toFixed(2)) : null];
       })),
     };
 
