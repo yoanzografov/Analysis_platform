@@ -292,7 +292,30 @@ export function buildStatementsFromYahoo(
     const epsBasicRow = extractRow(periods, map, 'EPS (Basic)', 'eps_basic', { indent: 1, format: 'currency' }, r => num(r, 'basicEPS'));
     const epsRow = extractRow(periods, map, 'EPS (Diluted)', 'eps_diluted', { isBold: true, format: 'currency' }, r => num(r, 'dilutedEPS', 'basicEPS'));
     const ebitdaRow = extractRow(periods, map, 'EBITDA', 'ebitda', { isBold: true, format: 'currency' }, calcEbitda);
+    const daIncRow = extractRow(periods, map, 'D&A For EBITDA', 'da', { indent: 1, format: 'currency' }, calcDa);
     const fcfIncRow = extractRow(periods, map, 'Free Cash Flow', 'fcf', { isBold: true, format: 'currency' }, calcFcf);
+    const fcfPsIncRow: FinancialStatementRow = {
+      name: 'Free Cash Flow Per Share',
+      key: 'fcf_per_share',
+      indent: 1,
+      format: 'currency',
+      values: Object.fromEntries(periods.map(p => {
+        const f = fcfIncRow.values[p];
+        const s = sharesRow.values[p];
+        return [p, f !== null && s !== null && s > 0 ? parseFloat((f / s).toFixed(2)) : null];
+      })),
+    };
+    const effTaxRow: FinancialStatementRow = {
+      name: 'Effective Tax Rate',
+      key: 'effective_tax_rate',
+      indent: 1,
+      format: 'percent',
+      values: Object.fromEntries(periods.map(p => {
+        const tx = taxRow.values[p];
+        const ebt = ebtRow.values[p];
+        return [p, tx !== null && ebt !== null && ebt > 0 ? parseFloat(((tx / ebt) * 100).toFixed(1)) : null];
+      })),
+    };
 
     const rows: FinancialStatementRow[] = [
       revRow,
@@ -316,15 +339,19 @@ export function buildStatementsFromYahoo(
       buildMarginRow(periods, niRow.values, revRow.values, 'Net Profit Margin', 'net_margin'),
       sharesBasicRow,
       sharesRow,
+      buildGrowthRow(periods, sharesRow.values, 'Shares Change', 'shares_change'),
       epsBasicRow,
       epsRow,
       buildGrowthRow(periods, epsRow.values, 'EPS Growth (YoY)', 'eps_growth'),
       fcfIncRow,
+      fcfPsIncRow,
       buildMarginRow(periods, fcfIncRow.values, revRow.values, 'Free Cash Flow Margin', 'fcf_margin'),
       ebitdaRow,
       buildMarginRow(periods, ebitdaRow.values, revRow.values, 'EBITDA Margin', 'ebitda_margin'),
+      daIncRow,
       ebitStandaloneRow,
       buildMarginRow(periods, ebitStandaloneRow.values, revRow.values, 'EBIT Margin', 'ebit_margin'),
+      effTaxRow,
     ];
     return { periods, periodEndDates: endDates, rows };
   };
@@ -336,19 +363,36 @@ export function buildStatementsFromYahoo(
     const totalCashRow = extractRow(periods, map, 'Total Cash & Short-Term Investments', 'total_cash', { isBold: true, format: 'currency' }, r => num(r, 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents'));
     const arRow = extractRow(periods, map, 'Accounts Receivable', 'accounts_receivable', { indent: 1, format: 'currency' }, r => num(r, 'accountsReceivable', 'receivables'));
     const invRow = extractRow(periods, map, 'Inventory', 'inventory', { indent: 1, format: 'currency' }, r => num(r, 'inventory'));
+    const otherCurrAssetsRow = extractRow(periods, map, 'Other Current Assets', 'other_current_assets', { indent: 1, format: 'currency' }, r => num(r, 'otherCurrentAssets'));
     const currAssetsRow = extractRow(periods, map, 'Total Current Assets', 'current_assets', { isBold: true, format: 'currency' }, r => num(r, 'currentAssets'));
     const ppeRow = extractRow(periods, map, 'Property, Plant & Equipment (Net)', 'net_ppe', { indent: 1, format: 'currency' }, r => num(r, 'netPPE'));
+    const ltInvRow = extractRow(periods, map, 'Long-Term Investments', 'lt_investments', { indent: 1, format: 'currency' }, r => num(r, 'investmentsAndAdvances', 'investmentinFinancialAssets'));
     const gwRow = extractRow(periods, map, 'Goodwill & Intangibles', 'goodwill_intangibles', { indent: 1, format: 'currency' }, r => num(r, 'goodwillAndOtherIntangibleAssets', 'goodwill'));
+    const otherLtAssetsRow = extractRow(periods, map, 'Other Long-Term Assets', 'other_lt_assets', { indent: 1, format: 'currency' }, r => num(r, 'otherNonCurrentAssets'));
     const assetsRow = extractRow(periods, map, 'Total Assets', 'total_assets', { isBold: true, format: 'currency' }, r => num(r, 'totalAssets'));
 
     const apRow = extractRow(periods, map, 'Accounts Payable', 'accounts_payable', { indent: 1, format: 'currency' }, r => num(r, 'accountsPayable'));
     const stDebtRow = extractRow(periods, map, 'Short-Term / Current Debt', 'st_debt', { indent: 1, format: 'currency' }, r => num(r, 'currentDebt', 'currentDebtAndCapitalLeaseObligation'));
+    const otherCurrLiabRow = extractRow(periods, map, 'Other Current Liabilities', 'other_current_liab', { indent: 1, format: 'currency' }, r => num(r, 'otherCurrentLiabilities'));
     const currLiabRow = extractRow(periods, map, 'Total Current Liabilities', 'current_liabilities', { isBold: true, format: 'currency' }, r => num(r, 'currentLiabilities'));
     const ltDebtRow = extractRow(periods, map, 'Long-Term Debt', 'lt_debt', { indent: 1, format: 'currency' }, r => num(r, 'longTermDebt', 'longTermDebtAndCapitalLeaseObligation'));
+    const otherLtLiabRow = extractRow(periods, map, 'Other Long-Term Liabilities', 'other_lt_liab', { indent: 1, format: 'currency' }, r => num(r, 'otherNonCurrentLiabilities'));
     const totalDebtRow = extractRow(periods, map, 'Total Debt', 'total_debt', { isBold: true, format: 'currency' }, calcTotalDebt);
     const totalLiabRow = extractRow(periods, map, 'Total Liabilities', 'total_liabilities', { isBold: true, format: 'currency' }, r => num(r, 'totalLiabilitiesNetMinorityInterest'));
+    const commonStockRow = extractRow(periods, map, 'Common Stock', 'common_stock', { indent: 1, format: 'currency' }, r => num(r, 'commonStock'));
     const retainedRow = extractRow(periods, map, 'Retained Earnings', 'retained_earnings', { indent: 1, format: 'currency' }, r => num(r, 'retainedEarnings'));
     const equityRow = extractRow(periods, map, 'Total Stockholders\' Equity', 'equity', { isBold: true, format: 'currency' }, r => num(r, 'stockholdersEquity', 'commonStockEquity'));
+    const workingCapRow: FinancialStatementRow = {
+      name: 'Working Capital',
+      key: 'working_capital',
+      indent: 1,
+      format: 'currency',
+      values: Object.fromEntries(periods.map(p => {
+        const ca = currAssetsRow.values[p];
+        const cl = currLiabRow.values[p];
+        return [p, ca !== null && cl !== null ? ca - cl : null];
+      })),
+    };
 
     const netCashRow: FinancialStatementRow = {
       name: 'Net Cash / (Debt)',
@@ -383,22 +427,30 @@ export function buildStatementsFromYahoo(
       cashRow,
       stInvRow,
       totalCashRow,
+      buildGrowthRow(periods, totalCashRow.values, 'Cash Growth', 'cash_growth'),
       arRow,
       invRow,
+      otherCurrAssetsRow,
       currAssetsRow,
       ppeRow,
+      ltInvRow,
       gwRow,
+      otherLtAssetsRow,
       assetsRow,
       { name: 'Liabilities & Equity', key: 'liab_header', isHeader: true, values: {} },
       apRow,
       stDebtRow,
+      otherCurrLiabRow,
       currLiabRow,
       ltDebtRow,
+      otherLtLiabRow,
       totalDebtRow,
       totalLiabRow,
+      commonStockRow,
       retainedRow,
       equityRow,
       netCashRow,
+      workingCapRow,
       bvpsRow,
     ];
     return { periods, periodEndDates: endDates, rows };
@@ -416,7 +468,12 @@ export function buildStatementsFromYahoo(
     const revRow = extractRow(periods, map, 'Revenue', 'rev_ref', { format: 'currency' }, calcRevenue);
     const divRow = extractRow(periods, map, 'Dividends Paid', 'dividends_paid', { indent: 1, format: 'currency' }, r => num(r, 'cashDividendsPaid', 'commonStockDividendPaid'));
     const buybackRow = extractRow(periods, map, 'Share Repurchases (Buybacks)', 'share_repurchases', { indent: 1, format: 'currency' }, r => num(r, 'repurchaseOfCapitalStock', 'commonStockPayments'));
+    const acqRow = extractRow(periods, map, 'Cash Acquisitions', 'acquisitions', { indent: 1, format: 'currency' }, r => num(r, 'netBusinessPurchaseAndSale'));
+    const invSecRow = extractRow(periods, map, 'Investment in Securities', 'investments', { indent: 1, format: 'currency' }, r => num(r, 'netInvestmentPurchaseAndSale'));
     const icfRow = extractRow(periods, map, 'Investing Cash Flow', 'icf', { isBold: true, format: 'currency' }, r => num(r, 'investingCashFlow', 'cashFlowFromContinuingInvestingActivities'));
+    const debtIssuedRow = extractRow(periods, map, 'Long-Term Debt Issued', 'debt_issued', { indent: 1, format: 'currency' }, r => num(r, 'longTermDebtIssuance'));
+    const debtRepaidRow = extractRow(periods, map, 'Long-Term Debt Repaid', 'debt_repaid', { indent: 1, format: 'currency' }, r => num(r, 'longTermDebtPayments'));
+    const stockIssuedRow = extractRow(periods, map, 'Issuance of Common Stock', 'stock_issued', { indent: 1, format: 'currency' }, r => num(r, 'commonStockIssuance'));
     const fcfFinRow = extractRow(periods, map, 'Financing Cash Flow', 'cff', { isBold: true, format: 'currency' }, r => num(r, 'financingCashFlow', 'cashFlowFromContinuingFinancingActivities'));
     const netCashChangeRow = extractRow(periods, map, 'Net Change in Cash', 'net_cash_change', { isBold: true, format: 'currency' }, r => num(r, 'changesInCash'));
 
@@ -428,16 +485,22 @@ export function buildStatementsFromYahoo(
       wcRow,
       ocfRow,
       buildGrowthRow(periods, ocfRow.values, 'Operating Cash Flow Growth', 'ocf_growth'),
-      { name: 'Investing & Financing Activities', key: 'inv_fin_header', isHeader: true, values: {} },
+      { name: 'Investing Activities', key: 'inv_header', isHeader: true, values: {} },
       capexRow,
+      acqRow,
+      invSecRow,
+      icfRow,
+      { name: 'Financing Activities', key: 'fin_header', isHeader: true, values: {} },
+      debtIssuedRow,
+      debtRepaidRow,
+      stockIssuedRow,
+      buybackRow,
+      divRow,
+      fcfFinRow,
+      netCashChangeRow,
       fcfRow,
       buildGrowthRow(periods, fcfRow.values, 'Free Cash Flow Growth', 'fcf_growth'),
       buildMarginRow(periods, fcfRow.values, revRow.values, 'FCF Margin', 'fcf_margin'),
-      icfRow,
-      divRow,
-      buybackRow,
-      fcfFinRow,
-      netCashChangeRow,
     ];
     return { periods, periodEndDates: endDates, rows };
   };
@@ -537,25 +600,144 @@ export function buildStatementsFromYahoo(
     const revValues = Object.fromEntries(periods.map(p => [p, calcRevenue(map[p])]));
     const gpValues = Object.fromEntries(periods.map(p => [p, calcGrossProfit(map[p])]));
     const ebitValues = Object.fromEntries(periods.map(p => [p, calcEbit(map[p])]));
+    const ebitdaValues = Object.fromEntries(periods.map(p => [p, calcEbitda(map[p])]));
     const niValues = Object.fromEntries(periods.map(p => [p, num(map[p], 'netIncome', 'netIncomeCommonStockholders')]));
     const fcfValues = Object.fromEntries(periods.map(p => [p, calcFcf(map[p])]));
+    const ocfValues = Object.fromEntries(periods.map(p => [p, calcOcf(map[p])]));
+
+    const evByPeriod = Object.fromEntries(periods.map(p => {
+      if (!isLatestValuationPeriod(p) || mCapInFin <= 0) return [p, null];
+      const td = calcTotalDebt(map[p]);
+      const tc = num(map[p], 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents');
+      return [p, td !== null && tc !== null ? mCapInFin + td - tc : mCapInFin];
+    }));
+
+    const mCapRow: FinancialStatementRow = {
+      name: 'Market Capitalization',
+      key: 'market_cap',
+      format: 'currency',
+      values: Object.fromEntries(periods.map(p => [p, isLatestValuationPeriod(p) && mCapInFin > 0 ? mCapInFin : null])),
+    };
+
+    const evRow: FinancialStatementRow = {
+      name: 'Enterprise Value',
+      key: 'ev',
+      format: 'currency',
+      values: evByPeriod,
+    };
+
+    const pocfRow: FinancialStatementRow = {
+      name: 'P/OCF Ratio',
+      key: 'pocf',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const ocf = ocfValues[p];
+        return [p, isLatestValuationPeriod(p) && ocf !== null && ocf > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / ocf).toFixed(2)) : null];
+      })),
+    };
+
+    const evSalesRow: FinancialStatementRow = {
+      name: 'EV/Sales Ratio',
+      key: 'ev_sales',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const ev = evByPeriod[p];
+        const rev = revValues[p];
+        return [p, ev !== null && rev !== null && rev > 0 ? parseFloat((ev / rev).toFixed(2)) : null];
+      })),
+    };
+
+    const evEbitdaRow: FinancialStatementRow = {
+      name: 'EV/EBITDA Ratio',
+      key: 'ev_ebitda',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const ev = evByPeriod[p];
+        const eb = ebitdaValues[p];
+        return [p, ev !== null && eb !== null && eb > 0 ? parseFloat((ev / eb).toFixed(2)) : null];
+      })),
+    };
+
+    const evFcfRow: FinancialStatementRow = {
+      name: 'EV/FCF Ratio',
+      key: 'ev_fcf',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const ev = evByPeriod[p];
+        const fcf = fcfValues[p];
+        return [p, ev !== null && fcf !== null && fcf > 0 ? parseFloat((ev / fcf).toFixed(2)) : null];
+      })),
+    };
+
+    const debtEbitdaRow: FinancialStatementRow = {
+      name: 'Debt / EBITDA Ratio',
+      key: 'debt_ebitda',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const d = calcTotalDebt(map[p]);
+        const eb = ebitdaValues[p];
+        return [p, d !== null && eb !== null && eb > 0 ? parseFloat((d / eb).toFixed(2)) : null];
+      })),
+    };
+
+    const quickRatioRow: FinancialStatementRow = {
+      name: 'Quick Ratio',
+      key: 'quick_ratio',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const ca = num(map[p], 'currentAssets');
+        const inv = num(map[p], 'inventory') ?? 0;
+        const cl = num(map[p], 'currentLiabilities');
+        return [p, ca !== null && cl !== null && cl > 0 ? parseFloat(((ca - inv) / cl).toFixed(2)) : null];
+      })),
+    };
+
+    const earningsYieldRow: FinancialStatementRow = {
+      name: 'Earnings Yield',
+      key: 'earnings_yield',
+      format: 'percent',
+      values: Object.fromEntries(periods.map(p => {
+        const pe = peRow.values[p];
+        return [p, pe !== null && pe > 0 ? parseFloat(((1 / pe) * 100).toFixed(2)) : null];
+      })),
+    };
+
+    const fcfYieldRow: FinancialStatementRow = {
+      name: 'FCF Yield',
+      key: 'fcf_yield',
+      format: 'percent',
+      values: Object.fromEntries(periods.map(p => {
+        const fcf = fcfValues[p];
+        return [p, isLatestValuationPeriod(p) && fcf !== null && mCapInFin > 0 ? parseFloat(((fcf / mCapInFin) * 100).toFixed(2)) : null];
+      })),
+    };
 
     const rows: FinancialStatementRow[] = [
       { name: 'Valuation Multiples (TTM)', key: 'val_header', isHeader: true, values: {} },
+      mCapRow,
+      evRow,
       peRow,
       psRow,
       pbRow,
       pfcfRow,
-      { name: 'Profitability & Returns', key: 'prof_header', isHeader: true, values: {} },
+      pocfRow,
+      evSalesRow,
+      evEbitdaRow,
+      evFcfRow,
+      { name: 'Financial Health', key: 'health_header', isHeader: true, values: {} },
+      debtEqRow,
+      debtEbitdaRow,
+      quickRatioRow,
+      currRatioRow,
+      roeRow,
+      roaRow,
+      { name: 'Profitability & Yields', key: 'prof_header', isHeader: true, values: {} },
       buildMarginRow(periods, gpValues, revValues, 'Gross Margin', 'gross_margin'),
       buildMarginRow(periods, ebitValues, revValues, 'Operating Margin', 'oper_margin'),
       buildMarginRow(periods, niValues, revValues, 'Net Profit Margin', 'net_margin'),
       buildMarginRow(periods, fcfValues, revValues, 'Free Cash Flow Margin', 'fcf_margin'),
-      roeRow,
-      roaRow,
-      { name: 'Financial Health', key: 'health_header', isHeader: true, values: {} },
-      debtEqRow,
-      currRatioRow,
+      earningsYieldRow,
+      fcfYieldRow,
     ];
 
     return { periods, periodEndDates: endDates, rows };
