@@ -661,11 +661,29 @@ export default function EtfProfileView({ etf, onBack }: Props) {
               <div className="w-full overflow-hidden">
                 <svg
                   viewBox={`0 0 ${totalReturnChart.width} ${totalReturnChart.height}`}
-                  className="w-full h-52 sm:h-64 select-none"
+                  className="w-full h-52 sm:h-64 select-none touch-pan-y"
                   onMouseLeave={() => setHoverIdx(null)}
                   onMouseMove={e => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const relX = ((e.clientX - rect.left) / rect.width) * totalReturnChart.width;
+                    const idx = Math.round(
+                      ((relX - 12) / (totalReturnChart.width - 24)) * (totalReturnChart.coords.length - 1)
+                    );
+                    setHoverIdx(Math.max(0, Math.min(totalReturnChart.coords.length - 1, idx)));
+                  }}
+                  onTouchStart={e => {
+                    if (!e.touches[0]) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const relX = ((e.touches[0].clientX - rect.left) / rect.width) * totalReturnChart.width;
+                    const idx = Math.round(
+                      ((relX - 12) / (totalReturnChart.width - 24)) * (totalReturnChart.coords.length - 1)
+                    );
+                    setHoverIdx(Math.max(0, Math.min(totalReturnChart.coords.length - 1, idx)));
+                  }}
+                  onTouchMove={e => {
+                    if (!e.touches[0]) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const relX = ((e.touches[0].clientX - rect.left) / rect.width) * totalReturnChart.width;
                     const idx = Math.round(
                       ((relX - 12) / (totalReturnChart.width - 24)) * (totalReturnChart.coords.length - 1)
                     );

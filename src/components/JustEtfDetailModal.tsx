@@ -291,11 +291,29 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
                 <div className="w-full overflow-hidden">
                   <svg
                     viewBox={`0 0 ${chartGeometry.width} ${chartGeometry.height}`}
-                    className="w-full h-44 sm:h-52 select-none"
+                    className="w-full h-44 sm:h-52 select-none touch-pan-y"
                     onMouseLeave={() => setHoverIdx(null)}
                     onMouseMove={e => {
                       const rect = e.currentTarget.getBoundingClientRect();
                       const relX = ((e.clientX - rect.left) / rect.width) * chartGeometry.width;
+                      const idx = Math.round(
+                        ((relX - 12) / (chartGeometry.width - 24)) * (chartGeometry.coords.length - 1)
+                      );
+                      setHoverIdx(Math.max(0, Math.min(chartGeometry.coords.length - 1, idx)));
+                    }}
+                    onTouchStart={e => {
+                      if (!e.touches[0]) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const relX = ((e.touches[0].clientX - rect.left) / rect.width) * chartGeometry.width;
+                      const idx = Math.round(
+                        ((relX - 12) / (chartGeometry.width - 24)) * (chartGeometry.coords.length - 1)
+                      );
+                      setHoverIdx(Math.max(0, Math.min(chartGeometry.coords.length - 1, idx)));
+                    }}
+                    onTouchMove={e => {
+                      if (!e.touches[0]) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const relX = ((e.touches[0].clientX - rect.left) / rect.width) * chartGeometry.width;
                       const idx = Math.round(
                         ((relX - 12) / (chartGeometry.width - 24)) * (chartGeometry.coords.length - 1)
                       );

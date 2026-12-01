@@ -125,12 +125,26 @@ function SvgLineChart({
 
   const hoveredPt = hoveredYear != null ? pts.find(p => p.yr === hoveredYear) : null;
 
+  const handleTouchAt = (clientX: number, svgEl: SVGSVGElement) => {
+    const rect = svgEl.getBoundingClientRect();
+    const relX = ((clientX - rect.left) / rect.width) * width;
+    const ratio = Math.max(0, Math.min(1, (relX - padL) / plotW));
+    const idx = Math.round(ratio * (years.length - 1));
+    if (years[idx] != null) onHoverYear(years[idx]);
+  };
+
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-hidden">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full min-w-[540px] h-auto select-none"
+        className="w-full h-auto select-none touch-pan-y"
         onMouseLeave={() => onHoverYear(null)}
+        onTouchStart={e => {
+          if (e.touches[0]) handleTouchAt(e.touches[0].clientX, e.currentTarget);
+        }}
+        onTouchMove={e => {
+          if (e.touches[0]) handleTouchAt(e.touches[0].clientX, e.currentTarget);
+        }}
       >
         {/* Horizontal gridlines + Y labels */}
         {yTicks.map((tick, idx) => {

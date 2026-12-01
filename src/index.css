@@ -200,3 +200,37 @@ button, select, input {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ─── Mobile App Standards (iOS/Android Safe Area, Touch, Modals, Anti-Zoom) ─── */
+html, body {
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: contain;
+}
+
+button, a, select, input, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (max-width: 767px) {
+  /* Prevent iOS Safari auto-zoom when tapping form inputs */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Ensure all modals fit cleanly inside mobile dynamic viewport (100dvh) with safe-area padding */
+  .fixed.inset-0 {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+
+  .fixed.inset-0 > div {
+    max-height: 92dvh !important;
+    max-width: calc(100vw - 1rem) !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

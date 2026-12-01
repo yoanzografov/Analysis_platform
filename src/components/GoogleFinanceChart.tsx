@@ -310,6 +310,7 @@ export default function GoogleFinanceChart({
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     e.preventDefault();
     const idx = getIndexFromPointerX(e.clientX);
+    setHoverIndex(idx);
     setIsDragging(true);
     setDragStartIndex(idx);
     setDragEndIndex(idx);
