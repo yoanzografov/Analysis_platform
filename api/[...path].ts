@@ -4705,7 +4705,21 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let dayHigh = (fhQuote?.h && fhQuote.h > 0) ? fhQuote.h : (tv?.high ?? yfQuote?.regularMarketDayHigh ?? (currentPrice * 1.015));
       let dayLow = (fhQuote?.l && fhQuote.l > 0) ? fhQuote.l : (tv?.low ?? yfQuote?.regularMarketDayLow ?? (currentPrice * 0.985));
 
-      // finalCurrency already resolved above with FX rate (finToTradeFx)
+      let finalCurrency = (tv?.currency && tv.currency !== 'USD') 
+        ? tv.currency 
+        : (yfQuote?.currency || parsed.currency || fhProfile?.currency || 'USD');
+      if (parsed.isBulgarian) {
+        finalCurrency = 'EUR';
+      }
+      if (finalCurrency === 'GBp' || finalCurrency === 'GBX') {
+        finalCurrency = 'GBP';
+        currentPrice = currentPrice / 100;
+        prevClose = prevClose / 100;
+        dailyChangeAmount = dailyChangeAmount / 100;
+        dayOpen = dayOpen / 100;
+        dayHigh = dayHigh / 100;
+        dayLow = dayLow / 100;
+      }
 
       // Live FX conversion when financial statements are reported in a different currency (e.g. TSM: TWD->USD, NVO: DKK->USD, ASML: EUR->USD, BABA: CNY->USD)
       const yfFinCurrencyRaw = yfSummary?.financialData?.financialCurrency || finalCurrency;
@@ -4714,7 +4728,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       if (financialCurrency && finalCurrency && financialCurrency !== finalCurrency) {
         try {
           const fxPair = `${financialCurrency}${finalCurrency}=X`;
-          const fxQuote: any = await getCachedOrFetch(`fx_${fxPair}`, 60 * 60_000, () => yf.quote(fxPair));
+          const fxQuote: any = await getCachedOrFetch(`fx_${fxPair}`, 60 * 60_000, () => yahooFinance.quote(fxPair));
           if (typeof fxQuote?.regularMarketPrice === 'number' && fxQuote.regularMarketPrice > 0) {
             finToTradeFx = fxQuote.regularMarketPrice;
           }
