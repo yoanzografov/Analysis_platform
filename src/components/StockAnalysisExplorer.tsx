@@ -79,6 +79,7 @@ import {
   getPeriodEndDate,
   FinancialScale
 } from '../utils/financialStatementsBuilder';
+import { orderStatementTableStockAnalysis } from '../utils/statementOrder';
 import { DisplayCurrency, FxRates, getCurrencySymbol, convertCurrency, getStockNativeCurrency, getCachedFxRates } from '../utils/currencyConverter';
 import officialProfiles from '../data/officialCompanyProfiles.json';
 
@@ -790,7 +791,13 @@ export default function StockAnalysisExplorer({
         ? data.financials.kpis
         : buildKpisMetrics(buildParams, financialFreq);
 
-    return { income, balance, cashflow, ratios, kpis };
+    return {
+      income: orderStatementTableStockAnalysis('income', income),
+      balance: orderStatementTableStockAnalysis('balance', balance),
+      cashflow: orderStatementTableStockAnalysis('cashflow', cashflow),
+      ratios: orderStatementTableStockAnalysis('ratios', ratios),
+      kpis,
+    };
   }, [financialFreq, data, cleanTicker, stock, activeStockPrice]);
 
   const currentStatementTable = useMemo(() => {
