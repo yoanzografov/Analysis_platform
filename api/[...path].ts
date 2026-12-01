@@ -2431,8 +2431,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
     }
   }
 
-  if (url.includes("master-prompt") || (url.includes("ai-equity-research") && req.method === "POST")) {
-    const isPromptFetch = url.includes("master-prompt");
+  if (url.includes("ai-equity-research") && req.method === "POST") {
     try {
       const {
         companyName = "",
@@ -2445,17 +2444,16 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         history = [],
         followUpQuestion = "",
         userApiKey = "",
-        customSystemPrompt = "",
       } = req.body || {};
 
       const cleanTicker = String(ticker || "").trim().toUpperCase();
-      if (!isPromptFetch && !cleanTicker && !companyName) {
+      if (!cleanTicker && !companyName) {
         return res.status(400).json({ error: "Моля, въведете име на компания или тикер." });
       }
 
       const rawKey = userApiKey || process.env.GEMINI_API_KEY || "";
       const apiKey = String(rawKey).trim().replace(/^["']|["']$/g, "");
-      if (!isPromptFetch && !apiKey) {
+      if (!apiKey) {
         return res.status(400).json({ error: "Липсва GEMINI_API_KEY. Въведете вашия Gemini API ключ горе или го добавете в Vercel." });
       }
 
@@ -2479,7 +2477,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         isHistoricalMode: isHistorical,
       };
 
-      if (!isPromptFetch && cleanTicker) {
+      if (cleanTicker) {
         const parsed = parseStockExchangeAndMarket(cleanTicker);
         const yahooSym = parsed.yahooSym || cleanTicker;
         try {
@@ -3612,14 +3610,6 @@ Terminal Value = FCFF последна година × (1 + g) / (WACC – g)
 
 **НЕ КУПУВАЙ. ЗАПАЗИ КАПИТАЛА. ИЗЧАКАЙ ПО-ДОБРА ВЪЗМОЖНОСТ.**`;
 
-      if (isPromptFetch) {
-        return res.json({ prompt: MASTER_PROMPT_5_0_SYSTEM });
-      }
-
-      const activeSystemPrompt = (typeof customSystemPrompt === "string" && customSystemPrompt.trim().length > 100)
-        ? customSystemPrompt.trim()
-        : MASTER_PROMPT_5_0_SYSTEM;
-
       const initialPrompt = `ПАРАМЕТРИ НА АНАЛИЗА:
 Компания: ${companyName || cleanTicker}
 Тикер: ${cleanTicker || "N/A"}
@@ -3647,7 +3637,7 @@ ${JSON.stringify(verifiedData)}
 
       const selectedModel = String(model || "gemini-2.5-pro").trim();
       const baseConfig: any = {
-        systemInstruction: activeSystemPrompt,
+        systemInstruction: MASTER_PROMPT_5_0_SYSTEM,
         temperature: 0.25,
         maxOutputTokens: 16384,
       };

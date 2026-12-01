@@ -216,15 +216,6 @@ export default function AiEquityResearchView({ stocks }: Props) {
   const [serverHasKey, setServerHasKey] = useState<boolean>(true);
   const [showKeyInput, setShowKeyInput] = useState<boolean>(false);
   const [geminiToast, setGeminiToast] = useState<string>('');
-  const [serverPromptTemplate, setServerPromptTemplate] = useState<string>('');
-  const [customPrompt, setCustomPrompt] = useState<string>(() => {
-    try {
-      return localStorage.getItem('master_prompt_5_0_custom') || '';
-    } catch {
-      return '';
-    }
-  });
-  const [showPromptEditor, setShowPromptEditor] = useState<boolean>(false);
   const [keyDraft, setKeyDraft] = useState<string>(() => {
     try {
       return localStorage.getItem('gemini_user_api_key') || '';
@@ -248,17 +239,6 @@ export default function AiEquityResearchView({ stocks }: Props) {
       })
       .catch(() => {});
   }, [userApiKey]);
-
-  useEffect(() => {
-    fetch('/api/master-prompt')
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (typeof data?.prompt === 'string' && data.prompt.length > 100) {
-          setServerPromptTemplate(data.prompt);
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   const handleSaveApiKey = () => {
     const clean = keyDraft.trim().replace(/^["']|["']$/g, '');
@@ -325,7 +305,6 @@ export default function AiEquityResearchView({ stocks }: Props) {
           history: isFollowUp ? messages.map(m => ({ role: m.role, text: m.text })) : [],
           followUpQuestion: isFollowUp ? customFollowUp!.trim() : '',
           userApiKey: userApiKey || undefined,
-          customSystemPrompt: customPrompt.trim().length > 100 ? customPrompt.trim() : undefined,
         }),
       });
 
@@ -358,35 +337,17 @@ export default function AiEquityResearchView({ stocks }: Props) {
     }
   };
 
-  const activePromptTemplate = (customPrompt.trim().length > 100 ? customPrompt.trim() : serverPromptTemplate);
-
-  const buildFullGeminiPrompt = () => {
+  const handleOpenInGeminiWindow = () => {
     const cleanTick = ticker.trim().toUpperCase() || 'NVDA';
     const cleanName = companyName.trim() || cleanTick;
     const cleanExch = exchange.trim() || 'NASDAQ';
     const dateLabel = isHistorical ? asOfDate : `${asOfDate} (Текуща)`;
-
-    if (activePromptTemplate) {
-      const filled = activePromptTemplate
-        .replace('**Компания:** [ВЪВЕДЕНА В ЗАЯВКАТА]', `**Компания:** ${cleanName}`)
-        .replace('**Тикер:** [ВЪВЕДЕН В ЗАЯВКАТА]', `**Тикер:** ${cleanTick}`)
-        .replace('**Борса:** [ВЪВЕДЕНА В ЗАЯВКАТА]', `**Борса:** ${cleanExch}`)
-        .replace(/\*\*Към дата:\*\* \[ПОСОЧЕНА В ЗАЯВКАТА[^\]]*\]/, `**Към дата:** ${dateLabel}`);
-      return `${filled}\n\n---\nИзпълни пълния институционален анализ по MASTER PROMPT 5.0 на български език за ${cleanName} (${cleanTick}, ${cleanExch}) към дата ${dateLabel} с всички раздели.`;
-    }
-
-    return `Изпълни пълния институционален анализ по MASTER PROMPT 5.0 на български език:\nТикер: ${cleanTick}\nКомпания: ${cleanName}\nБорса: ${cleanExch}\nКъм дата: ${dateLabel}`;
-  };
-
-  const handleOpenInGeminiWindow = () => {
-    const cleanTick = ticker.trim().toUpperCase() || 'NVDA';
-    const cleanExch = exchange.trim() || 'NASDAQ';
-    const fullPrompt = buildFullGeminiPrompt();
+    const shortQuery = `Тикер: ${cleanTick}\nКомпания: ${cleanName}\nБорса: ${cleanExch}\nКъм дата: ${dateLabel}\n\nАнализирай компанията ${cleanName} (${cleanTick}, ${cleanExch}) на български език към дата ${dateLabel}.`;
 
     try {
-      navigator.clipboard.writeText(fullPrompt);
-      setGeminiToast(`✓ Пълният MASTER PROMPT 5.0 за ${cleanTick} (${cleanExch}, ${asOfDate}) е копиран! Влез в Google акаунта си в новия прозорец и натисни Ctrl+V / Cmd+V.`);
-      setTimeout(() => setGeminiToast(''), 8000);
+      navigator.clipboard.writeText(shortQuery);
+      setGeminiToast(`✓ Параметрите за ${cleanTick} (${cleanExch}, ${asOfDate}) са копирани — влез в Google акаунта си в новия прозорец и натисни Ctrl+V / Cmd+V.`);
+      setTimeout(() => setGeminiToast(''), 7000);
     } catch {}
 
     window.open(
@@ -778,72 +739,13 @@ export default function AiEquityResearchView({ stocks }: Props) {
               type="button"
               onClick={handleOpenInGeminiWindow}
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-emerald-600/20 transition-all"
-              title="Отвори Google Gemini в нов прозорец, влез в Google акаунта си и постави пълния MASTER PROMPT 5.0 (Ctrl+V / Cmd+V)"
+              title="Отвори Google Gemini в нов прозорец с твоя Google профил"
             >
               <ExternalLink className="w-4 h-4" />
               <span>Отвори в Google Gemini (Нов прозорец)</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setShowPromptEditor(v => !v)}
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-xs font-bold text-ink-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-              title="Прегледай или редактирай своя MASTER PROMPT 5.0"
-            >
-              <FileText className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Моят промт</span>
-            </button>
           </div>
         </div>
-
-        {showPromptEditor && (
-          <div className="rounded-xl border border-indigo-500/30 bg-bg/70 p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-black text-ink">
-                MASTER PROMPT 5.0 {customPrompt.trim().length > 100 ? '(Персонализиран)' : '(Стандартен)'}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      navigator.clipboard.writeText(buildFullGeminiPrompt());
-                      setGeminiToast('✓ Пълният MASTER PROMPT 5.0 с попълнените параметри е копиран!');
-                      setTimeout(() => setGeminiToast(''), 5000);
-                    } catch {}
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Copy className="w-3 h-3" />
-                  <span>Копирай с параметрите</span>
-                </button>
-                {customPrompt && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomPrompt('');
-                      try { localStorage.removeItem('master_prompt_5_0_custom'); } catch {}
-                    }}
-                    className="px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-card-hover text-[11px] font-bold text-ink-muted hover:text-ink cursor-pointer"
-                  >
-                    Върни стандартния
-                  </button>
-                )}
-              </div>
-            </div>
-            <textarea
-              rows={8}
-              value={customPrompt || serverPromptTemplate}
-              onChange={e => {
-                const val = e.target.value;
-                setCustomPrompt(val);
-                try { localStorage.setItem('master_prompt_5_0_custom', val); } catch {}
-              }}
-              placeholder="Зареждане на MASTER PROMPT 5.0..."
-              className="w-full rounded-xl border border-border bg-card p-3 text-[11px] font-mono text-ink focus:outline-none focus:border-indigo-500/50"
-            />
-          </div>
-        )}
 
         {/* Compact Quick Guide for Users */}
         <div className="rounded-xl bg-bg/50 border border-border/60 px-3.5 py-2.5 text-[11px] text-ink-muted flex flex-col sm:flex-row sm:items-center justify-between gap-2">
