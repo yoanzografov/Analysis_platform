@@ -1762,7 +1762,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
 
   const fetchJustEtfProfile = async (isin: string) => {
     const cleanIsin = isin.trim().toUpperCase();
-    return getCachedOrFetch(`justetf_profile_v1_${cleanIsin}`, 6 * 60 * 60_000, async () => {
+    return getCachedOrFetch(`justetf_profile_v2_${cleanIsin}`, 6 * 60 * 60_000, async () => {
       const res = await fetch(`https://www.justetf.com/en/etf-profile.html?isin=${encodeURIComponent(cleanIsin)}`, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -1879,19 +1879,33 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         });
       }
 
+      const replicationBase = pickByTestId("etf-profile-header_replication-value") || pickByTestId("tl_etf-basics_value_replication");
+      const replicationMethod = pickByTestId("tl_etf-basics_value_replication-method");
+      const replication =
+        replicationBase && replicationMethod && !replicationMethod.toLowerCase().includes(replicationBase.toLowerCase())
+          ? `${replicationBase} (${replicationMethod})`
+          : replicationBase || replicationMethod;
+
+      const holdingsCount =
+        pickByTestId("etf-profile-header_holdings-value") ||
+        pickByTestId("tl_etf-holdings_top-holdings_count").replace(/^out of\s+/i, "").trim();
+
       return {
         isin: cleanIsin,
         justEtfName: pickByTestId("etf-profile-header_etf-name"),
         ter,
         fundSize,
         distributionPolicy: pickByTestId("etf-profile-header_distribution-policy-value") || pickByTestId("tl_etf-basics_value_distribution-policy"),
-        replication: pickByTestId("etf-profile-header_replication-value") || pickByTestId("tl_etf-basics_value_replication"),
+        replication,
         domicile: pickByTestId("tl_etf-basics_value_domicile-country"),
         fundCurrency: pickByTestId("tl_etf-basics_value_fund-currency"),
         inceptionDate: pickByTestId("etf-profile-header_inception-date-value") || pickByTestId("tl_etf-basics_value_launch-date"),
-        holdingsCount: pickByTestId("etf-profile-header_holdings-value"),
+        holdingsCount,
         indexName: pickByTestId("tl_etf-basics_value_index-name"),
         fundProvider: pickByTestId("tl_etf-basics_value_fund-provider"),
+        currencyHedged: pickByTestId("tl_etf-basics_value_currency-hedge"),
+        legalStructure: pickByTestId("tl_etf-basics_value_legal-structure"),
+        investmentFocus: pickByTestId("tl_etf-basics_value_investment-focus"),
         top10Weight: pickByTestId("tl_etf-holdings_top-holdings_weight"),
         topHoldings: topHoldings.slice(0, 10),
         countries: countries.slice(0, 10),
@@ -1989,6 +2003,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
     ],
     IE00BKM4GZ66: [
       { ticker: "EMIM.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "IS3N.DE", exchange: "XETRA", currency: "EUR" },
       { ticker: "EIMI.L", exchange: "LSE", currency: "USD" },
       { ticker: "EMIM.AS", exchange: "AMS", currency: "EUR" },
       { ticker: "EIMI.SW", exchange: "SIX", currency: "USD" },
@@ -2009,6 +2024,286 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
       { ticker: "LYP6.DE", exchange: "XETRA", currency: "EUR" },
       { ticker: "MEUD.L", exchange: "LSE", currency: "GBP" },
     ],
+    IE00B6R52259: [
+      { ticker: "IUSQ.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "ISAC.L", exchange: "LSE", currency: "USD" },
+      { ticker: "SSAC.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "SSAC.AS", exchange: "AMS", currency: "EUR" },
+      { ticker: "SSAC.SW", exchange: "SIX", currency: "USD" },
+    ],
+    IE00BJ0KDQ92: [
+      { ticker: "XDWD.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "XDWD.L", exchange: "LSE", currency: "USD" },
+      { ticker: "XDW0.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "XDWD.MI", exchange: "MIL", currency: "EUR" },
+      { ticker: "XDWD.SW", exchange: "SIX", currency: "USD" },
+    ],
+    IE00B3XXRP09: [
+      { ticker: "VUSA.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "VUSA.AS", exchange: "AMS", currency: "EUR" },
+      { ticker: "VUSA.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "VUSD.L", exchange: "LSE", currency: "USD" },
+      { ticker: "VUSA.MI", exchange: "MIL", currency: "EUR" },
+      { ticker: "VUSA.SW", exchange: "SIX", currency: "CHF" },
+    ],
+    IE00B8GKDB10: [
+      { ticker: "VHYL.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "VHYL.AS", exchange: "AMS", currency: "EUR" },
+      { ticker: "VHYL.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "VHYD.L", exchange: "LSE", currency: "USD" },
+      { ticker: "VHYL.MI", exchange: "MIL", currency: "EUR" },
+      { ticker: "VHYL.SW", exchange: "SIX", currency: "CHF" },
+    ],
+    IE00BF4RFH31: [
+      { ticker: "IUSN.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "WSML.L", exchange: "LSE", currency: "USD" },
+      { ticker: "WLDS.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "IUSN.AS", exchange: "AMS", currency: "EUR" },
+    ],
+    IE00B3WJKG14: [
+      { ticker: "QDVE.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "IUIT.L", exchange: "LSE", currency: "USD" },
+      { ticker: "IITU.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "IUIT.MI", exchange: "MIL", currency: "EUR" },
+    ],
+    IE000XZSV718: [
+      { ticker: "SPYL.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "SPYL.MI", exchange: "MIL", currency: "EUR" },
+      { ticker: "SPYL.SW", exchange: "SIX", currency: "USD" },
+    ],
+    IE0003XJA0J9: [
+      { ticker: "WEBN.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "WEBN.PA", exchange: "EPA", currency: "EUR" },
+      { ticker: "WEBN.MI", exchange: "MIL", currency: "EUR" },
+    ],
+    IE00B3RBWM25: [
+      { ticker: "VWRL.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "VWRL.AS", exchange: "AMS", currency: "EUR" },
+      { ticker: "VWRL.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "VWRD.L", exchange: "LSE", currency: "USD" },
+      { ticker: "VWRL.MI", exchange: "MIL", currency: "EUR" },
+      { ticker: "VWRL.SW", exchange: "SIX", currency: "CHF" },
+    ],
+    LU0290358497: [
+      { ticker: "XEON.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "XEON.MI", exchange: "MIL", currency: "EUR" },
+      { ticker: "XSTR.L", exchange: "LSE", currency: "GBP" },
+    ],
+    IE00B4ND3602: [
+      { ticker: "PPFB.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "IGLN.L", exchange: "LSE", currency: "USD" },
+      { ticker: "SGLN.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "EGLN.AS", exchange: "AMS", currency: "EUR" },
+      { ticker: "SGLN.MI", exchange: "MIL", currency: "EUR" },
+    ],
+    IE00B579F325: [
+      { ticker: "8PSB.DE", exchange: "XETRA", currency: "EUR" },
+      { ticker: "SGLD.L", exchange: "LSE", currency: "USD" },
+      { ticker: "SGLP.L", exchange: "LSE", currency: "GBP" },
+      { ticker: "SGLD.MI", exchange: "MIL", currency: "EUR" },
+      { ticker: "SGLD.SW", exchange: "SIX", currency: "USD" },
+    ],
+  };
+
+  const ISIN_COUNTRY_MAP: Record<string, string> = {
+    IE: "Ireland",
+    LU: "Luxembourg",
+    DE: "Germany",
+    FR: "France",
+    CH: "Switzerland",
+    NL: "Netherlands",
+    GB: "United Kingdom",
+    US: "United States",
+    CA: "Canada",
+    JP: "Japan",
+    AU: "Australia",
+    JE: "Jersey",
+  };
+
+  const SA_EXCHANGE_SUFFIX_MAP: Record<string, string> = {
+    DE: "etr",
+    L: "lon",
+    MI: "bit",
+    AS: "ams",
+    PA: "epa",
+    SW: "swx",
+    TO: "tsx",
+    AX: "asx",
+    HK: "hkg",
+    T: "tyo",
+  };
+
+  interface StockAnalysisEtfOverview {
+    assets: string;
+    expenseRatio: string;
+    peRatio: string;
+    holdings: string;
+    inceptionDate: string;
+    payoutFrequency: string;
+    exDividendDate: string;
+    divRate: number | null;
+    divYield: number | null;
+    beta: string;
+    assetClass: string;
+    category: string;
+    region: string;
+    provider: string;
+    indexTracked: string;
+    stockExchange: string;
+    top10Weight: string;
+    topHoldings: Array<{ symbol: string; name: string; weight: string }>;
+  }
+
+  const fetchStockAnalysisEtfOverview = async (rawTicker: string): Promise<StockAnalysisEtfOverview | null> => {
+    const sym = rawTicker.trim().toUpperCase();
+    if (!sym) return null;
+
+    let targetUrl = "";
+    if (!sym.includes(".")) {
+      targetUrl = `https://stockanalysis.com/etf/${encodeURIComponent(sym.toLowerCase())}/`;
+    } else {
+      const dotIdx = sym.lastIndexOf(".");
+      const base = sym.slice(0, dotIdx);
+      const suffix = sym.slice(dotIdx + 1);
+      const saExch = SA_EXCHANGE_SUFFIX_MAP[suffix];
+      if (!saExch || !base) return null;
+      targetUrl = `https://stockanalysis.com/quote/${saExch}/${encodeURIComponent(base)}/`;
+    }
+
+    return getCachedOrFetch(`sa_etf_overview_v1_${sym}`, 15 * 60_000, async () => {
+      const res = await fetch(targetUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!res.ok) return null;
+      const html = await res.text();
+
+      const cleanVal = (v: string | undefined): string => {
+        if (!v) return "";
+        const s = decodeHtml(v).trim();
+        if (!s || /^(n\/a|na|-|—|none)$/i.test(s)) return "";
+        return s;
+      };
+
+      const pairs: Record<string, string> = {};
+      const tdRx = /<td[^>]*>([\s\S]{1,120}?)<\/td>\s*<td[^>]*>([\s\S]{1,180}?)<\/td>/gi;
+      let m: RegExpExecArray | null;
+      while ((m = tdRx.exec(html)) !== null) {
+        const k = decodeHtml(m[1].replace(/<[^>]+>/g, "")).trim();
+        const v = decodeHtml(m[2].replace(/<[^>]+>/g, "")).trim();
+        if (k && v && k.length < 40 && !(k in pairs)) {
+          pairs[k] = v;
+        }
+      }
+
+      const infoMap: Record<string, string> = {};
+      const infoStart = html.indexOf("infoTable:[");
+      if (infoStart >= 0) {
+        const infoSlice = html.slice(infoStart, infoStart + 1200);
+        const infoEnd = infoSlice.indexOf("]]");
+        const block = infoEnd >= 0 ? infoSlice.slice(0, infoEnd + 2) : infoSlice;
+        const pairRx = /\["([^"]{1,50})","([^"]{1,160})"\]/g;
+        let im: RegExpExecArray | null;
+        while ((im = pairRx.exec(block)) !== null) {
+          infoMap[im[1]] = decodeHtml(im[2]);
+        }
+      }
+
+      let holdingsCount = cleanVal(pairs["Holdings"]);
+      let top10Weight = "";
+      const topHoldings: Array<{ symbol: string; name: string; weight: string }> = [];
+      const htIdx = html.indexOf("holdingsTable:{");
+      if (htIdx >= 0) {
+        const htSlice = html.slice(htIdx, htIdx + 3200);
+        const countMatch = htSlice.match(/\bcount:(\d+)/);
+        if (!holdingsCount && countMatch) holdingsCount = countMatch[1];
+        const top10Match = htSlice.match(/\btop10:([0-9.]+)/);
+        if (top10Match) {
+          const t10 = parseFloat(top10Match[1]);
+          if (Number.isFinite(t10) && t10 > 0) top10Weight = `${t10.toFixed(2)}%`;
+        }
+        const hArrayMatch = htSlice.match(/holdings:\[([\s\S]*?)\]/);
+        if (hArrayMatch) {
+          const itemRx = /\{([^}]{1,300})\}/g;
+          let hm: RegExpExecArray | null;
+          while ((hm = itemRx.exec(hArrayMatch[1])) !== null && topHoldings.length < 10) {
+            const obj = hm[1];
+            const nM = obj.match(/\bn:"([^"]+)"/);
+            const asM = obj.match(/\bas:"([^"]+)"/);
+            const sM = obj.match(/\bs:"([^"]+)"/);
+            if (nM && asM) {
+              const rawSym = sM ? sM[1] : "";
+              const cleanSym = rawSym.startsWith("$") ? rawSym.slice(1) : "";
+              topHoldings.push({
+                symbol: cleanSym,
+                name: decodeHtml(nM[1]),
+                weight: asM[1],
+              });
+            }
+          }
+        }
+      }
+
+      let divRate: number | null = null;
+      let divYield: number | null = null;
+      const divStr = cleanVal(pairs["Dividend"]);
+      if (divStr) {
+        const rateMatch = divStr.match(/[\$€£]?\s*([0-9]+(?:\.[0-9]+)?)/);
+        const pctMatch = divStr.match(/\(([0-9]+(?:\.[0-9]+)?)%\)/);
+        if (rateMatch) {
+          const r = parseFloat(rateMatch[1]);
+          if (Number.isFinite(r) && r > 0) divRate = r;
+        }
+        if (pctMatch) {
+          const y = parseFloat(pctMatch[1]);
+          if (Number.isFinite(y) && y > 0) divYield = y;
+        }
+      } else {
+        const dyStr = cleanVal(pairs["Dividend Yield"]);
+        if (dyStr) {
+          const y = parseFloat(dyStr.replace(/[^0-9.]/g, ""));
+          if (Number.isFinite(y) && y > 0) divYield = y;
+        }
+        const drStr = cleanVal(pairs["Dividend (ttm)"]);
+        if (drStr) {
+          const r = parseFloat(drStr.replace(/[^0-9.]/g, ""));
+          if (Number.isFinite(r) && r > 0) divRate = r;
+        }
+      }
+
+      const rawAssets = cleanVal(pairs["Assets"]);
+      const formattedAssets = rawAssets.startsWith("$")
+        ? `USD ${rawAssets.slice(1)}`
+        : rawAssets.startsWith("€")
+          ? `EUR ${rawAssets.slice(1)}`
+          : rawAssets.startsWith("£")
+            ? `GBP ${rawAssets.slice(1)}`
+            : rawAssets;
+
+      return {
+        assets: formattedAssets,
+        expenseRatio: cleanVal(pairs["Expense Ratio"]),
+        peRatio: cleanVal(pairs["PE Ratio"]),
+        holdings: holdingsCount,
+        inceptionDate: cleanVal(pairs["Inception Date"]),
+        payoutFrequency: cleanVal(pairs["Payout Frequency"]),
+        exDividendDate: cleanVal(pairs["Ex-Dividend Date"]),
+        divRate,
+        divYield,
+        beta: cleanVal(pairs["Beta"]),
+        assetClass: cleanVal(infoMap["Asset Class"]),
+        category: cleanVal(infoMap["Category"]),
+        region: cleanVal(infoMap["Region"]),
+        provider: cleanVal(infoMap["Provider"]),
+        indexTracked: cleanVal(infoMap["Index Tracked"]),
+        stockExchange: cleanVal(infoMap["Stock Exchange"]),
+        top10Weight,
+        topHoldings,
+      };
+    }, false);
   };
 
   const findIsinByTickerAlias = (sym: string): string => {
@@ -2088,10 +2383,11 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
       return res.status(400).json({ error: "Missing ticker or isin" });
     }
     try {
-      const cacheKey = `etf_profile_unified_v3_${ticker}_${isin}`;
+      const cacheKey = `etf_profile_unified_v4_${ticker}_${isin}`;
       const profileData = await getCachedOrFetch(cacheKey, 10 * 60_000, async () => {
         const formatAssets = (num: number | null | undefined, ccy: string): string => {
           if (typeof num !== "number" || !Number.isFinite(num) || num <= 0) return "";
+          if (num >= 1e12) return `${ccy} ${(num / 1e12).toFixed(2)}T`;
           if (num >= 1e9) return `${ccy} ${(num / 1e9).toFixed(2)}B`;
           if (num >= 1e6) return `${ccy} ${(num / 1e6).toFixed(0)}M`;
           return `${ccy} ${num.toLocaleString("en-US")}`;
@@ -2111,7 +2407,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
           basic_materials: "Basic Materials",
         };
 
-        const [yfQuote, yfSummary, justEtfProfile, justEtfChart] = await Promise.all([
+        const [yfQuote, yfSummary, justEtfProfile, justEtfChart, saEtf] = await Promise.all([
           ticker ? yahooFinance.quote(ticker).catch(() => null) : Promise.resolve(null),
           ticker
             ? yahooFinance.quoteSummary(ticker, {
@@ -2127,11 +2423,12 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
                 .then(r => (r.ok ? r.json() : null))
                 .catch(() => null)
             : Promise.resolve(null),
+          ticker ? fetchStockAnalysisEtfOverview(ticker).catch(() => null) : Promise.resolve(null),
         ]);
 
         const rawCurrency = String(
           yfQuote?.currency ||
-            (ticker.endsWith(".DE") || ticker.endsWith(".PA") || ticker.endsWith(".MI") || ticker.endsWith(".AS") ? "EUR" : "USD")
+            (ticker.endsWith(".DE") || ticker.endsWith(".PA") || ticker.endsWith(".MI") || ticker.endsWith(".AS") ? "EUR" : ticker.endsWith(".L") ? "GBP" : "USD")
         );
         const isPence = rawCurrency === "GBp" || rawCurrency === "GBX";
         const currency = isPence ? "GBP" : rawCurrency;
@@ -2187,19 +2484,31 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         }
 
         const yfTerNum = fp?.feesExpensesInvestment?.annualReportExpenseRatio;
+        const yfQuoteNetExp = typeof (yfQuote as any)?.netExpenseRatio === "number" && (yfQuote as any).netExpenseRatio > 0
+          ? (yfQuote as any).netExpenseRatio
+          : null;
         const yfAssetsNum = sd?.totalAssets ?? ks?.totalAssets;
+
+        const yfQuoteDivYieldPct =
+          typeof (yfQuote as any)?.dividendYield === "number" && (yfQuote as any).dividendYield > 0
+            ? (yfQuote as any).dividendYield
+            : null;
         const rawDivYield =
+          (saEtf?.divYield !== null && saEtf?.divYield !== undefined && saEtf.divYield > 0 ? saEtf.divYield : null) ??
+          yfQuoteDivYieldPct ??
+          (typeof sd?.yield === "number" && sd.yield > 0 ? sd.yield * 100 : null) ??
+          (typeof (ks as any)?.yield === "number" && (ks as any).yield > 0 ? (ks as any).yield * 100 : null) ??
+          (typeof sd?.dividendYield === "number" && sd.dividendYield > 0 ? sd.dividendYield * 100 : null) ??
           (typeof yfQuote?.trailingAnnualDividendYield === "number" && yfQuote.trailingAnnualDividendYield > 0
             ? yfQuote.trailingAnnualDividendYield * 100
             : null) ??
-          (typeof sd?.yield === "number" && sd.yield > 0 ? sd.yield * 100 : null) ??
-          (typeof sd?.dividendYield === "number" && sd.dividendYield > 0 ? sd.dividendYield * 100 : null) ??
           (typeof sd?.trailingAnnualDividendYield === "number" && sd.trailingAnnualDividendYield > 0
             ? sd.trailingAnnualDividendYield * 100
             : null);
         const yfDivYield = rawDivYield !== null ? parseFloat(rawDivYield.toFixed(2)) : null;
 
         const rawDivRate =
+          (saEtf?.divRate !== null && saEtf?.divRate !== undefined && saEtf.divRate > 0 ? saEtf.divRate : null) ??
           (typeof yfQuote?.trailingAnnualDividendRate === "number" && yfQuote.trailingAnnualDividendRate > 0
             ? yfQuote.trailingAnnualDividendRate / pxDiv
             : null) ??
@@ -2213,22 +2522,74 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
 
         const topHoldings = justEtfProfile?.topHoldings?.length
           ? justEtfProfile.topHoldings.map((h: any) => ({ symbol: "", name: h.name, weight: h.weight }))
-          : yfTopHoldings;
+          : yfTopHoldings.length
+            ? yfTopHoldings
+            : (saEtf?.topHoldings || []);
         const sectors = justEtfProfile?.sectors?.length ? justEtfProfile.sectors : yfSectors;
         const countries = justEtfProfile?.countries || [];
 
+        const rawIncep = ks?.fundInceptionDate as any;
         const inceptionMs =
-          typeof ks?.fundInceptionDate === "number"
-            ? ks.fundInceptionDate * 1000
-            : ks?.fundInceptionDate instanceof Date
-              ? ks.fundInceptionDate.getTime()
-              : null;
+          typeof rawIncep === "number"
+            ? (rawIncep > 1e11 ? rawIncep : rawIncep * 1000)
+            : rawIncep instanceof Date
+              ? rawIncep.getTime()
+              : typeof rawIncep === "string" && rawIncep.trim()
+                ? Date.parse(rawIncep)
+                : null;
+        const validInceptionMs = inceptionMs !== null && Number.isFinite(inceptionMs) ? inceptionMs : null;
+
+        const resolvedName = justEtfProfile?.justEtfName || yfQuote?.longName || yfQuote?.shortName || ticker;
+        const nameDistPolicy =
+          /\(Acc\)|\bAccumulating\b|\bAcc\b$/i.test(resolvedName)
+            ? "Accumulating"
+            : /\(Dist\)|\bDistributing\b|\bDist\b$/i.test(resolvedName)
+              ? "Distributing"
+              : "";
+        const resolvedDistPolicy =
+          justEtfProfile?.distributionPolicy ||
+          nameDistPolicy ||
+          (saEtf?.payoutFrequency || (yfDivYield !== null && yfDivYield > 0) ? "Distributing" : "");
+
+        const isinPrefix = isin && isin.length >= 2 ? isin.slice(0, 2) : "";
+        const resolvedDomicile =
+          justEtfProfile?.domicile ||
+          (isinPrefix && ISIN_COUNTRY_MAP[isinPrefix] ? ISIN_COUNTRY_MAP[isinPrefix] : "") ||
+          (!isin && !ticker.includes(".") ? "United States" : "");
+
+        const resolvedTer =
+          justEtfProfile?.ter ||
+          saEtf?.expenseRatio ||
+          (yfQuoteNetExp !== null ? `${yfQuoteNetExp.toFixed(2)}%` : "") ||
+          (typeof yfTerNum === "number" && yfTerNum > 0 ? `${(yfTerNum * 100).toFixed(2)}%` : "");
+
+        const resolvedFundSize =
+          justEtfProfile?.fundSize ||
+          formatAssets(yfAssetsNum, currency) ||
+          saEtf?.assets ||
+          "";
+
+        const resolvedPeRatio =
+          saEtf?.peRatio ||
+          (typeof yfQuote?.trailingPE === "number" && Number.isFinite(yfQuote.trailingPE) && yfQuote.trailingPE > 0
+            ? yfQuote.trailingPE.toFixed(2)
+            : "");
+
+        const resolvedBeta =
+          saEtf?.beta ||
+          (typeof (ks as any)?.beta3Year === "number" && Number.isFinite((ks as any).beta3Year)
+            ? (ks as any).beta3Year.toFixed(2)
+            : "");
+
+        const focusParts = (justEtfProfile?.investmentFocus || "").split(",").map((s: string) => s.trim()).filter(Boolean);
+        const resolvedAssetClass = saEtf?.assetClass || focusParts[0] || "";
+        const resolvedRegion = saEtf?.region || (focusParts.length > 1 ? focusParts.slice(1).join(", ") : "");
 
         return {
           ticker,
           isin: isin || null,
-          name: justEtfProfile?.justEtfName || yfQuote?.longName || yfQuote?.shortName || ticker,
-          exchange: yfQuote?.fullExchangeName || yfQuote?.exchange || (isin ? "XETRA / EU" : "US"),
+          name: resolvedName,
+          exchange: saEtf?.stockExchange || yfQuote?.fullExchangeName || yfQuote?.exchange || (isin ? "XETRA / EU" : "US"),
           currency,
           price,
           prevClose,
@@ -2243,19 +2604,28 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
           avgVolume: typeof yfQuote?.averageDailyVolume3Month === "number" ? yfQuote.averageDailyVolume3Month : null,
           divYield: yfDivYield,
           divRate: rawDivRate,
-          ter: justEtfProfile?.ter || (typeof yfTerNum === "number" ? `${(yfTerNum * 100).toFixed(2)}%` : ""),
-          fundSize: justEtfProfile?.fundSize || formatAssets(yfAssetsNum, currency),
-          distributionPolicy: justEtfProfile?.distributionPolicy || (yfDivYield && yfDivYield > 0 ? "Distributing" : ""),
+          ter: resolvedTer,
+          fundSize: resolvedFundSize,
+          distributionPolicy: resolvedDistPolicy,
           replication: justEtfProfile?.replication || "",
-          domicile: justEtfProfile?.domicile || (isin ? (isin.startsWith("IE") ? "Ireland" : isin.startsWith("LU") ? "Luxembourg" : "") : "United States"),
+          domicile: resolvedDomicile,
           fundCurrency: justEtfProfile?.fundCurrency || currency,
           inceptionDate:
             justEtfProfile?.inceptionDate ||
-            (inceptionMs ? new Date(inceptionMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : ""),
-          holdingsCount: justEtfProfile?.holdingsCount || "",
-          indexName: justEtfProfile?.indexName || fp?.categoryName || "",
-          fundProvider: justEtfProfile?.fundProvider || fp?.family || "",
-          top10Weight: justEtfProfile?.top10Weight || "",
+            saEtf?.inceptionDate ||
+            (validInceptionMs ? new Date(validInceptionMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : ""),
+          holdingsCount: justEtfProfile?.holdingsCount || saEtf?.holdings || "",
+          indexName: justEtfProfile?.indexName || saEtf?.indexTracked || saEtf?.category || fp?.categoryName || (ks as any)?.category || "",
+          fundProvider: justEtfProfile?.fundProvider || saEtf?.provider || fp?.family || (ks as any)?.fundFamily || "",
+          peRatio: resolvedPeRatio,
+          beta: resolvedBeta,
+          payoutFrequency: saEtf?.payoutFrequency || "",
+          exDividendDate: saEtf?.exDividendDate || "",
+          assetClass: resolvedAssetClass,
+          region: resolvedRegion,
+          currencyHedged: justEtfProfile?.currencyHedged || "",
+          legalStructure: justEtfProfile?.legalStructure || fp?.legalType || "",
+          top10Weight: justEtfProfile?.top10Weight || saEtf?.top10Weight || "",
           topHoldings,
           countries,
           sectors,
@@ -2271,7 +2641,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
                     {
                       ticker,
                       symbol: ticker,
-                      exchange: yfQuote?.fullExchangeName || yfQuote?.exchange || (isin ? "XETRA / EU" : "US"),
+                      exchange: saEtf?.stockExchange || yfQuote?.fullExchangeName || yfQuote?.exchange || (isin ? "XETRA / EU" : "US"),
                       currency,
                     },
                   ],
@@ -2286,7 +2656,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
 
   if (url.includes("etf-list")) {
     try {
-      const data = await getCachedOrFetch("etf_list_v4", 5 * 60_000, async () => {
+      const data = await getCachedOrFetch("etf_list_v5", 5 * 60_000, async () => {
         const etfCatalog: Array<{
           ticker: string;
           name: string;
@@ -2310,7 +2680,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
           { ticker: "VYM", name: "Vanguard High Dividend Yield ETF", category: "Dividend", expenseRatio: "0.06%" },
           { ticker: "SXR8.DE", name: "iShares Core S&P 500 UCITS ETF (Acc)", category: "Europe UCITS", expenseRatio: "0.07%", isin: "IE00B5BMR087" },
           { ticker: "VUAA.DE", name: "Vanguard S&P 500 UCITS ETF (Acc)", category: "Europe UCITS", expenseRatio: "0.07%", isin: "IE00BFMXXD54" },
-          { ticker: "VWCE.DE", name: "Vanguard FTSE All-World UCITS ETF (Acc)", category: "Europe UCITS", expenseRatio: "0.22%", isin: "IE00BK5BQT80" },
+          { ticker: "VWCE.DE", name: "Vanguard FTSE All-World UCITS ETF (Acc)", category: "Europe UCITS", expenseRatio: "0.14%", isin: "IE00BK5BQT80" },
           { ticker: "EUNL.DE", name: "iShares Core MSCI World UCITS ETF (Acc)", category: "Europe UCITS", expenseRatio: "0.20%", isin: "IE00B4L5Y983" },
           { ticker: "EQQQ.DE", name: "Invesco EQQQ Nasdaq-100 UCITS ETF (Dist)", category: "Europe UCITS", expenseRatio: "0.30%", isin: "IE0032077012" },
           { ticker: "SXRV.DE", name: "iShares Nasdaq 100 UCITS ETF (Acc)", category: "Europe UCITS", expenseRatio: "0.30%", isin: "IE00B53SZB19" },
@@ -2324,9 +2694,11 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
           { ticker: "SGOV", name: "iShares 0-3 Month Treasury Bond ETF", category: "Commodities & Bonds", expenseRatio: "0.09%" },
         ];
         const ucitsIsins = etfCatalog.map(e => e.isin).filter((x): x is string => Boolean(x));
-        const [quotes, justEtfProfiles] = await Promise.all([
+        const usTickers = etfCatalog.filter(e => !e.isin).map(e => e.ticker);
+        const [quotes, justEtfProfiles, saOverviews] = await Promise.all([
           yahooFinance.quote(etfCatalog.map(e => e.ticker)).catch(() => []),
           Promise.all(ucitsIsins.map(isin => fetchJustEtfProfile(isin).catch(() => null))),
+          Promise.all(usTickers.map(tk => fetchStockAnalysisEtfOverview(tk).then(ov => ({ ticker: tk, ov })).catch(() => ({ ticker: tk, ov: null })))),
         ]);
         const qMap = new Map<string, any>();
         for (const q of (Array.isArray(quotes) ? quotes : [])) {
@@ -2336,9 +2708,14 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         for (const p of justEtfProfiles) {
           if (p?.isin) jeMap.set(p.isin.toUpperCase(), p);
         }
+        const saMap = new Map<string, StockAnalysisEtfOverview>();
+        for (const entry of saOverviews) {
+          if (entry.ov) saMap.set(entry.ticker.toUpperCase(), entry.ov);
+        }
         return etfCatalog.map(item => {
           const q = qMap.get(item.ticker.toUpperCase());
           const je = item.isin ? jeMap.get(item.isin.toUpperCase()) : null;
+          const sa = saMap.get(item.ticker.toUpperCase()) || null;
           const rawCcy = String(q?.currency || (item.ticker.endsWith(".DE") || item.ticker.endsWith(".PA") ? "EUR" : "USD"));
           const isPence = rawCcy === "GBp" || rawCcy === "GBX";
           const ccy = isPence ? "GBP" : rawCcy;
@@ -2352,24 +2729,31 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
                     {
                       ticker: item.ticker,
                       symbol: item.ticker,
-                      exchange: q?.fullExchangeName || q?.exchange || (item.isin ? "XETRA" : "US"),
+                      exchange: sa?.stockExchange || q?.fullExchangeName || q?.exchange || (item.isin ? "XETRA" : "US"),
                       currency: ccy,
                     },
                   ];
+          const liveNetExp = typeof q?.netExpenseRatio === "number" && q.netExpenseRatio > 0 ? `${q.netExpenseRatio.toFixed(2)}%` : "";
+          const liveDivYield =
+            (sa?.divYield !== null && sa?.divYield !== undefined && sa.divYield > 0 ? parseFloat(sa.divYield.toFixed(2)) : null) ??
+            (typeof q?.dividendYield === "number" && q.dividendYield > 0 ? parseFloat(q.dividendYield.toFixed(2)) : null) ??
+            (typeof q?.trailingAnnualDividendYield === "number" && q.trailingAnnualDividendYield > 0
+              ? parseFloat((q.trailingAnnualDividendYield * 100).toFixed(2))
+              : null);
           return {
             ...item,
             name: je?.justEtfName || q?.shortName || q?.longName || item.name,
-            expenseRatio: je?.ter || item.expenseRatio,
+            expenseRatio: je?.ter || sa?.expenseRatio || liveNetExp || item.expenseRatio,
             price: typeof q?.regularMarketPrice === "number" ? q.regularMarketPrice / pxDiv : null,
             changePct: typeof q?.regularMarketChangePercent === "number" ? q.regularMarketChangePercent : null,
             currency: ccy,
             low52: typeof q?.fiftyTwoWeekLow === "number" ? q.fiftyTwoWeekLow / pxDiv : null,
             high52: typeof q?.fiftyTwoWeekHigh === "number" ? q.fiftyTwoWeekHigh / pxDiv : null,
-            divYield: typeof q?.trailingAnnualDividendYield === "number" ? parseFloat((q.trailingAnnualDividendYield * 100).toFixed(2)) : null,
-            fundSize: je?.fundSize || null,
-            distributionPolicy: je?.distributionPolicy || null,
+            divYield: liveDivYield,
+            fundSize: je?.fundSize || sa?.assets || null,
+            distributionPolicy: je?.distributionPolicy || (sa?.payoutFrequency || (liveDivYield !== null && liveDivYield > 0) ? "Distributing" : null),
             replication: je?.replication || null,
-            domicile: je?.domicile || null,
+            domicile: je?.domicile || (!item.isin && !item.ticker.includes(".") ? "United States" : null),
             justEtfUrl: je?.justEtfUrl || (item.isin ? `https://www.justetf.com/en/etf-profile.html?isin=${item.isin}` : null),
             listings: liveListings,
           };

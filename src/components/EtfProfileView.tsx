@@ -72,6 +72,14 @@ interface EtfProfileData {
   holdingsCount: string;
   indexName: string;
   fundProvider: string;
+  peRatio?: string;
+  beta?: string;
+  payoutFrequency?: string;
+  exDividendDate?: string;
+  assetClass?: string;
+  region?: string;
+  currencyHedged?: string;
+  legalStructure?: string;
   top10Weight: string;
   topHoldings: Array<{ symbol?: string; name: string; weight: string }>;
   countries: Array<{ name: string; weight: string }>;
@@ -163,6 +171,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setProfile(null);
     const qs = new URLSearchParams({ ticker: selectedTicker });
     if (etf.isin) qs.set('isin', etf.isin);
     fetch(`/api/etf-profile?${qs.toString()}`)
@@ -231,19 +240,33 @@ export default function EtfProfileView({ etf, onBack }: Props) {
       ? Math.max(0, Math.min(100, ((price - low52) / (high52 - low52)) * 100))
       : null;
 
+  const isAccumulating = distPolicy.toLowerCase().includes('accum');
+  const isUcits = Boolean(profile?.isin || etf.isin);
+
   const keyInfoRows: Array<{ label: string; value: string }> = [
     { label: 'Активи (AUM)', value: fundSize },
     { label: 'Такса (TER / Expense)', value: ter },
-    { label: 'Дивидентна доходност', value: divYield != null ? `${divYield.toFixed(2)}%` : '—' },
-    { label: 'Политика на дивидент', value: distPolicy },
-    { label: 'Репликация', value: replication },
+    {
+      label: 'Дивидентна доходност',
+      value: divYield != null ? `${divYield.toFixed(2)}%` : isAccumulating ? 'Реинвестиращ (Acc)' : '—',
+    },
+    ...(distPolicy && distPolicy !== '—' ? [{ label: 'Политика на дивидент', value: distPolicy }] : []),
+    ...(profile?.payoutFrequency ? [{ label: 'Честота на дивидент', value: profile.payoutFrequency }] : []),
+    ...(profile?.exDividendDate ? [{ label: 'Ex-Dividend дата', value: profile.exDividendDate }] : []),
+    ...((replication && replication !== '—') || isUcits ? [{ label: 'Репликация', value: replication }] : []),
     { label: 'Домицил', value: domicile },
     { label: 'Валута на търговия', value: currency },
     { label: 'Базова валута на фонда', value: profile?.fundCurrency || currency },
+    ...(profile?.currencyHedged ? [{ label: 'Валутно хеджиране', value: profile.currencyHedged }] : []),
+    ...(profile?.peRatio ? [{ label: 'P/E Ratio', value: profile.peRatio }] : []),
+    ...(profile?.beta ? [{ label: 'Бета (Beta)', value: profile.beta }] : []),
     { label: 'Дата на създаване', value: profile?.inceptionDate || '—' },
     { label: 'Брой позиции', value: profile?.holdingsCount || '—' },
+    ...(profile?.assetClass ? [{ label: 'Клас активи', value: profile.assetClass }] : []),
+    ...(profile?.region ? [{ label: 'Регион', value: profile.region }] : []),
     { label: 'Провайдър', value: profile?.fundProvider || '—' },
     { label: 'Индекс / Категория', value: profile?.indexName || etf.category },
+    ...(profile?.legalStructure ? [{ label: 'Правно устройство', value: profile.legalStructure }] : []),
   ];
 
   return (
@@ -762,11 +785,11 @@ export default function EtfProfileView({ etf, onBack }: Props) {
             <Coins className="w-4 h-4 text-emerald-400" />
             <span>Дивидентна информация</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-xl border border-border bg-bg/50 p-3.5">
               <div className="text-[10px] font-bold uppercase text-ink-faint">Дивидентна доходност (TTM)</div>
               <div className="text-lg font-black font-mono text-emerald-400 mt-1">
-                {divYield != null ? `${divYield.toFixed(2)}%` : '—'}
+                {divYield != null ? `${divYield.toFixed(2)}%` : isAccumulating ? '0.00% (Acc)' : '—'}
               </div>
             </div>
             <div className="rounded-xl border border-border bg-bg/50 p-3.5">
@@ -776,8 +799,16 @@ export default function EtfProfileView({ etf, onBack }: Props) {
               </div>
             </div>
             <div className="rounded-xl border border-border bg-bg/50 p-3.5">
-              <div className="text-[10px] font-bold uppercase text-ink-faint">Политика</div>
-              <div className="text-lg font-black text-ink mt-1">{distPolicy}</div>
+              <div className="text-[10px] font-bold uppercase text-ink-faint">Политика / Честота</div>
+              <div className="text-lg font-black text-ink mt-1">
+                {profile?.payoutFrequency ? `${distPolicy} (${profile.payoutFrequency})` : distPolicy}
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-bg/50 p-3.5">
+              <div className="text-[10px] font-bold uppercase text-ink-faint">Ex-Dividend дата</div>
+              <div className="text-lg font-black font-mono text-ink mt-1">
+                {profile?.exDividendDate || '—'}
+              </div>
             </div>
           </div>
           {distPolicy.toLowerCase().includes('accum') && (
