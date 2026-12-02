@@ -580,7 +580,7 @@ export default function MarketSummaryWidgets({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto my-2 pr-1 custom-mini-scroll">
+        <div className="flex-1 min-h-0 overflow-y-auto my-2 pr-1 custom-mini-scroll">
           <div className="space-y-1">
             {top15Gainers.length > 0 ? (
               top15Gainers.map((item, idx) => {
@@ -646,7 +646,7 @@ export default function MarketSummaryWidgets({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto my-2 pr-1 custom-mini-scroll">
+        <div className="flex-1 min-h-0 overflow-y-auto my-2 pr-1 custom-mini-scroll">
           <div className="space-y-1">
             {top15Losers.length > 0 ? (
               top15Losers.map((item, idx) => {
@@ -700,15 +700,14 @@ export default function MarketSummaryWidgets({
 
       {/* 3. Combined "Какво движи пазара & Полезни връзки" Container (Clear layout, no overlapping!) */}
       <div className="bg-bg rounded-2xl border border-border p-4 flex flex-col transition-all duration-200 h-[410px] hover:shadow-md relative group md:col-span-1">
-        
-        <div className="flex flex-col h-full overflow-y-auto custom-mini-scroll pr-1 gap-2.5">
-          
-          <div className="flex items-center justify-between border-b border-border/50 pb-2 shrink-0 sticky top-0 bg-bg z-10">
-            <h3 className="text-xs uppercase font-extrabold text-ink font-sans tracking-tight flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-indigo-400" />
-              Какво движи пазара
-            </h3>
-          </div>
+        <div className="flex items-center justify-between border-b border-border/50 pb-2 shrink-0">
+          <h3 className="text-xs uppercase font-extrabold text-ink font-sans tracking-tight flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-indigo-400" />
+            Какво движи пазара
+          </h3>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto custom-mini-scroll pr-1 mt-2.5 space-y-2.5">
 
           {/* Useful Link 1: Fear & Greed Index with Live CNN Score */}
           <a 

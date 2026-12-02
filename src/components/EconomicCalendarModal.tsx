@@ -313,7 +313,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
         </div>
 
         {/* Investing.com Style Event Table */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto">
           {loading && events.length === 0 ? (
             <div className="py-16 text-center text-xs text-ink-muted">
               Зареждане на икономическия календар...

@@ -203,9 +203,13 @@ button, select, input {
 
 /* ─── Mobile App Standards (iOS/Android Safe Area, Touch, Modals, Anti-Zoom) ─── */
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior-y: contain;
+}
+
+.overflow-y-auto,
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
 }
 
 button, a, select, input, [role="button"] {
@@ -230,7 +234,5 @@ button, a, select, input, [role="button"] {
   .fixed.inset-0 > div {
     max-height: 92dvh !important;
     max-width: calc(100vw - 1rem) !important;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
   }
 }

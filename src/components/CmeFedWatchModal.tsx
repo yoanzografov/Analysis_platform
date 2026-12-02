@@ -131,7 +131,7 @@ export default function CmeFedWatchModal({ onClose }: Props) {
         </div>
 
         {/* Content */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4 font-sans text-sm">
+        <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-y-auto space-y-4 font-sans text-sm">
           
           {/* Next FOMC Meeting Card */}
           <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-4 flex flex-col gap-2">

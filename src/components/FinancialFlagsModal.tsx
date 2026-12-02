@@ -432,7 +432,7 @@ export default function FinancialFlagsModal({ isOpen, onClose, stock, stocks = [
         </div>
 
         {/* Main Content Area */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6 custom-scrollbar">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-6 custom-scrollbar">
           {filteredRules.length === 0 ? (
             <div className="py-16 text-center text-ink-muted">
               <Search className="w-10 h-10 mx-auto mb-2 opacity-30" />
