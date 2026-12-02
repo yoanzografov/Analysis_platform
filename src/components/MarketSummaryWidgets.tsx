@@ -344,9 +344,26 @@ interface IndicatorStats {
   actual: string;
   forecast: string;
   previous: string;
-  releaseDate: string;   // date of publication e.g. 'Jul 14, 2026'
+  releaseDate: string;
+  nextReleaseDate?: string | null;
+  nextForecast?: string | null;
   lowerIsBetter?: boolean;
 }
+
+const INDICATOR_LOWER_IS_BETTER: Record<number, boolean> = {
+  1: true,  // CPI YoY — lower inflation is bullish
+  2: true,  // Core CPI YoY — lower core inflation is bullish
+  3: true,  // PCE YoY — lower inflation is bullish
+  4: true,  // Core PCE YoY — lower inflation is bullish
+  5: true,  // Fed Funds Rate — lower rates are bullish
+  6: false, // Employment Situation
+  7: false, // Non-Farm Payrolls
+  8: true,  // Unemployment Rate — lower unemployment is better
+  9: false, // GDP Growth Rate
+  10: false, // Retail Sales MoM
+  11: false, // Consumer Sentiment
+  12: false, // Housing Starts
+};
 
 export default function MarketSummaryWidgets({ 
   stocks, 
@@ -371,21 +388,30 @@ export default function MarketSummaryWidgets({
   const [timersMap, setTimersMap] = useState<Record<number, TimeLeft>>({});
   const [selectedIndicator, setSelectedIndicator] = useState<MarketIndicator | null>(null);
   const [indicatorStats, setIndicatorStats] = useState<Record<number, IndicatorStats>>({});
+  const [macroLoading, setMacroLoading] = useState<boolean>(true);
   const [fngData, setFngData] = useState<{ score: number; rating: string } | null>(null);
+  const [fngUnavailable, setFngUnavailable] = useState<boolean>(false);
 
-  // Fear & Greed Live Fetch from CNN DataViz API
+  // Fear & Greed Live Fetch from CNN DataViz API (strictly rejects fallback/simulated data)
   useEffect(() => {
     fetch('/api/fear-greed')
-      .then(res => res.ok ? res.json() : null)
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
-        if (data && typeof data.score === 'number') {
+        if (data && typeof data.score === 'number' && !data.isFallback) {
           setFngData({ score: data.score, rating: data.rating });
+          setFngUnavailable(false);
+        } else {
+          setFngData(null);
+          setFngUnavailable(true);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setFngData(null);
+        setFngUnavailable(true);
+      });
   }, []);
 
-  // FOMC Timer & All Indicators Timers Engine
+  // FOMC Timer & All Indicators Timers Engine (uses exact live nextReleaseDate from TradingView US Calendar when available)
   useEffect(() => {
     const updateTimers = () => {
       const now = new Date();
@@ -407,7 +433,12 @@ export default function MarketSummaryWidgets({
       // Dynamic calculation for all 12 Macroeconomic Indicators
       const newMap: Record<number, TimeLeft> = {};
       INDICATORS_DATA.forEach((ind) => {
-        const target = getNextIndicatorDate(ind.id, now);
+        const liveIso = indicatorStats[ind.id]?.nextReleaseDate;
+        const parsedLive = liveIso ? new Date(liveIso) : null;
+        const target =
+          parsedLive && Number.isFinite(parsedLive.getTime()) && parsedLive.getTime() > now.getTime()
+            ? parsedLive
+            : getNextIndicatorDate(ind.id, now);
         const diff = Math.max(0, target.getTime() - now.getTime());
         newMap[ind.id] = {
           d: Math.floor(diff / (1000 * 60 * 60 * 24)),
@@ -422,76 +453,63 @@ export default function MarketSummaryWidgets({
     updateTimers();
     const interval = setInterval(updateTimers, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [indicatorStats]);
 
-  // All 12 macro indicator stats — official data from BLS, BEA, Fed, Univ. of Michigan
-  // Format: investing.com style — Release Date (publication date), Actual, Forecast, Previous
-  // Last updated: October 2026
+  // Live macro indicator stats strictly from /api/inflation-data (FRED + TradingView US Calendar) — zero hardcoded fallback values
   useEffect(() => {
-    // Verified fallback stats (updated October 2026)
-    const initialStats: Record<number, IndicatorStats> = {
-      1:  { releaseDate: 'Oct 14, 2026', actual: '3.7%',   forecast: '3.6%',   previous: '3.4%',   lowerIsBetter: false },
-      2:  { releaseDate: 'Oct 14, 2026', actual: '2.6%',   forecast: '2.6%',   previous: '2.4%',   lowerIsBetter: false },
-      3:  { releaseDate: 'Sep 30, 2026', actual: '3.4%',   forecast: '3.4%',   previous: '3.4%',   lowerIsBetter: true  },
-      4:  { releaseDate: 'Sep 30, 2026', actual: '3.0%',   forecast: '3.0%',   previous: '3.0%',   lowerIsBetter: true  },
-      5:  { releaseDate: 'Oct 28, 2026', actual: '3.75%',  forecast: '3.75%',  previous: '3.75%',  lowerIsBetter: true  },
-      6:  { releaseDate: 'Nov 6, 2026',  actual: '+165K',  forecast: '+65K',   previous: '+60K',   lowerIsBetter: false },
-      7:  { releaseDate: 'Nov 6, 2026',  actual: '+165K',  forecast: '+65K',   previous: '+60K',   lowerIsBetter: false },
-      8:  { releaseDate: 'Nov 6, 2026',  actual: '4.1%',   forecast: '4.2%',   previous: '4.2%',   lowerIsBetter: true  },
-      9:  { releaseDate: 'Sep 30, 2026', actual: '+2.2%',  forecast: '+2.2%',  previous: '+2.5%',  lowerIsBetter: false },
-      10: { releaseDate: 'Oct 15, 2026', actual: '+0.8%',  forecast: '+0.4%',  previous: '+1.3%',  lowerIsBetter: false },
-      11: { releaseDate: 'Oct 6, 2026',  actual: '51.7',   forecast: '53.0',   previous: '55.2',   lowerIsBetter: false },
-      12: { releaseDate: 'Sep 22, 2026', actual: '1.275M', forecast: '1.310M', previous: '1.309M', lowerIsBetter: false },
-    };
+    let active = true;
+    setMacroLoading(true);
 
-    setIndicatorStats(initialStats);
-
-    // Fetch live macro indicators from backend /api/inflation-data
     const fetchLiveMacro = async () => {
       try {
         const res = await fetch('/api/inflation-data');
         if (res.ok) {
           const liveData = await res.json();
-          if (Array.isArray(liveData) && liveData.length > 0) {
-            setIndicatorStats(prev => {
-              const nextStats = { ...prev };
-              liveData.forEach((item: any) => {
-                if (!item.name) return;
-                const nameUpper = item.name.toUpperCase();
-                let targetId: number | null = null;
-                if (nameUpper.includes('CORE CPI')) targetId = 2;
-                else if (nameUpper.includes('CPI')) targetId = 1;
-                else if (nameUpper.includes('CORE PCE')) targetId = 4;
-                else if (nameUpper.includes('PCE')) targetId = 3;
-                else if (nameUpper.includes('FED FUNDS') || nameUpper.includes('INTEREST RATE')) targetId = 5;
-                else if (nameUpper.includes('NON-FARM') || nameUpper.includes('PAYROLLS')) targetId = 7;
-                else if (nameUpper.includes('EMPLOYMENT')) targetId = 6;
-                else if (nameUpper.includes('UNEMPLOYMENT')) targetId = 8;
-                else if (nameUpper.includes('GDP')) targetId = 9;
-                else if (nameUpper.includes('RETAIL')) targetId = 10;
-                else if (nameUpper.includes('CONSUMER CONFIDENCE') || nameUpper.includes('CONSUMER SENTIMENT')) targetId = 11;
-                else if (nameUpper.includes('HOUSING')) targetId = 12;
+          if (active && Array.isArray(liveData) && liveData.length > 0) {
+            const nextStats: Record<number, IndicatorStats> = {};
+            liveData.forEach((item: any) => {
+              if (!item.name) return;
+              const nameUpper = String(item.name).toUpperCase();
+              let targetId: number | null = null;
+              if (nameUpper.includes('CORE CPI')) targetId = 2;
+              else if (nameUpper.includes('CPI')) targetId = 1;
+              else if (nameUpper.includes('CORE PCE')) targetId = 4;
+              else if (nameUpper.includes('PCE')) targetId = 3;
+              else if (nameUpper.includes('FED FUNDS') || nameUpper.includes('INTEREST RATE')) targetId = 5;
+              else if (nameUpper.includes('NON-FARM') || nameUpper.includes('PAYROLLS')) targetId = 7;
+              else if (nameUpper.includes('EMPLOYMENT')) targetId = 6;
+              else if (nameUpper.includes('UNEMPLOYMENT')) targetId = 8;
+              else if (nameUpper.includes('GDP')) targetId = 9;
+              else if (nameUpper.includes('RETAIL')) targetId = 10;
+              else if (nameUpper.includes('CONSUMER CONFIDENCE') || nameUpper.includes('CONSUMER SENTIMENT')) targetId = 11;
+              else if (nameUpper.includes('HOUSING')) targetId = 12;
 
-                if (targetId && nextStats[targetId]) {
-                  nextStats[targetId] = {
-                    ...nextStats[targetId],
-                    releaseDate: (item.releaseDate && item.releaseDate !== 'N/A') ? item.releaseDate : nextStats[targetId].releaseDate,
-                    actual: (item.actual && item.actual !== 'N/A') ? item.actual : nextStats[targetId].actual,
-                    previous: (item.previous && item.previous !== 'N/A') ? item.previous : nextStats[targetId].previous,
-                    forecast: (item.forecast && item.forecast !== 'N/A') ? item.forecast : nextStats[targetId].forecast
-                  };
-                }
-              });
-              return nextStats;
+              if (targetId) {
+                nextStats[targetId] = {
+                  releaseDate: item.releaseDate && item.releaseDate !== 'N/A' ? String(item.releaseDate) : '—',
+                  actual: item.actual && item.actual !== 'N/A' ? String(item.actual) : '—',
+                  previous: item.previous && item.previous !== 'N/A' ? String(item.previous) : '—',
+                  forecast: item.forecast && item.forecast !== 'N/A' ? String(item.forecast) : '—',
+                  nextReleaseDate: item.nextReleaseDate || null,
+                  nextForecast: item.nextForecast || null,
+                  lowerIsBetter: INDICATOR_LOWER_IS_BETTER[targetId] ?? false,
+                };
+              }
             });
+            setIndicatorStats(nextStats);
           }
         }
       } catch (e) {
         console.warn('Live macro fetch notice:', e);
+      } finally {
+        if (active) setMacroLoading(false);
       }
     };
 
     fetchLiveMacro();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Compute Top 15 Gainers and Losers
@@ -714,7 +732,7 @@ export default function MarketSummaryWidgets({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {fngData && (
+              {fngData ? (
                 <div className="flex items-center gap-1.5 bg-bg/80 px-2 py-1 rounded-lg border border-border/40 font-mono">
                   <span className="text-xs font-black text-ink">{fngData.score}</span>
                   <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full ${
@@ -730,7 +748,11 @@ export default function MarketSummaryWidgets({
                      fngData.rating === 'greed' ? 'Алчност' : 'Крайна алчност'}
                   </span>
                 </div>
-              )}
+              ) : fngUnavailable ? (
+                <span className="text-[10px] font-mono text-ink-faint px-2 py-0.5 rounded-lg border border-border/40 bg-bg/60">
+                  Няма връзка
+                </span>
+              ) : null}
               <ExternalLink className="w-3.5 h-3.5 text-ink-faint group-hover:text-indigo-400 shrink-0" />
             </div>
           </a>
@@ -838,16 +860,17 @@ export default function MarketSummaryWidgets({
               </p>
 
               {/* investing.com-style 4-column data strip: Release Date | Actual | Forecast | Previous */}
-              {indicatorStats[ind.id] && (() => {
+              {indicatorStats[ind.id] ? (() => {
                 const d = indicatorStats[ind.id];
                 const actualNum   = parseFloat(d.actual.replace(/[^0-9.-]/g, ''));
                 const forecastNum = parseFloat(d.forecast.replace(/[^0-9.-]/g, ''));
-                // Color compares Actual vs Forecast (like investing.com)
+                // Color compares Actual vs Forecast ONLY when both are real numeric values
+                const hasNumericForecast = d.forecast !== '—' && !isNaN(forecastNum);
                 const beatsForecast =
-                  !isNaN(actualNum) && !isNaN(forecastNum) &&
+                  !isNaN(actualNum) && hasNumericForecast &&
                   (d.lowerIsBetter ? actualNum < forecastNum : actualNum > forecastNum);
                 const missesForecast =
-                  !isNaN(actualNum) && !isNaN(forecastNum) &&
+                  !isNaN(actualNum) && hasNumericForecast &&
                   (d.lowerIsBetter ? actualNum > forecastNum : actualNum < forecastNum);
                 const actualColor = beatsForecast ? 'text-emerald-400' : missesForecast ? 'text-red-400' : 'text-ink';
                 return (
@@ -870,7 +893,9 @@ export default function MarketSummaryWidgets({
                     </div>
                   </div>
                 );
-              })()}
+              })() : macroLoading ? (
+                <div className="mt-2 h-11 rounded-lg bg-bg/50 border border-border/30 animate-pulse" />
+              ) : null}
 
               {/* Source & Impact Badge */}
               <div className="flex items-center justify-between gap-2 mt-1">
@@ -878,10 +903,15 @@ export default function MarketSummaryWidgets({
                 {getImpactBadge(ind.impact)}
               </div>
 
-              {/* Countdown Timer Strip */}
+              {/* Countdown Timer Strip (uses live TradingView nextReleaseDate + upcoming consensus forecast when available) */}
               <div className="mt-2 pt-2 border-t border-border/20 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <span className="text-[10px] text-ink-faint font-semibold uppercase tracking-wider shrink-0">
                   До доклада:
+                  {indicatorStats[ind.id]?.nextForecast && (
+                    <span className="ml-1.5 text-indigo-400 font-mono normal-case">
+                      (прогноза {indicatorStats[ind.id].nextForecast})
+                    </span>
+                  )}
                 </span>
                 <div className="shrink-0">{renderTimerBadge(timersMap[ind.id])}</div>
               </div>

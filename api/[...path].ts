@@ -4416,9 +4416,9 @@ ${JSON.stringify(verifiedData)}
   if (url.includes("fear-greed")) {
     try {
       const cnnRes = await fetch("https://production.dataviz.cnn.io/index/fearandgreed/graphdata/", {
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(5000),
         headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
           "Accept": "application/json",
           "Referer": "https://edition.cnn.com/"
         }
@@ -4426,91 +4426,386 @@ ${JSON.stringify(verifiedData)}
       if (cnnRes.ok) {
         const data = await cnnRes.json() as any;
         const fnG = data?.fear_and_greed;
-        if (fnG && fnG.score !== undefined) {
+        if (fnG && typeof fnG.score === "number" && Number.isFinite(fnG.score)) {
           const score = Math.round(fnG.score);
           return res.json({
             score,
             rating: fnG.rating || (score <= 25 ? 'extreme fear' : score <= 45 ? 'fear' : score <= 55 ? 'neutral' : score <= 75 ? 'greed' : 'extreme greed'),
             timestamp: fnG.timestamp || new Date().toISOString(),
+            previous_close: typeof fnG.previous_close === "number" ? Math.round(fnG.previous_close) : null,
+            one_week_ago: typeof fnG.previous_1_week === "number" ? Math.round(fnG.previous_1_week) : null,
+            one_month_ago: typeof fnG.previous_1_month === "number" ? Math.round(fnG.previous_1_month) : null,
+            one_year_ago: typeof fnG.previous_1_year === "number" ? Math.round(fnG.previous_1_year) : null,
             isFallback: false
           });
         }
       }
     } catch {}
-    return res.json({ score: 26, rating: "fear", timestamp: new Date().toISOString(), isFallback: true });
+    return res.status(503).json({
+      score: null,
+      rating: null,
+      timestamp: new Date().toISOString(),
+      isFallback: true,
+      error: "CNN Fear & Greed API temporarily unavailable"
+    });
+  }
+
+  if (url.includes("fedwatch")) {
+    try {
+      const fedwatchData = await getCachedOrFetch("live_fedwatch_v1", 5 * 60_000, async () => {
+        const FOMC_DATES = [
+          { iso: "2026-01-28T19:00:00Z", label: "28 Януари 2026", type: "FOMC Rate Decision" },
+          { iso: "2026-03-18T18:00:00Z", label: "18 Март 2026", type: "FOMC Rate Decision & SEP" },
+          { iso: "2026-04-29T18:00:00Z", label: "29 Април 2026", type: "FOMC Rate Decision" },
+          { iso: "2026-06-17T18:00:00Z", label: "17 Юни 2026", type: "FOMC Rate Decision & SEP" },
+          { iso: "2026-07-29T18:00:00Z", label: "29 Юли 2026", type: "FOMC Rate Decision" },
+          { iso: "2026-09-16T18:00:00Z", label: "16 Септември 2026", type: "FOMC Rate Decision & SEP" },
+          { iso: "2026-10-28T18:00:00Z", label: "28 Октомври 2026", type: "FOMC Rate Decision" },
+          { iso: "2026-12-09T19:00:00Z", label: "9 Декември 2026", type: "FOMC Rate Decision & SEP" },
+          { iso: "2027-01-27T19:00:00Z", label: "27 Януари 2027", type: "FOMC Rate Decision" },
+          { iso: "2027-03-17T18:00:00Z", label: "17 Март 2027", type: "FOMC Rate Decision & SEP" },
+          { iso: "2027-04-28T18:00:00Z", label: "28 Април 2027", type: "FOMC Rate Decision" },
+          { iso: "2027-06-16T18:00:00Z", label: "16 Юни 2027", type: "FOMC Rate Decision & SEP" },
+          { iso: "2027-07-28T18:00:00Z", label: "28 Юли 2027", type: "FOMC Rate Decision" },
+          { iso: "2027-09-15T18:00:00Z", label: "15 Септември 2027", type: "FOMC Rate Decision & SEP" },
+          { iso: "2027-10-27T18:00:00Z", label: "27 Октомври 2027", type: "FOMC Rate Decision" },
+          { iso: "2027-12-15T19:00:00Z", label: "15 Декември 2027", type: "FOMC Rate Decision & SEP" },
+        ];
+        const CME_MONTH_CODES = ["F", "G", "H", "J", "K", "M", "N", "Q", "U", "V", "X", "Z"];
+        const now = new Date();
+        const nextMeeting = FOMC_DATES.find(m => new Date(m.iso).getTime() > now.getTime()) || FOMC_DATES[FOMC_DATES.length - 1];
+        const meetingDt = new Date(nextMeeting.iso);
+
+        const mYear = meetingDt.getUTCFullYear();
+        const mMonth = meetingDt.getUTCMonth(); // 0..11
+        const nextMonthDt = new Date(Date.UTC(mYear, mMonth + 1, 1));
+        const curContract = `ZQ${CME_MONTH_CODES[mMonth]}${String(mYear).slice(-2)}.CBT`;
+        const nextContract = `ZQ${CME_MONTH_CODES[nextMonthDt.getUTCMonth()]}${String(nextMonthDt.getUTCFullYear()).slice(-2)}.CBT`;
+
+        const [lowerRes, upperRes, effrRes, quotes] = await Promise.all([
+          serverlessFredFetch("DFEDTARL", 2).catch(() => null),
+          serverlessFredFetch("DFEDTARU", 2).catch(() => null),
+          serverlessFredFetch("EFFR", 2).catch(() => serverlessFredFetch("DFF", 2).catch(() => null)),
+          yahooFinance.quote([curContract, nextContract]).catch(() => []),
+        ]);
+
+        const targetLower = lowerRes?.values?.[0] ?? null;
+        const targetUpper = upperRes?.values?.[0] ?? null;
+        const effr = effrRes?.values?.[0] ?? (targetLower !== null && targetUpper !== null ? (targetLower + targetUpper) / 2 : null);
+
+        const qList = Array.isArray(quotes) ? quotes : [];
+        const qCur = qList.find((q: any) => String(q?.symbol || "").toUpperCase() === curContract);
+        const qNext = qList.find((q: any) => String(q?.symbol || "").toUpperCase() === nextContract);
+
+        const daysInMonth = new Date(Date.UTC(mYear, mMonth + 1, 0)).getUTCDate();
+        const daysBefore = meetingDt.getUTCDate();
+        const daysAfter = daysInMonth - daysBefore;
+
+        let usedContract = "";
+        let futuresPrice: number | null = null;
+        let impliedMonthAvgRate: number | null = null;
+        let impliedPostMeetingRate: number | null = null;
+
+        if (effr !== null) {
+          if (daysAfter >= 7 && typeof qCur?.regularMarketPrice === "number" && qCur.regularMarketPrice > 80 && qCur.regularMarketPrice <= 100) {
+            usedContract = curContract;
+            futuresPrice = qCur.regularMarketPrice;
+            impliedMonthAvgRate = 100 - futuresPrice;
+            impliedPostMeetingRate = (impliedMonthAvgRate * daysInMonth - effr * daysBefore) / daysAfter;
+          } else if (typeof qNext?.regularMarketPrice === "number" && qNext.regularMarketPrice > 80 && qNext.regularMarketPrice <= 100) {
+            usedContract = nextContract;
+            futuresPrice = qNext.regularMarketPrice;
+            impliedMonthAvgRate = 100 - futuresPrice;
+            impliedPostMeetingRate = impliedMonthAvgRate;
+          }
+        }
+
+        const probabilities: Array<{
+          rangeLabel: string;
+          deltaBps: number;
+          actionLabel: string;
+          probabilityPct: number;
+        }> = [];
+
+        if (targetLower !== null && targetUpper !== null && effr !== null && impliedPostMeetingRate !== null) {
+          const delta = impliedPostMeetingRate - effr;
+          const k = Math.floor(delta / 0.25);
+          const upperProb = Math.max(0, Math.min(1, (delta - k * 0.25) / 0.25));
+          const lowerProb = 1 - upperProb;
+
+          const describeAction = (bps: number) => {
+            if (bps === 0) return "Без промяна";
+            if (bps > 0) return `Повишение +${bps} bps`;
+            return `Намаление ${bps} bps`;
+          };
+          const fmtRange = (stepIdx: number) => {
+            const lo = (targetLower + stepIdx * 0.25).toFixed(2);
+            const hi = (targetUpper + stepIdx * 0.25).toFixed(2);
+            return `${lo}% - ${hi}%`;
+          };
+
+          const pLower = parseFloat((lowerProb * 100).toFixed(1));
+          const pUpper = parseFloat((100 - pLower).toFixed(1));
+
+          if (pLower > 0) {
+            probabilities.push({
+              rangeLabel: fmtRange(k),
+              deltaBps: k * 25,
+              actionLabel: describeAction(k * 25),
+              probabilityPct: pLower,
+            });
+          }
+          if (pUpper > 0) {
+            probabilities.push({
+              rangeLabel: fmtRange(k + 1),
+              deltaBps: (k + 1) * 25,
+              actionLabel: describeAction((k + 1) * 25),
+              probabilityPct: pUpper,
+            });
+          }
+          probabilities.sort((a, b) => b.probabilityPct - a.probabilityPct);
+        }
+
+        return {
+          meetingIso: nextMeeting.iso,
+          meetingLabel: nextMeeting.label,
+          meetingType: nextMeeting.type,
+          targetLower,
+          targetUpper,
+          currentRange:
+            targetLower !== null && targetUpper !== null
+              ? `${targetLower.toFixed(2)}% - ${targetUpper.toFixed(2)}%`
+              : null,
+          effr: effr !== null ? parseFloat(effr.toFixed(2)) : null,
+          futuresContract: usedContract || null,
+          futuresPrice: futuresPrice !== null ? parseFloat(futuresPrice.toFixed(3)) : null,
+          impliedPostMeetingRate: impliedPostMeetingRate !== null ? parseFloat(impliedPostMeetingRate.toFixed(2)) : null,
+          probabilities,
+          source: "FRED (DFEDTARL/DFEDTARU/EFFR) & CME 30-Day Fed Funds Futures (ZQ)",
+          updatedAt: new Date().toISOString(),
+        };
+      }, false);
+      return res.json(fedwatchData);
+    } catch (e: any) {
+      return res.status(503).json({
+        error: e?.message || "Failed to fetch live FedWatch futures data",
+        probabilities: [],
+      });
+    }
   }
 
   if (url.includes("inflation-data")) {
     const now = Date.now();
-    if (cachedServerlessInflationData && (now - lastServerlessInflationFetch < SERVERLESS_CACHE_MS)) {
+    if (cachedServerlessInflationData && (now - lastServerlessInflationFetch < 30 * 60_000)) {
       return res.json(cachedServerlessInflationData);
     }
 
     try {
+      const fromIso = new Date(now - 45 * 86400_000).toISOString();
+      const toIso = new Date(now + 45 * 86400_000).toISOString();
+
       const [
         cpi, coreCpi, pce, corePce,
-        fedFunds, nfp, unemployment, gdp,
-        retail, confidence, housing
+        fedLower, fedUpper, fedFunds, nfp, unemployment, gdp,
+        retail, confidence, housing, tvCalRes
       ] = await Promise.allSettled([
         serverlessFredYoY('CPIAUCSL'),
         serverlessFredYoY('CPILFESL'),
         serverlessFredYoY('PCEPI'),
         serverlessFredYoY('PCEPILFE'),
+        serverlessFredFetch('DFEDTARL', 2),
+        serverlessFredFetch('DFEDTARU', 2),
         serverlessFredDirect('FEDFUNDS', '%', 2),
         serverlessFredNFP(),
         serverlessFredDirect('UNRATE', '%', 1),
         serverlessFredDirect('A191RL1Q225SBEA', '%', 1, true),
         serverlessFredRetailMoM(),
         serverlessFredDirect('UMCSENT', '', 1),
-        serverlessFredHousing()
+        serverlessFredHousing(),
+        fetch(`https://economic-calendar.tradingview.com/events?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}&countries=US`, {
+          headers: {
+            "Origin": "https://www.tradingview.com",
+            "Referer": "https://www.tradingview.com/",
+            "User-Agent": "Mozilla/5.0"
+          },
+          signal: AbortSignal.timeout(6000)
+        }).then(r => (r.ok ? r.json() : null)).catch(() => null)
       ]);
 
-      const get = (r: PromiseSettledResult<any>, fallback: { actual: string; previous: string; releaseDate: string }) => {
-        if (r.status === 'fulfilled' && r.value) {
-          return {
-            actual: r.value.actual !== 'N/A' ? r.value.actual : fallback.actual,
-            previous: r.value.previous !== 'N/A' ? r.value.previous : fallback.previous,
-            releaseDate: r.value.releaseDate || fallback.releaseDate
-          };
-        }
-        return fallback;
+      const tvEvents: any[] =
+        tvCalRes.status === 'fulfilled' && Array.isArray(tvCalRes.value?.result)
+          ? tvCalRes.value.result
+          : [];
+
+      const fmtTv = (
+        val: any,
+        opts: { suffix?: string; decimals?: number; plusSign?: boolean; scale?: string }
+      ): string => {
+        if (val === null || val === undefined || val === '') return '—';
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '—';
+        const sign = opts.plusSign && num >= 0 ? '+' : '';
+        const dec = opts.decimals !== undefined ? num.toFixed(opts.decimals) : String(num);
+        return `${sign}${dec}${opts.scale || ''}${opts.suffix || ''}`;
       };
 
-      const fedRes = get(fedFunds, { actual: "3.75%", previous: "3.75%", releaseDate: "Oct 28, 2026" });
+      const pickTvPair = (
+        titleRx: RegExp,
+        excludeRx?: RegExp
+      ): { latestReleased: any | null; nextUpcoming: any | null } => {
+        const matched = tvEvents
+          .filter((e: any) => {
+            const t = String(e?.title || '');
+            if (!titleRx.test(t)) return false;
+            if (excludeRx && excludeRx.test(t)) return false;
+            return Boolean(e?.date);
+          })
+          .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+        const released = matched.filter(
+          (e: any) => new Date(e.date).getTime() <= now && e.actual !== null && e.actual !== undefined
+        );
+        const upcoming = matched.filter((e: any) => new Date(e.date).getTime() > now);
+        return {
+          latestReleased: released.length > 0 ? released[released.length - 1] : null,
+          nextUpcoming: upcoming.length > 0 ? upcoming[0] : null,
+        };
+      };
+
+      const getFred = (r: PromiseSettledResult<any>) => {
+        if (r.status === 'fulfilled' && r.value) {
+          return {
+            actual: r.value.actual && r.value.actual !== 'N/A' ? String(r.value.actual) : '—',
+            previous: r.value.previous && r.value.previous !== 'N/A' ? String(r.value.previous) : '—',
+            releaseDate: r.value.releaseDate || '—',
+          };
+        }
+        return { actual: '—', previous: '—', releaseDate: '—' };
+      };
+
+      const buildRow = (
+        name: string,
+        urlLink: string,
+        fredRes: PromiseSettledResult<any>,
+        tvMatch: { latestReleased: any | null; nextUpcoming: any | null },
+        fmtOpts: { suffix?: string; decimals?: number; plusSign?: boolean; scale?: string },
+        preferFresherTv: boolean = false
+      ) => {
+        const fr = getFred(fredRes);
+        const rel = tvMatch.latestReleased;
+        const up = tvMatch.nextUpcoming;
+
+        let actual = fr.actual;
+        let previous = fr.previous;
+        let releaseDate = fr.releaseDate;
+        let forecast = '—';
+
+        if (rel) {
+          const relDateMs = new Date(rel.date).getTime();
+          const frDateMs = releaseDate !== '—' ? Date.parse(releaseDate) : NaN;
+          const useTvRelease = preferFresherTv || actual === '—';
+          const sameReleaseWindow = !Number.isFinite(frDateMs) || Math.abs(relDateMs - frDateMs) <= 10 * 86400_000;
+
+          if (useTvRelease) {
+            actual = fmtTv(rel.actual, fmtOpts);
+            if (rel.previous !== null && rel.previous !== undefined) {
+              previous = fmtTv(rel.previous, fmtOpts);
+            }
+            releaseDate = formatServerlessFredDate(String(rel.date).slice(0, 10)) || releaseDate;
+          }
+          if ((useTvRelease || sameReleaseWindow) && rel.forecast !== null && rel.forecast !== undefined) {
+            forecast = fmtTv(rel.forecast, fmtOpts);
+          }
+        }
+
+        return {
+          name,
+          url: urlLink,
+          releaseDate,
+          actual,
+          forecast,
+          previous,
+          nextReleaseDate: up?.date ? String(up.date) : null,
+          nextForecast: up && up.forecast !== null && up.forecast !== undefined ? fmtTv(up.forecast, fmtOpts) : null,
+        };
+      };
+
+      // TradingView US macro event matches (strict titles)
+      const tvCpi = pickTvPair(/^Inflation Rate YoY$/i);
+      const tvCoreCpi = pickTvPair(/^Core Inflation Rate YoY$/i);
+      const tvPce = pickTvPair(/^PCE Price Index YoY$/i);
+      const tvCorePce = pickTvPair(/^Core PCE Price Index YoY$/i);
+      const tvFed = pickTvPair(/^Interest Rate$/i);
+      const tvNfp = pickTvPair(/^Non Farm Payrolls$/i);
+      const tvUnemp = pickTvPair(/^Unemployment Rate$/i, /U6/i);
+      const tvGdp = pickTvPair(/^GDP Growth Rate QoQ/i);
+      const tvRetail = pickTvPair(/^Retail Sales MoM$/i);
+      const tvUmich = pickTvPair(/^Michigan Consumer Sentiment (Final|Prel)$/i);
+      const tvHousing = pickTvPair(/^Housing Starts$/i);
+
+      // Build Fed Funds Rate row from live FRED Target Range (DFEDTARL/DFEDTARU) + TV FOMC decision dates
+      const loVal = fedLower.status === 'fulfilled' ? fedLower.value?.values?.[0] : undefined;
+      const hiVal = fedUpper.status === 'fulfilled' ? fedUpper.value?.values?.[0] : undefined;
+      const fedFr = getFred(fedFunds);
+      const fedActual =
+        typeof loVal === 'number' && typeof hiVal === 'number'
+          ? `${loVal.toFixed(2)}%-${hiVal.toFixed(2)}%`
+          : tvFed.latestReleased?.actual !== null && tvFed.latestReleased?.actual !== undefined
+            ? `${Number(tvFed.latestReleased.actual).toFixed(2)}%`
+            : fedFr.actual;
+      const fedPrev =
+        tvFed.latestReleased?.previous !== null && tvFed.latestReleased?.previous !== undefined
+          ? `${Number(tvFed.latestReleased.previous).toFixed(2)}%`
+          : fedFr.previous;
+      const fedReleaseDate =
+        tvFed.latestReleased?.date
+          ? (formatServerlessFredDate(String(tvFed.latestReleased.date).slice(0, 10)) || fedFr.releaseDate)
+          : fedFr.releaseDate;
+      const fedForecast =
+        tvFed.latestReleased?.forecast !== null && tvFed.latestReleased?.forecast !== undefined
+          ? `${Number(tvFed.latestReleased.forecast).toFixed(2)}%`
+          : '—';
+
+      const nfpRow = buildRow(
+        "Non-Farm Payrolls",
+        "https://www.bls.gov/news.release/empsit.toc.htm",
+        nfp,
+        tvNfp,
+        { decimals: 0, plusSign: true, scale: 'K' }
+      );
 
       const data = [
-        { name: "CPI (Inflation) YoY",      forecast: "3.6%",   url: "https://www.bls.gov/cpi/",                                                                              ...get(cpi,          { actual: "3.7%",   previous: "3.4%",   releaseDate: "Oct 14, 2026" }) },
-        { name: "Core CPI YoY",             forecast: "2.6%",   url: "https://www.bls.gov/cpi/",                                                                              ...get(coreCpi,      { actual: "2.6%",   previous: "2.4%",   releaseDate: "Oct 14, 2026" }) },
-        { name: "PCE Price Index YoY",      forecast: "3.4%",   url: "https://www.bea.gov/data/personal-consumption-expenditures",                                            ...get(pce,          { actual: "3.4%",   previous: "3.4%",   releaseDate: "Sep 30, 2026" }) },
-        { name: "Core PCE Price Index YoY", forecast: "3.0%",   url: "https://www.bea.gov/data/personal-consumption-expenditures-price-index-excluding-food-and-energy",      ...get(corePce,      { actual: "3.0%",   previous: "3.0%",   releaseDate: "Sep 30, 2026" }) },
-        { name: "Fed Funds Rate",           forecast: "3.75%",  url: "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",                                          actual: fedRes.actual, previous: fedRes.previous, releaseDate: "Oct 28, 2026" },
-        { name: "Employment Situation",     forecast: "+65K",   url: "https://www.bls.gov/news.release/empsit.toc.htm",                                                       ...get(nfp,          { actual: "+165K",  previous: "+60K",   releaseDate: "Nov 6, 2026"  }) },
-        { name: "Non-Farm Payrolls",        forecast: "+65K",   url: "https://www.bls.gov/news.release/empsit.toc.htm",                                                       ...get(nfp,          { actual: "+165K",  previous: "+60K",   releaseDate: "Nov 6, 2026"  }) },
-        { name: "Unemployment Rate",        forecast: "4.2%",   url: "https://www.bls.gov/news.release/empsit.toc.htm",                                                       ...get(unemployment, { actual: "4.1%",   previous: "4.2%",   releaseDate: "Nov 6, 2026"  }) },
-        { name: "GDP Growth Rate",          forecast: "+2.2%",  url: "https://www.bea.gov/data/gdp/gross-domestic-product",                                                   ...get(gdp,          { actual: "+2.2%",  previous: "+2.5%",  releaseDate: "Sep 30, 2026" }) },
-        { name: "Retail Sales MoM",         forecast: "+0.4%",  url: "https://www.census.gov/retail/index.html",                                                              ...get(retail,       { actual: "+0.8%",  previous: "+1.3%",  releaseDate: "Oct 15, 2026" }) },
-        { name: "Consumer Sentiment",       forecast: "53.0",   url: "https://data.sca.isr.umich.edu/",                                                                       ...get(confidence,   { actual: "51.7",   previous: "55.2",   releaseDate: "Oct 6, 2026"  }) },
-        { name: "Housing Starts",           forecast: "1.310M", url: "https://www.census.gov/construction/nres/index.html",                                                   ...get(housing,      { actual: "1.275M", previous: "1.309M", releaseDate: "Sep 22, 2026" }) }
+        buildRow("CPI (Inflation) YoY", "https://www.bls.gov/cpi/", cpi, tvCpi, { suffix: '%', decimals: 1 }),
+        buildRow("Core CPI YoY", "https://www.bls.gov/cpi/", coreCpi, tvCoreCpi, { suffix: '%', decimals: 1 }),
+        buildRow("PCE Price Index YoY", "https://www.bea.gov/data/personal-consumption-expenditures", pce, tvPce, { suffix: '%', decimals: 1 }),
+        buildRow("Core PCE Price Index YoY", "https://www.bea.gov/data/personal-consumption-expenditures-price-index-excluding-food-and-energy", corePce, tvCorePce, { suffix: '%', decimals: 1 }),
+        {
+          name: "Fed Funds Rate",
+          url: "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+          releaseDate: fedReleaseDate,
+          actual: fedActual,
+          forecast: fedForecast,
+          previous: fedPrev,
+          nextReleaseDate: tvFed.nextUpcoming?.date ? String(tvFed.nextUpcoming.date) : null,
+          nextForecast:
+            tvFed.nextUpcoming && tvFed.nextUpcoming.forecast !== null && tvFed.nextUpcoming.forecast !== undefined
+              ? `${Number(tvFed.nextUpcoming.forecast).toFixed(2)}%`
+              : null,
+        },
+        { ...nfpRow, name: "Employment Situation" },
+        nfpRow,
+        buildRow("Unemployment Rate", "https://www.bls.gov/news.release/empsit.toc.htm", unemployment, tvUnemp, { suffix: '%', decimals: 1 }),
+        buildRow("GDP Growth Rate", "https://www.bea.gov/data/gdp/gross-domestic-product", gdp, tvGdp, { suffix: '%', decimals: 1, plusSign: true }),
+        buildRow("Retail Sales MoM", "https://www.census.gov/retail/index.html", retail, tvRetail, { suffix: '%', decimals: 1, plusSign: true }),
+        buildRow("Consumer Sentiment", "https://data.sca.isr.umich.edu/", confidence, tvUmich, { decimals: 1 }, true),
+        buildRow("Housing Starts", "https://www.census.gov/construction/nres/index.html", housing, tvHousing, { decimals: 3, scale: 'M' }),
       ];
 
       cachedServerlessInflationData = data;
       lastServerlessInflationFetch = now;
       return res.json(data);
-    } catch {
-      return res.json([
-        { name: "CPI (Inflation) YoY",      releaseDate: "Oct 14, 2026", actual: "3.7%",   forecast: "3.6%",   previous: "3.4%",   url: "https://www.bls.gov/cpi/" },
-        { name: "Core CPI YoY",             releaseDate: "Oct 14, 2026", actual: "2.6%",   forecast: "2.6%",   previous: "2.4%",   url: "https://www.bls.gov/cpi/" },
-        { name: "PCE Price Index YoY",      releaseDate: "Sep 30, 2026", actual: "3.4%",   forecast: "3.4%",   previous: "3.4%",   url: "https://www.bea.gov/data/personal-consumption-expenditures" },
-        { name: "Core PCE Price Index YoY", releaseDate: "Sep 30, 2026", actual: "3.0%",   forecast: "3.0%",   previous: "3.0%",   url: "https://www.bea.gov/data/personal-consumption-expenditures-price-index-excluding-food-and-energy" },
-        { name: "Fed Funds Rate",           releaseDate: "Oct 28, 2026", actual: "3.75%",  forecast: "3.75%",  previous: "3.75%",  url: "https://www.federalreserve.gov/monetarypolicy/openmarket.htm" },
-        { name: "Employment Situation",     releaseDate: "Nov 6, 2026",  actual: "+165K",  forecast: "+65K",   previous: "+60K",   url: "https://www.bls.gov/news.release/empsit.toc.htm" },
-        { name: "Non-Farm Payrolls",        releaseDate: "Nov 6, 2026",  actual: "+165K",  forecast: "+65K",   previous: "+60K",   url: "https://www.bls.gov/news.release/empsit.toc.htm" },
-        { name: "Unemployment Rate",        releaseDate: "Nov 6, 2026",  actual: "4.1%",   forecast: "4.2%",   previous: "4.2%",   url: "https://www.bls.gov/news.release/empsit.toc.htm" },
-        { name: "GDP Growth Rate",          releaseDate: "Sep 30, 2026", actual: "+2.2%",  forecast: "+2.2%",  previous: "+2.5%",  url: "https://www.bea.gov/data/gdp/gross-domestic-product" },
-        { name: "Retail Sales MoM",         releaseDate: "Oct 15, 2026", actual: "+0.8%",  forecast: "+0.4%",  previous: "+1.3%",  url: "https://www.census.gov/retail/index.html" },
-        { name: "Consumer Sentiment",       releaseDate: "Oct 6, 2026",  actual: "51.7",   forecast: "53.0",   previous: "55.2",   url: "https://data.sca.isr.umich.edu/" },
-        { name: "Housing Starts",           releaseDate: "Sep 22, 2026", actual: "1.275M", forecast: "1.310M", previous: "1.309M", url: "https://www.census.gov/construction/nres/index.html" }
-      ]);
+    } catch (e: any) {
+      return res.status(503).json({ error: e?.message || "Failed to fetch live macro indicators" });
     }
   }
 

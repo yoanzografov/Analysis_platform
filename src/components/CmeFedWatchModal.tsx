@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ExternalLink, Calendar, ShieldCheck, Percent, HelpCircle } from 'lucide-react';
+import { X, ExternalLink, Calendar, ShieldCheck, Percent, Loader2, AlertTriangle } from 'lucide-react';
 
 export const FOMC_SCHEDULE = [
   { date: new Date('2026-01-28T19:00:00Z'), label: '28 Януари 2026', type: 'FOMC Rate Decision' },
@@ -28,6 +28,27 @@ export function getNextFomcMeeting(now: Date = new Date()) {
   return { date: fallbackDate, label: fallbackDate.toLocaleDateString('bg-BG'), type: 'FOMC Rate Decision' };
 }
 
+interface FedWatchProbability {
+  rangeLabel: string;
+  deltaBps: number;
+  actionLabel: string;
+  probabilityPct: number;
+}
+
+interface LiveFedWatchData {
+  meetingIso: string;
+  meetingLabel: string;
+  meetingType: string;
+  currentRange: string | null;
+  effr: number | null;
+  futuresContract: string | null;
+  futuresPrice: number | null;
+  impliedPostMeetingRate: number | null;
+  probabilities: FedWatchProbability[];
+  source?: string;
+  updatedAt?: string;
+}
+
 interface Props {
   onClose: () => void;
 }
@@ -35,6 +56,9 @@ interface Props {
 export default function CmeFedWatchModal({ onClose }: Props) {
   const now = new Date();
   const nextMeeting = getNextFomcMeeting(now);
+  const [liveData, setLiveData] = useState<LiveFedWatchData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     const fn = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -42,37 +66,64 @@ export default function CmeFedWatchModal({ onClose }: Props) {
     return () => window.removeEventListener('keydown', fn);
   }, [onClose]);
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(false);
+    fetch('/api/fedwatch')
+      .then(res => (res.ok ? res.json() : null))
+      .then(json => {
+        if (!active) return;
+        if (json && !json.error) {
+          setLiveData(json);
+        } else {
+          setError(true);
+        }
+      })
+      .catch(() => {
+        if (active) setError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const upcomingMeetings = FOMC_SCHEDULE.filter(m => m.date.getTime() > now.getTime());
 
   return createPortal(
     <div
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md font-sans text-stone-100"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-md font-sans"
     >
-      <div className="w-full max-w-[620px] bg-[#131722] border border-[#2a2e39] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-[640px] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] animate-in fade-in zoom-in-95 duration-150 text-ink">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#2a2e39] bg-[#131722] shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-4 border-b border-border bg-card shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <img 
               src="https://www.google.com/s2/favicons?domain=cmegroup.com&sz=64" 
               alt="CME Group" 
               className="w-8 h-8 rounded-lg bg-white p-1 shrink-0"
             />
-            <div>
-              <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-                CME FedWatch Tool
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-ink tracking-tight flex flex-wrap items-center gap-2">
+                <span>CME FedWatch Tool</span>
                 <span className="text-[10px] font-extrabold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded-full uppercase">
                   Федерален Резерв (FOMC)
                 </span>
               </h2>
-              <p className="text-xs text-stone-400">График на срещите за лихвите и вероятности на CME Group</p>
+              <p className="text-xs text-ink-muted truncate">
+                Реални лихвени очаквания от CME 30-Day Fed Funds Futures (ZQ) и FRED
+              </p>
             </div>
           </div>
           
           <button 
             onClick={onClose}
-            className="p-1.5 hover:bg-[#2a2e39] rounded-full transition-colors text-stone-400 hover:text-white cursor-pointer"
+            className="p-1.5 hover:bg-card-hover rounded-full transition-colors text-ink-muted hover:text-ink cursor-pointer shrink-0"
             title="Затвори"
           >
             <X size={20} />
@@ -80,58 +131,102 @@ export default function CmeFedWatchModal({ onClose }: Props) {
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto flex flex-col gap-5 font-sans text-sm">
+        <div className="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4 font-sans text-sm">
           
           {/* Next FOMC Meeting Card */}
-          <div className="bg-gradient-to-r from-indigo-950/60 to-purple-950/60 border border-indigo-500/30 rounded-xl p-4 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+          <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-4 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Calendar size={14} className="text-indigo-400" />
                 Следващо заседание на FOMC
               </span>
-              <span className="text-xs font-extrabold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 px-2.5 py-1 rounded-lg">
-                {nextMeeting.label}
+              <span className="text-xs font-extrabold bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 px-2.5 py-1 rounded-lg">
+                {liveData?.meetingLabel || nextMeeting.label}
               </span>
             </div>
-            <p className="text-xs text-stone-300">
-              Комитетът за отворени пазари (FOMC) ще обяви решението си за основния лихвен процент на САЩ.
+            <p className="text-xs text-ink-muted">
+              Комитетът за отворени пазари (FOMC) обявява решението си за целевия диапазон на основния лихвен процент в САЩ.
             </p>
           </div>
 
-          {/* Rate Probabilities Box */}
-          <div className="flex flex-col gap-2.5 bg-[#1e222d] border border-[#2a2e39] rounded-xl p-4">
-            <div className="flex items-center justify-between border-b border-[#2a2e39] pb-2">
-              <span className="text-xs font-bold text-stone-200 flex items-center gap-1.5">
+          {/* Live Target Rate Probabilities Box (derived strictly from live FRED + CME ZQ futures) */}
+          <div className="flex flex-col gap-2.5 bg-bg/60 border border-border rounded-xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+              <span className="text-xs font-bold text-ink flex items-center gap-1.5">
                 <Percent size={14} className="text-emerald-400" />
-                Очаквана Лихва (Target Rate Probabilities)
+                Очаквана лихва (на живо от ZQ фючърси)
               </span>
-              <span className="text-xs text-stone-400 font-mono">Текуща: 3.75% - 4.00%</span>
+              <span className="text-xs text-ink-muted font-mono">
+                Текуща (FRED):{' '}
+                <strong className="text-ink">
+                  {loading ? '...' : liveData?.currentRange || '—'}
+                </strong>
+                {liveData?.effr != null && (
+                  <span className="text-[10px] text-ink-faint ml-1.5">(EFFR {liveData.effr.toFixed(2)}%)</span>
+                )}
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="bg-[#131722] p-3 rounded-lg border border-[#2a2e39] flex flex-col gap-1">
-                <span className="text-[11px] text-stone-400">Без промяна (3.75% - 4.00%)</span>
-                <span className="text-base font-extrabold text-emerald-400 font-mono">85.0%</span>
-                <div className="w-full bg-stone-800 h-1.5 rounded-full overflow-hidden mt-1">
-                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: '85%' }}></div>
-                </div>
+            {loading ? (
+              <div className="py-6 flex items-center justify-center gap-2 text-xs text-ink-muted">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+                <span>Зареждане на реални CME 30-Day Fed Funds Futures (ZQ)...</span>
               </div>
+            ) : error || !liveData || liveData.probabilities.length === 0 ? (
+              <div className="py-4 px-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>В момента няма налични live котировки за CME 30-Day Fed Funds Futures. Проверете директно в cmegroup.com.</span>
+              </div>
+            ) : (
+              <>
+                <div className={`grid grid-cols-1 ${liveData.probabilities.length > 1 ? 'sm:grid-cols-2' : ''} gap-3 pt-1`}>
+                  {liveData.probabilities.map((prob, idx) => {
+                    const isHike = prob.deltaBps > 0;
+                    const isCut = prob.deltaBps < 0;
+                    const accentText = isHike ? 'text-rose-400' : isCut ? 'text-emerald-400' : 'text-indigo-400';
+                    const accentBar = isHike ? 'bg-rose-500' : isCut ? 'bg-emerald-500' : 'bg-indigo-500';
+                    return (
+                      <div key={`${prob.rangeLabel}-${idx}`} className="bg-card p-3 rounded-lg border border-border flex flex-col gap-1">
+                        <span className="text-[11px] text-ink-muted font-semibold">
+                          {prob.actionLabel} ({prob.rangeLabel})
+                        </span>
+                        <span className={`text-lg font-extrabold font-mono ${accentText}`}>
+                          {prob.probabilityPct.toFixed(1)}%
+                        </span>
+                        <div className="w-full bg-border/50 h-1.5 rounded-full overflow-hidden mt-1">
+                          <div
+                            className={`${accentBar} h-full rounded-full transition-all duration-300`}
+                            style={{ width: `${Math.min(100, Math.max(0, prob.probabilityPct))}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-              <div className="bg-[#131722] p-3 rounded-lg border border-[#2a2e39] flex flex-col gap-1">
-                <span className="text-[11px] text-stone-400">Намаление -25 bps (3.50% - 3.75%)</span>
-                <span className="text-base font-extrabold text-indigo-400 font-mono">15.0%</span>
-                <div className="w-full bg-stone-800 h-1.5 rounded-full overflow-hidden mt-1">
-                  <div className="bg-indigo-500 h-full rounded-full" style={{ width: '15%' }}></div>
-                </div>
-              </div>
-            </div>
+                {liveData.futuresContract && liveData.futuresPrice !== null && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40 text-[10px] font-mono text-ink-faint">
+                    <span>
+                      Фючърс: <strong className="text-ink-muted">{liveData.futuresContract}</strong> @{' '}
+                      <strong className="text-ink-muted">{liveData.futuresPrice.toFixed(3)}</strong>
+                    </span>
+                    {liveData.impliedPostMeetingRate !== null && (
+                      <span>
+                        Имплицитна лихва след срещата:{' '}
+                        <strong className="text-indigo-400">{liveData.impliedPostMeetingRate.toFixed(2)}%</strong>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
-          {/* Full Schedule of Upcoming Meetings (Срещите след доста дни) */}
+          {/* Full Schedule of Upcoming Meetings */}
           <div className="flex flex-col gap-2.5">
-            <h3 className="text-xs font-extrabold text-stone-300 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-xs font-extrabold text-ink-muted uppercase tracking-wider flex items-center gap-1.5">
               <ShieldCheck size={14} className="text-indigo-400" />
-              Пълен график на предстоящите срещи (2026 - 2027)
+              Официален график на предстоящите срещи (2026 - 2027)
             </h3>
 
             <div className="flex flex-col gap-1.5 max-h-[220px] overflow-y-auto pr-1">
@@ -142,22 +237,22 @@ export default function CmeFedWatchModal({ onClose }: Props) {
                     key={idx}
                     className={`flex items-center justify-between p-2.5 rounded-xl border text-xs transition-colors ${
                       idx === 0 
-                        ? 'bg-indigo-500/10 border-indigo-500/40 text-white font-bold' 
-                        : 'bg-[#1e222d]/60 border-[#2a2e39] text-stone-300 hover:bg-[#1e222d]'
+                        ? 'bg-indigo-500/10 border-indigo-500/40 text-ink font-bold' 
+                        : 'bg-bg/50 border-border text-ink-muted hover:bg-card-hover'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 font-mono text-[11px] flex items-center justify-center font-extrabold">
+                      <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 font-mono text-[11px] flex items-center justify-center font-extrabold shrink-0">
                         #{idx + 1}
                       </span>
                       <div className="flex flex-col">
-                        <span className="font-extrabold">{m.label}</span>
-                        <span className="text-[10px] text-stone-400">{m.type}</span>
+                        <span className="font-extrabold text-ink">{m.label}</span>
+                        <span className="text-[10px] text-ink-faint">{m.type}</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono bg-[#131722] px-2.5 py-1 rounded-lg border border-[#2a2e39] text-indigo-300">
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[11px] font-mono bg-card px-2.5 py-1 rounded-lg border border-border text-indigo-400">
                         след {diffDays} дни
                       </span>
                     </div>
@@ -170,7 +265,7 @@ export default function CmeFedWatchModal({ onClose }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="p-3.5 border-t border-[#2a2e39] bg-[#131722] shrink-0 flex justify-between items-center text-xs">
+        <div className="p-3.5 border-t border-border bg-card shrink-0 flex flex-wrap justify-between items-center gap-2 text-xs">
           <a
             href="https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html"
             target="_blank"
@@ -178,10 +273,10 @@ export default function CmeFedWatchModal({ onClose }: Props) {
             className="inline-flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300 font-bold transition-colors no-underline"
           >
             <ExternalLink size={14} />
-            Отвори официалния CME FedWatch Tool в cmegroup.com
+            Отвори официалния CME FedWatch Tool
           </a>
-          <span className="text-[11px] text-stone-400">
-            Официални данни на CME Group &amp; Federal Reserve
+          <span className="text-[11px] text-ink-faint">
+            Източник: FRED &amp; CME 30-Day Fed Funds Futures
           </span>
         </div>
 
