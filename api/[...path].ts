@@ -7,7 +7,7 @@ import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildF
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 import { fetchSecAnnualRecords } from '../src/utils/secEdgarParser.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
-import { fetchStockStatisticsData } from '../src/utils/stockStatisticsFetcher.js';
+import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '../src/utils/stockStatisticsFetcher.js';
 import { buildDividendsData } from '../src/utils/dividendHelper.js';
 import { PLATFORM_KNOWLEDGE } from '../src/data/platformKnowledge.js';
 import {
@@ -5285,6 +5285,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let yfSummary: any = null;
       let yfQuote: any = null;
       let saProfile: any = null;
+      let saHistRatios: any = null;
+      let histPricesRaw: Array<{ dateMs: number; close: number }> = [];
       const shouldQueryFinnhub = Boolean(finnhubKey && !parsed.isEuropean && !parsed.isBulgarian);
       const yahooTargetSym = parsed.yahooSym || cleanTicker;
       const cachedTs = yahooTsCache.get(yahooTargetSym);
@@ -5298,6 +5300,20 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         })(),
         (async () => {
           saProfile = await fetchStockAnalysisCompanyProfile(yahooTargetSym, parsed.isEuropean).catch(() => null);
+        })(),
+        (async () => {
+          saHistRatios = await fetchStockAnalysisHistoricalRatios(rawTicker || yahooTargetSym).catch(() => null);
+        })(),
+        (async () => {
+          try {
+            const chartData: any = await getCachedOrFetch(`hist_weekly_11y_${yahooTargetSym}`, 60 * 60_000, () =>
+              yahooFinance.chart(yahooTargetSym, { period1: '2015-01-01', interval: '1wk' }).catch(() => null)
+            );
+            const qArr = Array.isArray(chartData?.quotes) ? chartData.quotes : [];
+            histPricesRaw = qArr
+              .filter((q: any) => q?.date && typeof q?.close === 'number' && Number.isFinite(q.close) && q.close > 0)
+              .map((q: any) => ({ dateMs: new Date(q.date).getTime(), close: Number(q.close) }));
+          } catch {}
         })(),
         (async () => {
           if (hasFreshProf && cachedProf) {
@@ -5681,11 +5697,18 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         netMargin: netMarginVal
       };
 
+      const isPenceQuote = yfQuote?.currency === 'GBp' || yfQuote?.currency === 'GBX';
+      const historicalPrices = isPenceQuote
+        ? histPricesRaw.map(pt => ({ dateMs: pt.dateMs, close: pt.close / 100 }))
+        : histPricesRaw;
+
       const yahooBundle = buildStatementsFromYahoo(yfAnnual, yfQuarterly, yfTrailing, {
         currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
         marketCap: Math.round(mCap),
         employees: tv?.employees ?? null,
         finToTradeFx,
+        historicalPrices,
+        stockAnalysisRatios: saHistRatios,
       });
 
       if (yahooBundle?.latestTtm) {

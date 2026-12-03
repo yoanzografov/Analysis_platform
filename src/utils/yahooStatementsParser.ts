@@ -142,6 +142,11 @@ export function buildStatementsFromYahoo(
     marketCap: number;
     employees?: number | null;
     finToTradeFx?: number;
+    historicalPrices?: Array<{ dateMs: number; close: number }>;
+    stockAnalysisRatios?: {
+      annual?: Record<string, Record<string, number | null>>;
+      quarterly?: Record<string, Record<string, number | null>>;
+    } | null;
   }
 ): ParsedStatementsBundle | null {
   const annualSorted = sortDescByDate(annualRaw).filter(
@@ -505,96 +510,65 @@ export function buildStatementsFromYahoo(
     return { periods, periodEndDates: endDates, rows };
   };
 
-  // Helper to build Ratios from real statements
-  const makeRatios = (periods: string[], endDates: Record<string, string>, map: Record<string, YahooTsRecord>): FinancialStatementTable => {
-    const roeRow: FinancialStatementRow = {
-      name: 'Return on Equity (ROE)',
-      key: 'roe',
-      format: 'percent',
-      values: Object.fromEntries(periods.map(p => {
-        const ni = num(map[p], 'netIncome', 'netIncomeCommonStockholders');
-        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
-        return [p, ni !== null && eq !== null && eq > 0 ? parseFloat(((ni / eq) * 100).toFixed(1)) : null];
-      })),
-    };
-
-    const roaRow: FinancialStatementRow = {
-      name: 'Return on Assets (ROA)',
-      key: 'roa',
-      format: 'percent',
-      values: Object.fromEntries(periods.map(p => {
-        const ni = num(map[p], 'netIncome', 'netIncomeCommonStockholders');
-        const ta = num(map[p], 'totalAssets');
-        return [p, ni !== null && ta !== null && ta > 0 ? parseFloat(((ni / ta) * 100).toFixed(1)) : null];
-      })),
-    };
-
-    const debtEqRow: FinancialStatementRow = {
-      name: 'Debt / Equity Ratio',
-      key: 'debt_equity',
-      format: 'number',
-      values: Object.fromEntries(periods.map(p => {
-        const d = calcTotalDebt(map[p]);
-        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
-        return [p, d !== null && eq !== null && eq > 0 ? parseFloat((d / eq).toFixed(2)) : null];
-      })),
-    };
-
-    const currRatioRow: FinancialStatementRow = {
-      name: 'Current Ratio',
-      key: 'current_ratio',
-      format: 'number',
-      values: Object.fromEntries(periods.map(p => {
-        const ca = num(map[p], 'currentAssets');
-        const cl = num(map[p], 'currentLiabilities');
-        return [p, ca !== null && cl !== null && cl > 0 ? parseFloat((ca / cl).toFixed(2)) : null];
-      })),
-    };
-
+  // Helper to build Ratios from real historical statements + real historical closing prices + StockAnalysis ratios
+  const makeRatios = (
+    periods: string[],
+    endDates: Record<string, string>,
+    map: Record<string, YahooTsRecord>,
+    saMap?: Record<string, Record<string, number | null>>,
+    isQuarterlyMode: boolean = false
+  ): FinancialStatementTable => {
     const fx = marketCtx.finToTradeFx && marketCtx.finToTradeFx > 0 ? marketCtx.finToTradeFx : 1;
     const priceInFin = marketCtx.currentPrice / fx;
     const mCapInFin = marketCtx.marketCap / fx;
+    const histPrices = marketCtx.historicalPrices || [];
 
-    const isLatestValuationPeriod = (p: string) => p === 'TTM' || p === periods[0];
-
-    const peRow: FinancialStatementRow = {
-      name: 'P/E Ratio',
-      key: 'pe',
-      format: 'number',
-      values: Object.fromEntries(periods.map(p => {
-        const eps = num(map[p], 'dilutedEPS', 'basicEPS');
-        return [p, isLatestValuationPeriod(p) && eps !== null && eps > 0 && priceInFin > 0 ? parseFloat((priceInFin / eps).toFixed(2)) : null];
-      })),
+    const saVal = (p: string, key: string): number | null => {
+      const v = saMap?.[p]?.[key];
+      return typeof v === 'number' && Number.isFinite(v) ? v : null;
     };
 
-    const psRow: FinancialStatementRow = {
-      name: 'P/S Ratio',
-      key: 'ps',
-      format: 'number',
-      values: Object.fromEntries(periods.map(p => {
-        const rev = num(map[p], 'totalRevenue', 'operatingRevenue');
-        return [p, isLatestValuationPeriod(p) && rev !== null && rev > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / rev).toFixed(2)) : null];
-      })),
+    const saPct = (p: string, key: string, decimals = 2): number | null => {
+      const v = saVal(p, key);
+      return v !== null ? parseFloat((v * 100).toFixed(decimals)) : null;
     };
 
-    const pbRow: FinancialStatementRow = {
-      name: 'P/B Ratio',
-      key: 'pb',
-      format: 'number',
-      values: Object.fromEntries(periods.map(p => {
-        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity', 'totalEquityGrossMinorityInterest');
-        return [p, isLatestValuationPeriod(p) && eq !== null && eq > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / eq).toFixed(2)) : null];
-      })),
+    const findCloseInFinAtPeriod = (p: string): number | null => {
+      if (p === 'TTM') return priceInFin > 0 ? priceInFin : null;
+      const saClose = saVal(p, 'lastCloseRatios');
+      if (saClose !== null && saClose > 0) return saClose / fx;
+
+      const endStr = endDates[p];
+      const targetMs = endStr ? Date.parse(endStr) : NaN;
+      if (!Number.isFinite(targetMs) || histPrices.length === 0) return null;
+
+      let best: { dateMs: number; close: number } | null = null;
+      let bestDiff = Infinity;
+      for (const pt of histPrices) {
+        const diff = Math.abs(pt.dateMs - targetMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = pt;
+        }
+      }
+      // Accept closest trading close within ±21 days of period end
+      if (best && bestDiff <= 21 * 86400_000 && best.close > 0) {
+        return best.close / fx;
+      }
+      return null;
     };
 
-    const pfcfRow: FinancialStatementRow = {
-      name: 'P/FCF Ratio',
-      key: 'pfcf',
-      format: 'number',
-      values: Object.fromEntries(periods.map(p => {
-        const fcf = calcFcf(map[p]);
-        return [p, isLatestValuationPeriod(p) && fcf !== null && fcf > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / fcf).toFixed(2)) : null];
-      })),
+    // For quarterly mode, sum rolling 4 quarters for flow denominators (only when 4 consecutive quarters exist)
+    const getAnnualizedFlow = (idx: number, getter: (r: YahooTsRecord | undefined) => number | null): number | null => {
+      if (!isQuarterlyMode) return getter(map[periods[idx]]);
+      if (idx + 3 >= periods.length) return null;
+      let sum = 0;
+      for (let k = 0; k < 4; k++) {
+        const v = getter(map[periods[idx + k]]);
+        if (v === null) return null;
+        sum += v;
+      }
+      return sum;
     };
 
     const revValues = Object.fromEntries(periods.map(p => [p, calcRevenue(map[p])]));
@@ -605,18 +579,44 @@ export function buildStatementsFromYahoo(
     const fcfValues = Object.fromEntries(periods.map(p => [p, calcFcf(map[p])]));
     const ocfValues = Object.fromEntries(periods.map(p => [p, calcOcf(map[p])]));
 
-    const evByPeriod = Object.fromEntries(periods.map(p => {
-      if (!isLatestValuationPeriod(p) || mCapInFin <= 0) return [p, null];
-      const td = calcTotalDebt(map[p]);
-      const tc = num(map[p], 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents');
-      return [p, td !== null && tc !== null ? mCapInFin + td - tc : mCapInFin];
-    }));
+    const histPriceByPeriod: Record<string, number | null> = {};
+    const mCapByPeriod: Record<string, number | null> = {};
+    const evByPeriod: Record<string, number | null> = {};
+
+    for (let i = 0; i < periods.length; i++) {
+      const p = periods[i];
+      const px = findCloseInFinAtPeriod(p);
+      histPriceByPeriod[p] = px;
+
+      const saMcap = saVal(p, 'marketcap');
+      let mc: number | null = null;
+      if (p === 'TTM' && mCapInFin > 0) {
+        mc = mCapInFin;
+      } else if (saMcap !== null && saMcap > 0) {
+        mc = saMcap / fx;
+      } else if (px !== null && px > 0) {
+        const sh = num(map[p], 'ordinarySharesNumber', 'shareIssued', 'dilutedAverageShares', 'basicAverageShares');
+        if (sh !== null && sh > 0) mc = px * sh;
+      }
+      mCapByPeriod[p] = mc;
+
+      const saEv = saVal(p, 'ev');
+      if (saEv !== null && saEv > 0) {
+        evByPeriod[p] = saEv / fx;
+      } else if (mc !== null && mc > 0) {
+        const td = calcTotalDebt(map[p]);
+        const tc = num(map[p], 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents');
+        evByPeriod[p] = td !== null && tc !== null ? mc + td - tc : (td !== null ? mc + td : mc);
+      } else {
+        evByPeriod[p] = null;
+      }
+    }
 
     const mCapRow: FinancialStatementRow = {
       name: 'Market Capitalization',
       key: 'market_cap',
       format: 'currency',
-      values: Object.fromEntries(periods.map(p => [p, isLatestValuationPeriod(p) && mCapInFin > 0 ? mCapInFin : null])),
+      values: mCapByPeriod,
     };
 
     const evRow: FinancialStatementRow = {
@@ -626,13 +626,104 @@ export function buildStatementsFromYahoo(
       values: evByPeriod,
     };
 
+    const peRow: FinancialStatementRow = {
+      name: 'P/E Ratio',
+      key: 'pe',
+      format: 'number',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'pe');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
+        const mc = mCapByPeriod[p];
+        const ni = getAnnualizedFlow(idx, r => num(r, 'netIncome', 'netIncomeCommonStockholders'));
+        if (mc !== null && mc > 0 && ni !== null && ni > 0) return [p, parseFloat((mc / ni).toFixed(2))];
+        const px = histPriceByPeriod[p];
+        const eps = !isQuarterlyMode ? num(map[p], 'dilutedEPS', 'basicEPS') : null;
+        return [p, px !== null && px > 0 && eps !== null && eps > 0 ? parseFloat((px / eps).toFixed(2)) : null];
+      })),
+    };
+
+    const fwdPeRow: FinancialStatementRow = {
+      name: 'Forward P/E',
+      key: 'pe_forward',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const sa = saVal(p, 'peForward');
+        return [p, sa !== null && sa > 0 ? parseFloat(sa.toFixed(2)) : null];
+      })),
+    };
+
+    const psRow: FinancialStatementRow = {
+      name: 'P/S Ratio',
+      key: 'ps',
+      format: 'number',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'ps');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
+        const mc = mCapByPeriod[p];
+        const rev = getAnnualizedFlow(idx, calcRevenue);
+        return [p, mc !== null && mc > 0 && rev !== null && rev > 0 ? parseFloat((mc / rev).toFixed(2)) : null];
+      })),
+    };
+
+    const pbRow: FinancialStatementRow = {
+      name: 'P/B Ratio',
+      key: 'pb',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const sa = saVal(p, 'pb');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
+        const mc = mCapByPeriod[p];
+        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity', 'totalEquityGrossMinorityInterest');
+        return [p, mc !== null && mc > 0 && eq !== null && eq > 0 ? parseFloat((mc / eq).toFixed(2)) : null];
+      })),
+    };
+
+    const ptbvRow: FinancialStatementRow = {
+      name: 'P/TBV Ratio',
+      key: 'ptbv',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const sa = saVal(p, 'ptbvRatio');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
+        const mc = mCapByPeriod[p];
+        const tbv = num(map[p], 'tangibleBookValue');
+        return [p, mc !== null && mc > 0 && tbv !== null && tbv > 0 ? parseFloat((mc / tbv).toFixed(2)) : null];
+      })),
+    };
+
+    const pfcfRow: FinancialStatementRow = {
+      name: 'P/FCF Ratio',
+      key: 'pfcf',
+      format: 'number',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'pfcf');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
+        const mc = mCapByPeriod[p];
+        const fcf = getAnnualizedFlow(idx, calcFcf);
+        return [p, mc !== null && mc > 0 && fcf !== null && fcf > 0 ? parseFloat((mc / fcf).toFixed(2)) : null];
+      })),
+    };
+
     const pocfRow: FinancialStatementRow = {
       name: 'P/OCF Ratio',
       key: 'pocf',
       format: 'number',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'pocf');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
+        const mc = mCapByPeriod[p];
+        const ocf = getAnnualizedFlow(idx, calcOcf);
+        return [p, mc !== null && mc > 0 && ocf !== null && ocf > 0 ? parseFloat((mc / ocf).toFixed(2)) : null];
+      })),
+    };
+
+    const pegRow: FinancialStatementRow = {
+      name: 'PEG Ratio',
+      key: 'peg',
+      format: 'number',
       values: Object.fromEntries(periods.map(p => {
-        const ocf = ocfValues[p];
-        return [p, isLatestValuationPeriod(p) && ocf !== null && ocf > 0 && mCapInFin > 0 ? parseFloat((mCapInFin / ocf).toFixed(2)) : null];
+        const sa = saVal(p, 'pegRatio');
+        return [p, sa !== null && sa > 0 ? parseFloat(sa.toFixed(2)) : null];
       })),
     };
 
@@ -640,10 +731,12 @@ export function buildStatementsFromYahoo(
       name: 'EV/Sales Ratio',
       key: 'ev_sales',
       format: 'number',
-      values: Object.fromEntries(periods.map(p => {
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'evrevenue');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const ev = evByPeriod[p];
-        const rev = revValues[p];
-        return [p, ev !== null && rev !== null && rev > 0 ? parseFloat((ev / rev).toFixed(2)) : null];
+        const rev = getAnnualizedFlow(idx, calcRevenue);
+        return [p, ev !== null && ev > 0 && rev !== null && rev > 0 ? parseFloat((ev / rev).toFixed(2)) : null];
       })),
     };
 
@@ -651,10 +744,25 @@ export function buildStatementsFromYahoo(
       name: 'EV/EBITDA Ratio',
       key: 'ev_ebitda',
       format: 'number',
-      values: Object.fromEntries(periods.map(p => {
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'evebitda');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const ev = evByPeriod[p];
-        const eb = ebitdaValues[p];
-        return [p, ev !== null && eb !== null && eb > 0 ? parseFloat((ev / eb).toFixed(2)) : null];
+        const eb = getAnnualizedFlow(idx, calcEbitda);
+        return [p, ev !== null && ev > 0 && eb !== null && eb > 0 ? parseFloat((ev / eb).toFixed(2)) : null];
+      })),
+    };
+
+    const evEbitRow: FinancialStatementRow = {
+      name: 'EV/EBIT Ratio',
+      key: 'ev_ebit',
+      format: 'number',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'evebit');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
+        const ev = evByPeriod[p];
+        const ebit = getAnnualizedFlow(idx, calcEbit);
+        return [p, ev !== null && ev > 0 && ebit !== null && ebit > 0 ? parseFloat((ev / ebit).toFixed(2)) : null];
       })),
     };
 
@@ -662,10 +770,25 @@ export function buildStatementsFromYahoo(
       name: 'EV/FCF Ratio',
       key: 'ev_fcf',
       format: 'number',
-      values: Object.fromEntries(periods.map(p => {
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'evfcf');
+        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const ev = evByPeriod[p];
-        const fcf = fcfValues[p];
-        return [p, ev !== null && fcf !== null && fcf > 0 ? parseFloat((ev / fcf).toFixed(2)) : null];
+        const fcf = getAnnualizedFlow(idx, calcFcf);
+        return [p, ev !== null && ev > 0 && fcf !== null && fcf > 0 ? parseFloat((ev / fcf).toFixed(2)) : null];
+      })),
+    };
+
+    const debtEqRow: FinancialStatementRow = {
+      name: 'Debt / Equity Ratio',
+      key: 'debt_equity',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const sa = saVal(p, 'debtequity');
+        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
+        const d = calcTotalDebt(map[p]);
+        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
+        return [p, d !== null && eq !== null && eq > 0 ? parseFloat((d / eq).toFixed(2)) : null];
       })),
     };
 
@@ -673,10 +796,25 @@ export function buildStatementsFromYahoo(
       name: 'Debt / EBITDA Ratio',
       key: 'debt_ebitda',
       format: 'number',
-      values: Object.fromEntries(periods.map(p => {
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'debtebitda');
+        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const d = calcTotalDebt(map[p]);
-        const eb = ebitdaValues[p];
+        const eb = getAnnualizedFlow(idx, calcEbitda);
         return [p, d !== null && eb !== null && eb > 0 ? parseFloat((d / eb).toFixed(2)) : null];
+      })),
+    };
+
+    const debtFcfRow: FinancialStatementRow = {
+      name: 'Debt / FCF Ratio',
+      key: 'debt_fcf',
+      format: 'number',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'debtfcf');
+        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
+        const d = calcTotalDebt(map[p]);
+        const fcf = getAnnualizedFlow(idx, calcFcf);
+        return [p, d !== null && fcf !== null && fcf > 0 ? parseFloat((d / fcf).toFixed(2)) : null];
       })),
     };
 
@@ -685,10 +823,86 @@ export function buildStatementsFromYahoo(
       key: 'quick_ratio',
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
+        const sa = saVal(p, 'quickRatio');
+        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const ca = num(map[p], 'currentAssets');
         const inv = num(map[p], 'inventory') ?? 0;
         const cl = num(map[p], 'currentLiabilities');
         return [p, ca !== null && cl !== null && cl > 0 ? parseFloat(((ca - inv) / cl).toFixed(2)) : null];
+      })),
+    };
+
+    const currRatioRow: FinancialStatementRow = {
+      name: 'Current Ratio',
+      key: 'current_ratio',
+      format: 'number',
+      values: Object.fromEntries(periods.map(p => {
+        const sa = saVal(p, 'currentratio');
+        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
+        const ca = num(map[p], 'currentAssets');
+        const cl = num(map[p], 'currentLiabilities');
+        return [p, ca !== null && cl !== null && cl > 0 ? parseFloat((ca / cl).toFixed(2)) : null];
+      })),
+    };
+
+    const assetTurnoverRow: FinancialStatementRow = {
+      name: 'Asset Turnover',
+      key: 'asset_turnover',
+      format: 'number',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saVal(p, 'assetturnover');
+        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
+        const rev = getAnnualizedFlow(idx, calcRevenue);
+        const ta = num(map[p], 'totalAssets');
+        return [p, rev !== null && ta !== null && ta > 0 ? parseFloat((rev / ta).toFixed(2)) : null];
+      })),
+    };
+
+    const roeRow: FinancialStatementRow = {
+      name: 'Return on Equity (ROE)',
+      key: 'roe',
+      format: 'percent',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saPct(p, 'roe', 2);
+        if (sa !== null) return [p, sa];
+        const ni = getAnnualizedFlow(idx, r => num(r, 'netIncome', 'netIncomeCommonStockholders'));
+        const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
+        return [p, ni !== null && eq !== null && eq > 0 ? parseFloat(((ni / eq) * 100).toFixed(2)) : null];
+      })),
+    };
+
+    const roaRow: FinancialStatementRow = {
+      name: 'Return on Assets (ROA)',
+      key: 'roa',
+      format: 'percent',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saPct(p, 'roa', 2);
+        if (sa !== null) return [p, sa];
+        const ni = getAnnualizedFlow(idx, r => num(r, 'netIncome', 'netIncomeCommonStockholders'));
+        const ta = num(map[p], 'totalAssets');
+        return [p, ni !== null && ta !== null && ta > 0 ? parseFloat(((ni / ta) * 100).toFixed(2)) : null];
+      })),
+    };
+
+    const roicRow: FinancialStatementRow = {
+      name: 'Return on Invested Capital (ROIC)',
+      key: 'roic',
+      format: 'percent',
+      values: Object.fromEntries(periods.map(p => [p, saPct(p, 'roic', 2)])),
+    };
+
+    const roceRow: FinancialStatementRow = {
+      name: 'Return on Capital Employed (ROCE)',
+      key: 'roce',
+      format: 'percent',
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saPct(p, 'roce', 2);
+        if (sa !== null) return [p, sa];
+        const ebit = getAnnualizedFlow(idx, calcEbit);
+        const ta = num(map[p], 'totalAssets');
+        const cl = num(map[p], 'currentLiabilities');
+        const ce = ta !== null && cl !== null ? ta - cl : null;
+        return [p, ebit !== null && ce !== null && ce > 0 ? parseFloat(((ebit / ce) * 100).toFixed(2)) : null];
       })),
     };
 
@@ -697,6 +911,8 @@ export function buildStatementsFromYahoo(
       key: 'earnings_yield',
       format: 'percent',
       values: Object.fromEntries(periods.map(p => {
+        const sa = saPct(p, 'earningsyield', 2);
+        if (sa !== null) return [p, sa];
         const pe = peRow.values[p];
         return [p, pe !== null && pe > 0 ? parseFloat(((1 / pe) * 100).toFixed(2)) : null];
       })),
@@ -706,31 +922,66 @@ export function buildStatementsFromYahoo(
       name: 'FCF Yield',
       key: 'fcf_yield',
       format: 'percent',
-      values: Object.fromEntries(periods.map(p => {
-        const fcf = fcfValues[p];
-        return [p, isLatestValuationPeriod(p) && fcf !== null && mCapInFin > 0 ? parseFloat(((fcf / mCapInFin) * 100).toFixed(2)) : null];
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saPct(p, 'fcfyield', 2);
+        if (sa !== null) return [p, sa];
+        const fcf = getAnnualizedFlow(idx, calcFcf);
+        const mc = mCapByPeriod[p];
+        return [p, fcf !== null && mc !== null && mc > 0 ? parseFloat(((fcf / mc) * 100).toFixed(2)) : null];
       })),
     };
 
+    const divYieldRow: FinancialStatementRow = {
+      name: 'Dividend Yield',
+      key: 'dividend_yield',
+      format: 'percent',
+      values: Object.fromEntries(periods.map(p => [p, saPct(p, 'dividendyield', 2)])),
+    };
+
+    const payoutRow: FinancialStatementRow = {
+      name: 'Payout Ratio',
+      key: 'payout_ratio',
+      format: 'percent',
+      values: Object.fromEntries(periods.map(p => [p, saPct(p, 'payoutratio', 2)])),
+    };
+
+    const buybackRow: FinancialStatementRow = {
+      name: 'Buyback Yield',
+      key: 'buyback_yield',
+      format: 'percent',
+      values: Object.fromEntries(periods.map(p => [p, saPct(p, 'buybackyield', 2)])),
+    };
+
+    const hasAnyValue = (row: FinancialStatementRow) =>
+      Object.values(row.values).some(v => v !== null && v !== undefined);
+
     const rows: FinancialStatementRow[] = [
-      { name: 'Valuation Multiples (TTM)', key: 'val_header', isHeader: true, values: {} },
+      { name: 'Valuation Multiples', key: 'val_header', isHeader: true, values: {} },
       mCapRow,
       evRow,
       peRow,
+      ...(hasAnyValue(fwdPeRow) ? [fwdPeRow] : []),
       psRow,
       pbRow,
+      ...(hasAnyValue(ptbvRow) ? [ptbvRow] : []),
       pfcfRow,
       pocfRow,
+      ...(hasAnyValue(pegRow) ? [pegRow] : []),
       evSalesRow,
       evEbitdaRow,
+      evEbitRow,
       evFcfRow,
       { name: 'Financial Health', key: 'health_header', isHeader: true, values: {} },
       debtEqRow,
       debtEbitdaRow,
+      debtFcfRow,
       quickRatioRow,
       currRatioRow,
+      assetTurnoverRow,
       roeRow,
       roaRow,
+      ...(hasAnyValue(roicRow) ? [roicRow] : []),
+      roceRow,
       { name: 'Profitability & Yields', key: 'prof_header', isHeader: true, values: {} },
       buildMarginRow(periods, gpValues, revValues, 'Gross Margin', 'gross_margin'),
       buildMarginRow(periods, ebitValues, revValues, 'Operating Margin', 'oper_margin'),
@@ -738,6 +989,9 @@ export function buildStatementsFromYahoo(
       buildMarginRow(periods, fcfValues, revValues, 'Free Cash Flow Margin', 'fcf_margin'),
       earningsYieldRow,
       fcfYieldRow,
+      ...(hasAnyValue(divYieldRow) ? [divYieldRow] : []),
+      ...(hasAnyValue(payoutRow) ? [payoutRow] : []),
+      ...(hasAnyValue(buybackRow) ? [buybackRow] : []),
     ];
 
     return { periods, periodEndDates: endDates, rows };
@@ -844,19 +1098,20 @@ export function buildStatementsFromYahoo(
   const incomeStatement = makeIncome(annualPeriods, annualEndDates, annualByPeriod);
   const balanceSheet = makeBalance(annualPeriods, bsEndDates, bsByPeriod);
   const cashFlow = makeCashFlow(annualPeriods, annualEndDates, annualByPeriod);
-  const ratios = makeRatios(annualPeriods, annualEndDates, bsByPeriod);
+  const ratios = makeRatios(annualPeriods, annualEndDates, bsByPeriod, marketCtx.stockAnalysisRatios?.annual, false);
   const kpis = makeKpis(annualPeriods, annualEndDates, annualByPeriod);
 
   const quarterlyIncomeStatement = makeIncome(quarterlyPeriods, quarterlyEndDates, quarterlyByPeriod);
   const quarterlyBalanceSheet = makeBalance(quarterlyPeriods, quarterlyEndDates, quarterlyByPeriod);
   const quarterlyCashFlow = makeCashFlow(quarterlyPeriods, quarterlyEndDates, quarterlyByPeriod);
-  const quarterlyRatios = makeRatios(quarterlyPeriods, quarterlyEndDates, quarterlyByPeriod);
+  const quarterlyRatios = makeRatios(quarterlyPeriods, quarterlyEndDates, quarterlyByPeriod, marketCtx.stockAnalysisRatios?.quarterly, true);
 
   // --- Map Trailing (TTM rolling quarters) ---
   const trailingPeriods: string[] = [];
   const trailingEndDates: Record<string, string> = {};
   const trailingByPeriod: Record<string, YahooTsRecord> = {};
   const trailingBsByPeriod: Record<string, YahooTsRecord> = {};
+  const trailingSaByPeriod: Record<string, Record<string, number | null>> = {};
   for (const rec of trailingSorted.slice(0, 10)) {
     const dt = toDate(rec.date)!;
     const qLbl = getQuarterLabel(dt);
@@ -868,11 +1123,14 @@ export function buildStatementsFromYahoo(
       const matchingBs = quarterlyByPeriod[qLbl] || latestBsSnap;
       const mergedBs: YahooTsRecord = { ...(matchingBs || {}), ...rec };
       trailingBsByPeriod[lbl] = mergedBs;
+      if (marketCtx.stockAnalysisRatios?.quarterly?.[qLbl]) {
+        trailingSaByPeriod[lbl] = marketCtx.stockAnalysisRatios.quarterly[qLbl];
+      }
     }
   }
   const trailingIncomeStatement = trailingPeriods.length > 0 ? makeIncome(trailingPeriods, trailingEndDates, trailingByPeriod) : incomeStatement;
   const trailingCashFlow = trailingPeriods.length > 0 ? makeCashFlow(trailingPeriods, trailingEndDates, trailingByPeriod) : cashFlow;
-  const trailingRatios = trailingPeriods.length > 0 ? makeRatios(trailingPeriods, trailingEndDates, trailingBsByPeriod) : ratios;
+  const trailingRatios = trailingPeriods.length > 0 ? makeRatios(trailingPeriods, trailingEndDates, trailingBsByPeriod, trailingSaByPeriod, false) : ratios;
 
   const refRec = latestTtmRec || annualSorted[0];
   const bsRef = latestBsSnap || annualSorted[0];

@@ -910,3 +910,170 @@ export async function fetchStockStatisticsData(
 
   throw new Error(`No live statistics available for ${rawTicker}`);
 }
+
+export interface StockAnalysisHistoricalRatios {
+  annual: Record<string, Record<string, number | null>>;
+  quarterly: Record<string, Record<string, number | null>>;
+}
+
+const saRatiosCache = new Map<string, { data: StockAnalysisHistoricalRatios; ts: number }>();
+
+function quarterLabelFromIso(iso: string): string | null {
+  const m = iso.match(/^(\d{4})-(\d{2})-/);
+  if (!m) return null;
+  const yr = parseInt(m[1], 10);
+  const mo = parseInt(m[2], 10);
+  const q = Math.floor((mo - 1) / 3) + 1;
+  return `Q${q} ${yr}`;
+}
+
+function parseStockAnalysisRatiosHtml(
+  html: string,
+  isQuarterly: boolean
+): Record<string, Record<string, number | null>> {
+  const startIdx = html.indexOf('financialData:{');
+  if (startIdx < 0) return {};
+
+  // Extract balanced {...} object for financialData
+  let depth = 0;
+  let objStart = html.indexOf('{', startIdx);
+  let objEnd = -1;
+  for (let i = objStart; i < Math.min(html.length, objStart + 45000); i++) {
+    const ch = html[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        objEnd = i + 1;
+        break;
+      }
+    }
+  }
+  if (objEnd < 0) return {};
+  const block = html.slice(objStart, objEnd);
+
+  const parseStringArray = (key: string): string[] => {
+    const rx = new RegExp(`(?:^|[,{])${key}:\\[([^\\]]*)\\]`);
+    const m = block.match(rx);
+    if (!m) return [];
+    return [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]);
+  };
+
+  const parseNumArray = (key: string): Array<number | null> => {
+    const rx = new RegExp(`(?:^|[,{])${key}:\\[([^\\]]*)\\]`);
+    const m = block.match(rx);
+    if (!m) return [];
+    return m[1].split(',').map(tok => {
+      const s = tok.trim();
+      if (!s || s === 'null' || s === 'void 0' || s === 'undefined') return null;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : null;
+    });
+  };
+
+  const datekeys = parseStringArray('datekey');
+  const fiscalYears = parseStringArray('fiscalYear');
+  if (datekeys.length === 0) return {};
+
+  const numericKeys = [
+    'marketcap',
+    'ev',
+    'lastCloseRatios',
+    'pe',
+    'peForward',
+    'ps',
+    'pb',
+    'ptbvRatio',
+    'pfcf',
+    'pocf',
+    'pegRatio',
+    'evrevenue',
+    'evebitda',
+    'evebit',
+    'evfcf',
+    'debtequity',
+    'debtebitda',
+    'debtfcf',
+    'quickRatio',
+    'currentratio',
+    'assetturnover',
+    'roe',
+    'roa',
+    'roic',
+    'roce',
+    'earningsyield',
+    'fcfyield',
+    'dividendyield',
+    'payoutratio',
+    'buybackyield',
+  ];
+
+  const arrays: Record<string, Array<number | null>> = {};
+  for (const k of numericKeys) {
+    arrays[k] = parseNumArray(k);
+  }
+
+  const byPeriod: Record<string, Record<string, number | null>> = {};
+  for (let i = 0; i < datekeys.length; i++) {
+    const dk = datekeys[i];
+    let periodKey: string | null = null;
+    if (dk === 'TTM') {
+      periodKey = 'TTM';
+    } else if (isQuarterly) {
+      periodKey = quarterLabelFromIso(dk);
+    } else {
+      periodKey = fiscalYears[i] || (dk.match(/^(\d{4})/)?.[1] ?? null);
+    }
+    if (!periodKey || byPeriod[periodKey]) continue;
+
+    const rec: Record<string, number | null> = {};
+    for (const k of numericKeys) {
+      rec[k] = i < arrays[k].length ? arrays[k][i] : null;
+    }
+    byPeriod[periodKey] = rec;
+  }
+
+  return byPeriod;
+}
+
+export async function fetchStockAnalysisHistoricalRatios(
+  rawTicker: string
+): Promise<StockAnalysisHistoricalRatios | null> {
+  const cleanKey = rawTicker.trim().toUpperCase();
+  const cached = saRatiosCache.get(cleanKey);
+  if (cached && Date.now() - cached.ts < 15 * 60_000) {
+    return cached.data;
+  }
+
+  const { primaryUrl } = buildStockAnalysisStatsUrls(rawTicker);
+  const annualUrl = primaryUrl.replace(/\/statistics\/$/, '/financials/ratios/');
+  const quarterlyUrl = `${annualUrl}?p=quarterly`;
+
+  const headers = {
+    'User-Agent':
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-US,en;q=0.9',
+  };
+
+  try {
+    const [annRes, qtrRes] = await Promise.all([
+      fetch(annualUrl, { headers, signal: AbortSignal.timeout(5500) }).catch(() => null),
+      fetch(quarterlyUrl, { headers, signal: AbortSignal.timeout(5500) }).catch(() => null),
+    ]);
+
+    const annual =
+      annRes && annRes.ok ? parseStockAnalysisRatiosHtml(await annRes.text(), false) : {};
+    const quarterly =
+      qtrRes && qtrRes.ok ? parseStockAnalysisRatiosHtml(await qtrRes.text(), true) : {};
+
+    if (Object.keys(annual).length === 0 && Object.keys(quarterly).length === 0) {
+      return null;
+    }
+
+    const data: StockAnalysisHistoricalRatios = { annual, quarterly };
+    saRatiosCache.set(cleanKey, { data, ts: Date.now() });
+    return data;
+  } catch {
+    return null;
+  }
+}
