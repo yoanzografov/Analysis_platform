@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Stock } from '../types';
 import { StockAnalysisData, StockAnalysisTabId, FinancialStatementRow, FinancialStatementTable } from '../types/stockAnalysis';
 import StockStatisticsView from './StockStatisticsView';
+import FinancialGrowthSummary, { computeFinancialGrowthStats } from './FinancialGrowthSummary';
 import { 
   LayoutDashboard, 
   DollarSign, 
@@ -1099,6 +1100,27 @@ export default function StockAnalysisExplorer({
     return activeChartData[activeChartData.length - 1];
   }, [activeChartData, selectedBarIndex]);
 
+  const activeMetricGrowthRows = useMemo(() => {
+    if (!activeMetricRow) return [];
+    return computeFinancialGrowthStats({
+      values: activeMetricRow.values,
+      periods: currentStatementTable.periods,
+      periodEndDates: currentStatementTable.periodEndDates,
+      frequency: financialFreq,
+    });
+  }, [activeMetricRow, currentStatementTable.periods, currentStatementTable.periodEndDates, financialFreq]);
+
+  const overviewRevenueGrowthRows = useMemo(() => {
+    const revRow = financialStatementsBundle.income?.rows.find(r => r.key === 'revenue');
+    if (!revRow || !financialStatementsBundle.income) return [];
+    return computeFinancialGrowthStats({
+      values: revRow.values,
+      periods: financialStatementsBundle.income.periods,
+      periodEndDates: financialStatementsBundle.income.periodEndDates,
+      frequency: overviewRevenueChartFreq === 'ttm' ? 'trailing' : 'annual',
+    });
+  }, [financialStatementsBundle.income, overviewRevenueChartFreq]);
+
   const companySegments = useMemo(() => {
     if (data?.financials?.segments && data?.financials?.platformMarkets) {
       return {
@@ -1831,8 +1853,8 @@ export default function StockAnalysisExplorer({
                             const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
                             const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
                             const isMobileView = vw < 640;
-                            const popW = Math.min(520, vw - 24);
-                            const popH = Math.min(410, vh - 24);
+                            const popW = Math.min(640, vw - 24);
+                            const popH = Math.min(560, vh - 24);
                             const safeLeft = Math.max(12 + popW / 2, Math.min(vw - 12 - popW / 2, hoverPos.x));
                             const canOpenAbove = hoverPos.y - 16 - popH >= 12;
                             const safeTop = canOpenAbove
@@ -1947,10 +1969,15 @@ export default function StockAnalysisExplorer({
                                     width={48}
                                     tickFormatter={(v) => {
                                       if (activeMetricRow.format === 'percent') return `${v}%`;
-                                      if (Math.abs(v) >= 1e12) return `$${(v / 1e12).toFixed(1)}T`;
-                                      if (Math.abs(v) >= 1e9) return `$${(v / 1e9).toFixed(1)}B`;
-                                      if (Math.abs(v) >= 1e6) return `$${(v / 1e6).toFixed(0)}M`;
-                                      if (Math.abs(v) >= 1e3) return `$${(v / 1e3).toFixed(0)}K`;
+                                      if (activeMetricRow.format === 'number') {
+                                        if (Math.abs(v) >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
+                                        if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(0)}M`;
+                                        return String(v);
+                                      }
+                                      if (Math.abs(v) >= 1e12) return `${currencySymbol}${(v / 1e12).toFixed(1)}T`;
+                                      if (Math.abs(v) >= 1e9) return `${currencySymbol}${(v / 1e9).toFixed(1)}B`;
+                                      if (Math.abs(v) >= 1e6) return `${currencySymbol}${(v / 1e6).toFixed(0)}M`;
+                                      if (Math.abs(v) >= 1e3) return `${currencySymbol}${(v / 1e3).toFixed(0)}K`;
                                       return String(v);
                                     }} 
                                   />
@@ -2013,7 +2040,22 @@ export default function StockAnalysisExplorer({
                               </ResponsiveContainer>
                             </div>
 
-                            <div className="text-center text-[10px] text-ink-faint mt-1">
+                            {/* Side-by-side Horizontal Tables: TOTAL GROWTH & CAGR */}
+                            <FinancialGrowthSummary
+                              rows={activeMetricGrowthRows}
+                              formatValue={(val) =>
+                                formatFinancialValue(
+                                  val,
+                                  activeMetricRow.format,
+                                  financialScale,
+                                  activeMetricRow.key,
+                                  currencySymbol,
+                                  fxMultiplier
+                                )
+                              }
+                            />
+
+                            <div className="text-center text-[10px] text-ink-faint mt-2">
                               💡 Кликнете върху бутона 📊 или ✕ за затваряне
                             </div>
                           </div>
@@ -2149,6 +2191,14 @@ export default function StockAnalysisExplorer({
                                   </BarChart>
                                 </ResponsiveContainer>
                               </div>
+                              {overviewRevenueGrowthRows.length > 0 && (
+                                <FinancialGrowthSummary
+                                  rows={overviewRevenueGrowthRows}
+                                  formatValue={(val) =>
+                                    formatFinancialValue(val, 'currency', financialScale, 'revenue', currencySymbol, fxMultiplier)
+                                  }
+                                />
+                              )}
                             </div>
 
                             {/* 4 SUMMARY PREVIEW TABLES */}
