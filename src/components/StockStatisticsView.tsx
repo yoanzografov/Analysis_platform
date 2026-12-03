@@ -26,6 +26,7 @@ const ACTION_BUTTON_LABELS: Record<NonNullable<StatisticSection['actionTab']>, s
   'financials-balance': 'Full Balance Sheet',
   'financials-cashflow': 'Full Cash Flow Statement',
   forecast: 'Stock Forecasts',
+  dividends: 'Dividend Details',
 };
 
 function getValueColorClass(label: string, value: string): string {

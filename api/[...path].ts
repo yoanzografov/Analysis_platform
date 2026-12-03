@@ -5431,13 +5431,16 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let dayHigh = (fhQuote?.h && fhQuote.h > 0) ? fhQuote.h : (tv?.high ?? yfQuote?.regularMarketDayHigh ?? (currentPrice * 1.015));
       let dayLow = (fhQuote?.l && fhQuote.l > 0) ? fhQuote.l : (tv?.low ?? yfQuote?.regularMarketDayLow ?? (currentPrice * 0.985));
 
-      let finalCurrency = (tv?.currency && tv.currency !== 'USD') 
-        ? tv.currency 
+      const rawQuoteCurrency = (tv?.currency && tv.currency !== 'USD')
+        ? tv.currency
         : (yfQuote?.currency || parsed.currency || fhProfile?.currency || 'USD');
+      let finalCurrency = rawQuoteCurrency;
       if (parsed.isBulgarian) {
         finalCurrency = 'EUR';
       }
-      if (finalCurrency === 'GBp' || finalCurrency === 'GBX') {
+      const isPenceCurrency = finalCurrency === 'GBp' || finalCurrency === 'GBX';
+      const penceDivisor = isPenceCurrency ? 100 : 1;
+      if (isPenceCurrency) {
         finalCurrency = 'GBP';
         currentPrice = currentPrice / 100;
         prevClose = prevClose / 100;
@@ -5445,6 +5448,102 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         dayOpen = dayOpen / 100;
         dayHigh = dayHigh / 100;
         dayLow = dayLow / 100;
+      }
+
+      // Real exchange timestamps & extended-hours (pre-market / after-hours) strictly from live Yahoo Finance quote
+      const toValidDate = (v: any): Date | null => {
+        if (!v) return null;
+        if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v;
+        if (typeof v === 'number') {
+          const ms = v < 1e12 ? v * 1000 : v;
+          const d = new Date(ms);
+          return Number.isNaN(d.getTime()) ? null : d;
+        }
+        const d = new Date(v);
+        return Number.isNaN(d.getTime()) ? null : d;
+      };
+      const formatExchangeTs = (v: any, tzName?: string | null, tzShort?: string | null): string | null => {
+        const d = toValidDate(v);
+        if (!d) return null;
+        const tz = tzName || 'America/New_York';
+        try {
+          const formatted = new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+            timeZone: tz,
+          }).format(d);
+          return tzShort ? `${formatted} ${tzShort}` : formatted;
+        } catch {
+          const formatted = new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+            timeZone: 'UTC',
+          }).format(d);
+          return `${formatted} UTC`;
+        }
+      };
+      const formatShortDateEn = (v: any): string | null => {
+        const d = toValidDate(v);
+        if (!d) return null;
+        return new Intl.DateTimeFormat('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(d);
+      };
+
+      const marketState: string | null = typeof yfQuote?.marketState === 'string' ? yfQuote.marketState : null;
+      const exchangeTzName: string | null = typeof yfQuote?.exchangeTimezoneName === 'string' ? yfQuote.exchangeTimezoneName : null;
+      const exchangeTzShort: string | null = typeof yfQuote?.exchangeTimezoneShortName === 'string' ? yfQuote.exchangeTimezoneShortName : null;
+      const regTimeDate = toValidDate(yfQuote?.regularMarketTime);
+      const regularMarketTime = regTimeDate ? regTimeDate.toISOString() : null;
+      const regularMarketTimeFormatted = formatExchangeTs(regTimeDate, exchangeTzName, exchangeTzShort);
+
+      let extendedHoursSession: 'pre' | 'post' | null = null;
+      let afterHoursPrice: number | null = null;
+      let afterHoursChange: number | null = null;
+      let afterHoursChangePct: number | null = null;
+      let extendedHoursTime: string | null = null;
+      let extendedHoursTimeFormatted: string | null = null;
+
+      const hasPreQuote = typeof yfQuote?.preMarketPrice === 'number' && Number.isFinite(yfQuote.preMarketPrice) && yfQuote.preMarketPrice > 0;
+      const hasPostQuote = typeof yfQuote?.postMarketPrice === 'number' && Number.isFinite(yfQuote.postMarketPrice) && yfQuote.postMarketPrice > 0;
+
+      if (marketState !== 'REGULAR') {
+        if (hasPreQuote && (marketState === 'PRE' || marketState === 'PREPRE' || !hasPostQuote)) {
+          extendedHoursSession = 'pre';
+          afterHoursPrice = parseFloat((yfQuote.preMarketPrice / penceDivisor).toFixed(2));
+          afterHoursChange = typeof yfQuote.preMarketChange === 'number' && Number.isFinite(yfQuote.preMarketChange)
+            ? parseFloat((yfQuote.preMarketChange / penceDivisor).toFixed(2))
+            : parseFloat((afterHoursPrice - currentPrice).toFixed(2));
+          afterHoursChangePct = typeof yfQuote.preMarketChangePercent === 'number' && Number.isFinite(yfQuote.preMarketChangePercent)
+            ? parseFloat(yfQuote.preMarketChangePercent.toFixed(2))
+            : (currentPrice > 0 ? parseFloat((((afterHoursPrice - currentPrice) / currentPrice) * 100).toFixed(2)) : null);
+          const preDate = toValidDate(yfQuote.preMarketTime);
+          extendedHoursTime = preDate ? preDate.toISOString() : null;
+          extendedHoursTimeFormatted = formatExchangeTs(preDate, exchangeTzName, exchangeTzShort);
+        } else if (hasPostQuote) {
+          extendedHoursSession = 'post';
+          afterHoursPrice = parseFloat((yfQuote.postMarketPrice / penceDivisor).toFixed(2));
+          afterHoursChange = typeof yfQuote.postMarketChange === 'number' && Number.isFinite(yfQuote.postMarketChange)
+            ? parseFloat((yfQuote.postMarketChange / penceDivisor).toFixed(2))
+            : parseFloat((afterHoursPrice - currentPrice).toFixed(2));
+          afterHoursChangePct = typeof yfQuote.postMarketChangePercent === 'number' && Number.isFinite(yfQuote.postMarketChangePercent)
+            ? parseFloat(yfQuote.postMarketChangePercent.toFixed(2))
+            : (currentPrice > 0 ? parseFloat((((afterHoursPrice - currentPrice) / currentPrice) * 100).toFixed(2)) : null);
+          const postDate = toValidDate(yfQuote.postMarketTime);
+          extendedHoursTime = postDate ? postDate.toISOString() : null;
+          extendedHoursTimeFormatted = formatExchangeTs(postDate, exchangeTzName, exchangeTzShort);
+        }
       }
 
       // Live FX conversion when financial statements are reported in a different currency (e.g. TSM: TWD->USD, NVO: DKK->USD, ASML: EUR->USD, BABA: CNY->USD)
@@ -5830,18 +5929,25 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
           dailyChangePct: parseFloat(Number(dailyChangePct).toFixed(2)),
           dailyChangeAmount: parseFloat(Number(dailyChangeAmount).toFixed(2)),
-          afterHoursPrice: parseFloat((currentPrice * 1.002).toFixed(2)),
-          afterHoursChange: parseFloat((currentPrice * 0.002).toFixed(2)),
-          afterHoursChangePct: 0.20,
+          afterHoursPrice,
+          afterHoursChange,
+          afterHoursChangePct,
+          extendedHoursSession,
+          extendedHoursTime,
+          extendedHoursTimeFormatted,
+          marketState,
+          regularMarketTime,
+          regularMarketTimeFormatted,
+          exchangeTimezoneShortName: exchangeTzShort,
           exchange: tv?.exchange || (rawTicker.includes(':') ? rawTicker.split(':')[0] : (parsed.exchange || 'NASDAQ')),
           open: parseFloat(Number(dayOpen).toFixed(2)),
           previousClose: parseFloat(Number(prevClose).toFixed(2)),
-          volume: tv?.volume ? Math.round(tv.volume) : (fhMetrics?.['10DayAverageTradingVolume'] ? Math.round(fhMetrics['10DayAverageTradingVolume'] * 1e6) : 25000000),
+          volume: tv?.volume ? Math.round(tv.volume) : (typeof yfQuote?.regularMarketVolume === 'number' ? Math.round(yfQuote.regularMarketVolume) : (fhMetrics?.['10DayAverageTradingVolume'] ? Math.round(fhMetrics['10DayAverageTradingVolume'] * 1e6) : null)),
           dayLow: parseFloat(Number(dayLow).toFixed(2)),
           dayHigh: parseFloat(Number(dayHigh).toFixed(2)),
           sharesOut: Math.round(sharesOut),
           marketCap: Math.round(mCap),
-          marketCapGrowth: tv?.perf1Y != null ? parseFloat(Number(tv.perf1Y).toFixed(1)) : -5.0,
+          marketCapGrowth: tv?.perf1Y != null ? parseFloat(Number(tv.perf1Y).toFixed(1)) : null,
           revenueGrowth: revGrowthVal,
           netIncomeGrowth: netIncGrowthVal,
           epsGrowth: netIncGrowthVal,
@@ -5852,12 +5958,12 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           priceToBook: realPriceToBook,
           evToEbitda: realEvToEbitda,
           beta: realBeta,
-          week52Low: realWeek52Low ?? parseFloat((currentPrice * 0.75).toFixed(2)),
-          week52High: realWeek52High ?? parseFloat((currentPrice * 1.25).toFixed(2)),
+          week52Low: realWeek52Low ?? roundOrNull(yfQuote?.fiftyTwoWeekLow != null ? yfQuote.fiftyTwoWeekLow / penceDivisor : null),
+          week52High: realWeek52High ?? roundOrNull(yfQuote?.fiftyTwoWeekHigh != null ? yfQuote.fiftyTwoWeekHigh / penceDivisor : null),
           dividendYield: divYield ? parseFloat(divYield.toFixed(2)) : null,
           dividendAmount: divRate ? parseFloat(Number(divRate).toFixed(2)) : (divYield && currentPrice ? parseFloat((currentPrice * (divYield / 100)).toFixed(2)) : null),
-          exDividendDate: 'Sep 10, 2026',
-          nextEarningsDate: 'Nov 17, 2026',
+          exDividendDate: formatShortDateEn(yfSD?.exDividendDate ?? yfKS?.lastDividendDate ?? yfQuote?.dividendDate) || '—',
+          nextEarningsDate: formatShortDateEn(yfQuote?.earningsTimestampStart ?? yfQuote?.earningsTimestamp ?? tv?.earningsDate) || '—',
           analystsRecommendation: recKey,
           priceTarget: parseFloat(Number(targetMean).toFixed(2)),
           priceTargetUpside: upsidePercent,

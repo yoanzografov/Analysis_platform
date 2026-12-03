@@ -12,7 +12,7 @@ export interface StatisticSection {
   column: 1 | 2 | 3;
   description?: string;
   rows: StatisticRow[];
-  actionTab?: 'financials-ratios' | 'financials-income' | 'financials-balance' | 'financials-cashflow' | 'forecast';
+  actionTab?: 'financials-ratios' | 'financials-income' | 'financials-balance' | 'financials-cashflow' | 'forecast' | 'dividends';
 }
 
 export interface StockStatisticsResponse {
@@ -215,7 +215,7 @@ const SECTION_META: Record<
   'Balance Sheet': { id: 'balance-sheet', column: 2, actionTab: 'financials-balance' },
   'Cash Flow': { id: 'cash-flow', column: 2, actionTab: 'financials-cashflow' },
   'Margins': { id: 'margins', column: 2 },
-  'Dividends & Yields': { id: 'dividends-yields', column: 3 },
+  'Dividends & Yields': { id: 'dividends-yields', column: 3, actionTab: 'dividends' },
   'Analyst Forecast': { id: 'analyst-forecast', column: 3, actionTab: 'forecast' },
   'Fair Value': { id: 'fair-value', column: 3 },
   'Stock Splits': { id: 'stock-splits', column: 3 },
@@ -729,6 +729,7 @@ async function buildYahooFallbackStatistics(
       id: 'dividends-yields',
       title: 'Dividends & Yields',
       column: 3,
+      actionTab: 'dividends',
       rows: [
         { label: 'Dividend Per Share', value: divRate !== null && divRate > 0 ? fmtMoneyVal(divRate, ccySym) : 'n/a' },
         { label: 'Dividend Yield', value: divYieldPct !== null ? `${divYieldPct.toFixed(2)}%` : 'n/a' },

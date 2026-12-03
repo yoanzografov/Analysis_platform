@@ -33,6 +33,7 @@ import {
   Scale,
   Download,
   Moon,
+  Sun,
   Sparkles,
   BarChart3,
   PlusCircle,
@@ -547,6 +548,20 @@ export default function StockAnalysisExplorer({
       : 0
   );
   const isPositive = activeStockChange >= 0;
+
+  const rawAfterHoursPrice = typeof data?.overview?.afterHoursPrice === 'number' && Number.isFinite(data.overview.afterHoursPrice) && data.overview.afterHoursPrice > 0
+    ? data.overview.afterHoursPrice
+    : null;
+  const activeAfterHoursPrice = rawAfterHoursPrice != null ? rawAfterHoursPrice * fxMultiplier : null;
+  const activeAfterHoursChange = (typeof data?.overview?.afterHoursChange === 'number' && Number.isFinite(data.overview.afterHoursChange))
+    ? data.overview.afterHoursChange * fxMultiplier
+    : (activeAfterHoursPrice != null ? activeAfterHoursPrice - activeStockPrice : null);
+  const activeAfterHoursChangePct = (typeof data?.overview?.afterHoursChangePct === 'number' && Number.isFinite(data.overview.afterHoursChangePct))
+    ? data.overview.afterHoursChangePct
+    : (activeAfterHoursChange != null && activeStockPrice > 0 ? (activeAfterHoursChange / activeStockPrice) * 100 : null);
+  const isAfterHoursPositive = (activeAfterHoursChangePct ?? activeAfterHoursChange ?? 0) >= 0;
+  const isPreMarketSession = data?.overview?.extendedHoursSession === 'pre';
+  const regularQuoteLabel = data?.overview?.marketState === 'REGULAR' ? 'Real-time' : 'At close';
 
   // Fetch historical chart points for the selected range
   useEffect(() => {
@@ -1333,35 +1348,46 @@ export default function StockAnalysisExplorer({
 
             {/* Big Price & Change Row */}
             <div className="flex flex-wrap items-start gap-x-10 gap-y-3 mt-3">
-              {/* Close Price Block */}
+              {/* Close / Regular Market Price Block */}
               <div className="flex flex-col">
                 <div className="flex items-baseline gap-2.5">
                   <span className="text-3xl sm:text-4xl font-black text-ink tracking-tight font-mono">
                     {currencySymbol}{activeStockPrice.toFixed(2)}
                   </span>
                   <span className={`text-lg sm:text-xl font-bold font-mono ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
-                    {isPositive ? '+' : ''}{currencySymbol}{activeDailyChangeAmount.toFixed(2)} ({isPositive ? '+' : ''}{activeStockChange.toFixed(2)}%)
+                    {activeDailyChangeAmount >= 0 ? '+' : '-'}{currencySymbol}{Math.abs(activeDailyChangeAmount).toFixed(2)} ({isPositive ? '+' : ''}{activeStockChange.toFixed(2)}%)
                   </span>
                 </div>
-                <div className="text-xs text-ink-faint mt-1 font-medium">
-                  At close: Nov 6, 2026, 4:00 PM EST
-                </div>
+                {data?.overview?.regularMarketTimeFormatted && (
+                  <div className="text-xs text-ink-faint mt-1 font-medium">
+                    {regularQuoteLabel}: {data.overview.regularMarketTimeFormatted}
+                  </div>
+                )}
               </div>
 
-              {/* After-hours block */}
-              {data?.overview?.afterHoursPrice && (
+              {/* Real Extended-Hours Block (Pre-market / After-hours — only when live exchange quote exists) */}
+              {activeAfterHoursPrice != null && (
                 <div className="flex flex-col">
                   <div className="flex items-baseline gap-2.5">
                     <span className="text-2xl sm:text-3xl font-extrabold text-ink font-mono">
-                      {data.overview.afterHoursPrice.toFixed(2)}
+                      {currencySymbol}{activeAfterHoursPrice.toFixed(2)}
                     </span>
-                    <span className="text-base sm:text-lg font-bold text-emerald-500 font-mono">
-                      +{data.overview.afterHoursChange?.toFixed(2)} (+{data.overview.afterHoursChangePct?.toFixed(2)}%)
-                    </span>
+                    {activeAfterHoursChange != null && activeAfterHoursChangePct != null && (
+                      <span className={`text-base sm:text-lg font-bold font-mono ${isAfterHoursPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        {activeAfterHoursChange >= 0 ? '+' : '-'}{currencySymbol}{Math.abs(activeAfterHoursChange).toFixed(2)} ({isAfterHoursPositive ? '+' : ''}{activeAfterHoursChangePct.toFixed(2)}%)
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-ink-faint mt-1 font-medium flex items-center gap-1">
-                    <Moon className="w-3.5 h-3.5 text-amber-400" />
-                    <span>After-hours: Nov 6, 2026, 7:59 PM EST</span>
+                    {isPreMarketSession ? (
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                    ) : (
+                      <Moon className="w-3.5 h-3.5 text-amber-400" />
+                    )}
+                    <span>
+                      {isPreMarketSession ? 'Pre-market' : 'After-hours'}
+                      {data?.overview?.extendedHoursTimeFormatted ? `: ${data.overview.extendedHoursTimeFormatted}` : ''}
+                    </span>
                   </div>
                 </div>
               )}
@@ -3052,6 +3078,8 @@ export default function StockAnalysisExplorer({
                     onNavigateTab={(action) => {
                       if (action === 'forecast') {
                         setActiveTab('forecast');
+                      } else if (action === 'dividends') {
+                        setActiveTab('dividends');
                       } else if (action === 'financials-ratios') {
                         setActiveTab('financials');
                         setFinancialSubTab('ratios');

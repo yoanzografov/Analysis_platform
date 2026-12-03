@@ -26,6 +26,13 @@ export interface StockAnalysisData {
     afterHoursPrice?: number | null;
     afterHoursChange?: number | null;
     afterHoursChangePct?: number | null;
+    extendedHoursSession?: 'pre' | 'post' | null;
+    extendedHoursTime?: string | null;
+    extendedHoursTimeFormatted?: string | null;
+    marketState?: string | null;
+    regularMarketTime?: string | null;
+    regularMarketTimeFormatted?: string | null;
+    exchangeTimezoneShortName?: string | null;
     exchange?: string;
     open?: number | null;
     previousClose?: number | null;
