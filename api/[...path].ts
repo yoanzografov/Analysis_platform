@@ -7,6 +7,7 @@ import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildF
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 import { fetchSecAnnualRecords } from '../src/utils/secEdgarParser.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
+import { fetchStockStatisticsData } from '../src/utils/stockStatisticsFetcher.js';
 import { buildDividendsData } from '../src/utils/dividendHelper.js';
 import { PLATFORM_KNOWLEDGE } from '../src/data/platformKnowledge.js';
 import {
@@ -2313,6 +2314,20 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
     }
     return "";
   };
+
+  if (url.includes("stock-statistics")) {
+    const rawTicker = String(req.query.ticker || "").trim();
+    if (!rawTicker) return res.status(400).json({ error: "Missing ticker" });
+    try {
+      const cacheKey = `stock_statistics_v1_${rawTicker.toUpperCase()}`;
+      const statsData = await getCachedOrFetch(cacheKey, 15 * 60_000, async () => {
+        return fetchStockStatisticsData(rawTicker, yahooFinance);
+      }, false);
+      return res.json(statsData);
+    } catch (e: any) {
+      return res.status(503).json({ error: e?.message || "Failed to fetch live stock statistics" });
+    }
+  }
 
   if (url.includes("stock-search")) {
     const rawQ = String(req.query.q || "").trim();
