@@ -423,8 +423,8 @@ export default function FairValueCalculatorModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[1000000] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto font-sans">
-      <div className="w-full max-w-6xl bg-card border border-border rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150 my-auto max-h-[96vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[1000000] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md font-sans">
+      <div className="w-full max-w-6xl bg-card border border-border rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[92dvh] overflow-y-auto">
         
         {/* Modal Top Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">

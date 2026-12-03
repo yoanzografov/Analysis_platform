@@ -83,8 +83,14 @@ export default function RoiCalculatorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-4 bg-bg/80 backdrop-blur-md font-sans">
-      <div className="w-full max-w-2xl bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+    <div
+      className="fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-4 bg-bg/80 backdrop-blur-md font-sans"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150"
+        onClick={e => e.stopPropagation()}
+      >
         
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-border/40 pb-3.5">

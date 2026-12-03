@@ -1847,19 +1847,9 @@ export default function StockAnalysisExplorer({
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {/* ─── Floating Interactive Metric Chart Popover / Modal (StockAnalysis Style) ─── */}
+                        {/* ─── Centered Interactive Metric Chart Modal (InvestoLens / StockAnalysis Style) ─── */}
                         {activeMetricRow && hoverPos && typeof document !== 'undefined' && createPortal(
                           (() => {
-                            const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
-                            const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
-                            const isMobileView = vw < 640;
-                            const popW = Math.min(640, vw - 24);
-                            const popH = Math.min(560, vh - 24);
-                            const safeLeft = Math.max(12 + popW / 2, Math.min(vw - 12 - popW / 2, hoverPos.x));
-                            const canOpenAbove = hoverPos.y - 16 - popH >= 12;
-                            const safeTop = canOpenAbove
-                              ? Math.max(12, hoverPos.y - 16 - popH)
-                              : Math.max(12, Math.min(vh - 12 - popH, hoverPos.y + 24));
                             const closeChartPopover = () => {
                               setPinnedMetricRow(null);
                               setHoveredMetricRow(null);
@@ -1868,61 +1858,45 @@ export default function StockAnalysisExplorer({
                             };
 
                             return (
-                              <>
-                                {isMobileView && (
-                                  <div
-                                    onClick={closeChartPopover}
-                                    className="fixed inset-0 z-[9998] bg-black/50 backdrop-blur-[2px]"
-                                  />
-                                )}
+                              <div
+                                onClick={closeChartPopover}
+                                className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150 font-sans"
+                              >
                                 <div
-                                  className={`fixed z-[9999] p-4 sm:p-5 rounded-2xl bg-card/95 backdrop-blur-xl border border-border/90 shadow-2xl animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto ${
-                                    pinnedMetricRow ? 'pointer-events-auto ring-2 ring-indigo-500/50 shadow-indigo-500/10' : 'pointer-events-auto'
-                                  }`}
-                                  style={
-                                    isMobileView
-                                      ? {
-                                          top: '50%',
-                                          left: '50%',
-                                          width: 'min(94vw, 480px)',
-                                          transform: 'translate(-50%, -50%)',
-                                        }
-                                      : {
-                                          top: `${safeTop}px`,
-                                          left: `${safeLeft}px`,
-                                          width: `${popW}px`,
-                                          transform: 'translate(-50%, 0)',
-                                        }
-                                  }
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="w-full max-w-[680px] max-h-[90dvh] rounded-2xl bg-card border border-border/90 shadow-2xl ring-1 ring-indigo-500/30 animate-in zoom-in-95 duration-150 flex flex-col overflow-hidden"
                                 >
-                            {/* Card Header */}
-                            <div className="flex items-start justify-between gap-3 pb-3 mb-2.5 border-b border-border/70">
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shrink-0">
-                                    <BarChart3 className="w-4 h-4" />
-                                  </span>
-                                  <h4 className="text-sm font-black text-ink truncate">
-                                    {activeMetricRow.name}
-                                  </h4>
-                                </div>
-                                <div className="text-[11px] text-ink-faint mt-0.5 font-medium">
-                                  {cleanTicker} · {activeCurrency} · {financialFreq === 'annual' ? 'Годишни финансови данни' : financialFreq === 'quarterly' ? 'Тримесечни финансови данни' : 'Trailing Twelve Months (TTM)'}
-                                </div>
-                              </div>
+                                  {/* Sticky Modal Header */}
+                                  <div className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-border/70 bg-card">
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <span className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shrink-0">
+                                          <BarChart3 className="w-4 h-4" />
+                                        </span>
+                                        <h4 className="text-sm sm:text-base font-black text-ink truncate">
+                                          {activeMetricRow.name}
+                                        </h4>
+                                      </div>
+                                      <div className="text-[11px] text-ink-faint mt-0.5 font-medium">
+                                        {cleanTicker} · {activeCurrency} · {financialFreq === 'annual' ? 'Годишни финансови данни' : financialFreq === 'quarterly' ? 'Тримесечни финансови данни' : 'Trailing Twelve Months (TTM)'}
+                                      </div>
+                                    </div>
 
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={closeChartPopover}
-                                  className="p-1.5 rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                                  title="Затвори графиката"
-                                  aria-label="Затвори графиката"
-                                >
-                                  <X className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={closeChartPopover}
+                                        className="p-1.5 rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                                        title="Затвори графиката"
+                                        aria-label="Затвори графиката"
+                                      >
+                                        <X className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Scrollable Modal Body */}
+                                  <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
 
                             {/* Inspected Bar Detail Banner */}
                             {currentInspectBar && (
@@ -2056,10 +2030,11 @@ export default function StockAnalysisExplorer({
                             />
 
                             <div className="text-center text-[10px] text-ink-faint mt-2">
-                              💡 Кликнете върху бутона 📊 или ✕ за затваряне
+                              💡 Кликнете извън прозореца или ✕ за затваряне
                             </div>
-                          </div>
-                              </>
+                                  </div>
+                                </div>
+                              </div>
                             );
                           })(),
                           document.body

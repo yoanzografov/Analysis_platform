@@ -193,7 +193,7 @@ export default function ProfitCalculatorModal({
       onClick={onClose}
     >
       <div 
-        className="w-full max-w-4xl bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150 text-ink"
+        className="w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150 text-ink"
         onClick={e => e.stopPropagation()}
       >
         {/* Header Banner - Native Platform Style */}

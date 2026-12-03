@@ -428,8 +428,8 @@ export default function DcfCalculatorModal({
   const maxChartFcf = Math.max(...dcf.yearlyCashFlows.map(y => y.projectedFcf), 1);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto font-sans">
-      <div className="relative w-full max-w-5xl bg-stone-900 border border-stone-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[96vh] my-auto text-stone-100">
+    <div className="fixed inset-0 z-[1000000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 font-sans">
+      <div className="relative w-full max-w-5xl bg-stone-900 border border-stone-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] text-stone-100">
         
         {/* Top Header */}
         <div className="p-4 sm:p-5 border-b border-stone-800 flex items-center justify-between gap-3 bg-stone-950/80">

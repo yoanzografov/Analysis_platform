@@ -548,11 +548,11 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4"
+      className="fixed inset-0 z-[1000000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-7xl max-h-[94vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl p-4 sm:p-6 space-y-6"
+        className="relative w-full max-w-7xl max-h-[92dvh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl p-4 sm:p-6 space-y-6"
         onClick={e => e.stopPropagation()}
       >
         {/* Top Header */}
