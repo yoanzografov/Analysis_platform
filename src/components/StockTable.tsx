@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Stock, TableFilter, PriceAlert } from '../types';
-import { Search, Sparkles, TrendingUp, TrendingDown, Edit3, Check, X, ExternalLink, Plus, Newspaper, Trash2, Calculator, Save, Bell, CheckSquare, Lock, Activity, BarChart2, Building2, Coins, DollarSign, History, LayoutDashboard, LineChart, Target } from 'lucide-react';
+import { Search, Sparkles, TrendingUp, TrendingDown, Edit3, Check, X, ExternalLink, ArrowUpRight, Plus, Newspaper, Trash2, Calculator, Save, Bell, CheckSquare, Lock, Activity, BarChart2, Building2, Coins, DollarSign, History, LayoutDashboard, LineChart, Target } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import StockDetailChartModal from './StockDetailChartModal';
 import DividendModal from './DividendModal';
@@ -978,7 +978,14 @@ export default function StockTable({
  <th className="py-3 px-4 cursor-pointer hover:bg-white/10/50 whitespace-nowrap" onClick={() => handleSort('ticker')}>
  Ticker{sortField === 'ticker' ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}
  </th>
- <th className="py-3 px-4 whitespace-nowrap">Company Name</th>
+ <th className="py-2.5 px-4 whitespace-nowrap">
+   <div className="flex flex-col leading-tight">
+     <span>Company Name</span>
+     <span className="text-[10px] font-semibold normal-case tracking-normal text-indigo-400/90 mt-0.5">
+       2× клик → Stocks
+     </span>
+   </div>
+ </th>
  <th className="py-3 px-4 text-center whitespace-nowrap">Statistics</th>
  <th className="py-3 px-4 text-center whitespace-nowrap">365 Chart</th>
  <th className="py-3 px-4 whitespace-nowrap">Date</th>
@@ -1168,17 +1175,33 @@ export default function StockTable({
       <StockLogo ticker={stock.ticker} />
       <span className="truncate">{stock.companyName}</span>
     </div>
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        startInlineEdit(stock);
-      }}
-      onDoubleClick={(e) => e.stopPropagation()}
-      className="p-1 rounded-md text-indigo-400 opacity-70 group-hover:opacity-100 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer shrink-0"
-      title="Редактирай ред"
-    >
-      <Edit3 className="w-3.5 h-3.5 text-indigo-400" />
-    </button>
+    <div className="flex items-center gap-0.5 shrink-0">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onNavigateToStocksTab?.(stock);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className="p-1 rounded-md text-indigo-400 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer shrink-0"
+        title="Отвори в Stocks (или двоен клик)"
+        aria-label={`Отвори ${stock.companyName} в Stocks`}
+      >
+        <ArrowUpRight className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          startInlineEdit(stock);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className="p-1 rounded-md text-indigo-400 opacity-70 group-hover:opacity-100 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer shrink-0"
+        title="Редактирай ред"
+      >
+        <Edit3 className="w-3.5 h-3.5 text-indigo-400" />
+      </button>
+    </div>
   </div>
   )}
   </td>
