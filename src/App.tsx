@@ -38,6 +38,7 @@ const ProfitCalculatorModal = lazy(() => import('./components/ProfitCalculatorMo
 const FairValueCalculatorModal = lazy(() => import('./components/FairValueCalculatorModal'));
 const DcfCalculatorModal = lazy(() => import('./components/DcfCalculatorModal'));
 const DividendCalculatorModal = lazy(() => import('./components/DividendCalculatorModal'));
+const InflationCalculatorModal = lazy(() => import('./components/InflationCalculatorModal'));
 import StockChecklistModal, { syncChecklistsWithCloud } from './components/StockChecklistModal';
 const FinancialFlagsModal = lazy(() => import('./components/FinancialFlagsModal'));
 const PercentCalculatorModal = lazy(() => import('./components/PercentCalculatorModal'));
@@ -155,7 +156,7 @@ export default function App() {
  const [isSidebarOtherOpen, setIsSidebarOtherOpen] = useState(false);
  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
- type StandaloneToolId = 'percent' | 'profit' | 'roi' | 'investment' | 'dividend';
+ type StandaloneToolId = 'percent' | 'profit' | 'roi' | 'investment' | 'dividend' | 'inflation';
  const detectStandaloneTool = (rawHash: string): StandaloneToolId | null => {
    const h = (rawHash || '').toLowerCase();
    if (h.includes('percent-calculator') || h.includes('percentage-calculator') || h.includes('pctdifference')) return 'percent';
@@ -163,6 +164,7 @@ export default function App() {
    if (h.includes('roi-calculator')) return 'roi';
    if (h.includes('investment-calculator')) return 'investment';
    if (h.includes('dividend-calculator')) return 'dividend';
+   if (h.includes('inflation-calculator')) return 'inflation';
    return null;
  };
  const [standaloneTool, setStandaloneTool] = useState<StandaloneToolId | null>(() =>
@@ -183,6 +185,7 @@ export default function App() {
      roi: 'ROI Calculator — RayVes.com',
      investment: 'Сложна Лихва — Инвестиционен Калкулатор — RayVes.com',
      dividend: 'Dividend Calculator — RayVes.com',
+     inflation: 'Inflation Calculator — Калкулатор за Инфлация — RayVes.com',
    };
    const prev = document.title;
    document.title = titles[standaloneTool];
@@ -1887,6 +1890,7 @@ export default function App() {
       { id: 'roi', hash: '#roi-calculator', label: 'ROI' },
       { id: 'investment', hash: '#investment-calculator', label: 'Сложна Лихва' },
       { id: 'dividend', hash: '#dividend-calculator', label: 'Dividend' },
+      { id: 'inflation', hash: '#inflation-calculator', label: 'Inflation' },
     ];
     const exitStandaloneToPlatform = () => {
       clearHashUrl();
@@ -1993,6 +1997,14 @@ export default function App() {
                 standalone={true}
                 onClose={exitStandaloneToPlatform}
                 stocks={stocks}
+              />
+            )}
+            {standaloneTool === 'inflation' && (
+              <InflationCalculatorModal
+                isOpen={true}
+                standalone={true}
+                onClose={exitStandaloneToPlatform}
+                baseCurrency={baseCurrency}
               />
             )}
           </Suspense>
@@ -2470,7 +2482,7 @@ export default function App() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-mono font-bold">
-                  5
+                  6
                 </span>
                 <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-200 shrink-0 ${isSidebarToolsOpen ? 'rotate-180 text-emerald-400' : ''}`} />
               </div>
@@ -2551,6 +2563,21 @@ export default function App() {
                     <span className="truncate">Dividend Calculator</span>
                   </span>
                   <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
+                </a>
+
+                <a
+                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#inflation-calculator`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsMobileNavOpen(false)}
+                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                  title="Отвори Inflation Calculator (Реален CPI) в нов прозорец"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <span className="truncate">Inflation Calculator</span>
+                  </span>
+                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-rose-400 transition-colors shrink-0" />
                 </a>
               </div>
             )}

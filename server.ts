@@ -10,6 +10,7 @@ import * as yfModule from 'yahoo-finance2';
 import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildFinancialRatios, getCompanySegments } from './src/utils/financialStatementsBuilder';
 import { fetchStockStatisticsData } from './src/utils/stockStatisticsFetcher';
 import { fetchStockMetricsData } from './src/utils/stockMetricsFetcher';
+import { fetchInflationCpiHistory } from './src/utils/inflationCpiFetcher';
 import { buildDividendsData } from './src/utils/dividendHelper';
 
 const YahooFinance = (yfModule as any).default?.default || (yfModule as any).default || yfModule;
@@ -1471,6 +1472,20 @@ app.get("/api/stock-metrics", async (req, res) => {
     return res.json(data);
   } catch (e: any) {
     return res.status(503).json({ error: e?.message || "Failed to fetch live stock metrics" });
+  }
+});
+
+let inflationCpiCache: { data: any; ts: number } | null = null;
+app.get("/api/inflation-cpi-history", async (_req, res) => {
+  if (inflationCpiCache && Date.now() - inflationCpiCache.ts < 6 * 60 * 60_000) {
+    return res.json(inflationCpiCache.data);
+  }
+  try {
+    const data = await fetchInflationCpiHistory();
+    inflationCpiCache = { data, ts: Date.now() };
+    return res.json(data);
+  } catch (e: any) {
+    return res.status(503).json({ error: e?.message || "Failed to fetch live CPI history" });
   }
 });
 

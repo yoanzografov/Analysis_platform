@@ -9,6 +9,7 @@ import { fetchSecAnnualRecords } from '../src/utils/secEdgarParser.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
 import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '../src/utils/stockStatisticsFetcher.js';
 import { fetchStockMetricsData } from '../src/utils/stockMetricsFetcher.js';
+import { fetchInflationCpiHistory } from '../src/utils/inflationCpiFetcher.js';
 import { buildDividendsData } from '../src/utils/dividendHelper.js';
 import { PLATFORM_KNOWLEDGE } from '../src/data/platformKnowledge.js';
 import {
@@ -2327,6 +2328,17 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
       return res.json(statsData);
     } catch (e: any) {
       return res.status(503).json({ error: e?.message || "Failed to fetch live stock statistics" });
+    }
+  }
+
+  if (url.includes("inflation-cpi-history")) {
+    try {
+      const cpiData = await getCachedOrFetch("inflation_cpi_history_v1", 6 * 60 * 60_000, async () => {
+        return fetchInflationCpiHistory();
+      }, false);
+      return res.json(cpiData);
+    } catch (e: any) {
+      return res.status(503).json({ error: e?.message || "Failed to fetch live CPI history" });
     }
   }
 
