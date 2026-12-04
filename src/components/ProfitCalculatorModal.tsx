@@ -11,6 +11,7 @@ interface Props {
   stocks: Stock[];
   baseCurrency?: 'USD' | 'EUR';
   initialTicker?: string;
+  standalone?: boolean;
 }
 
 // Helper to safely parse strings with both comma and dot decimal separators
@@ -37,7 +38,8 @@ export default function ProfitCalculatorModal({
   onClose,
   stocks,
   baseCurrency = 'USD',
-  initialTicker
+  initialTicker,
+  standalone = false
 }: Props) {
   // Pre-parse the raw CSV dataset once for instant lookup fallback
   const fallbackStocks = useMemo(() => {
@@ -189,11 +191,19 @@ export default function ProfitCalculatorModal({
 
   return (
     <div 
-      className="fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-4 bg-bg/80 backdrop-blur-md font-sans"
-      onClick={onClose}
+      className={
+        standalone
+          ? 'w-full py-2 sm:py-4 font-sans'
+          : 'fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-4 bg-bg/80 backdrop-blur-md font-sans'
+      }
+      onClick={standalone ? undefined : onClose}
     >
       <div 
-        className="w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150 text-ink"
+        className={
+          standalone
+            ? 'w-full max-w-5xl mx-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 text-ink'
+            : 'w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150 text-ink'
+        }
         onClick={e => e.stopPropagation()}
       >
         {/* Header Banner - Native Platform Style */}
@@ -230,25 +240,29 @@ export default function ProfitCalculatorModal({
             >
               Изчисти
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                window.open(`${window.location.origin}${window.location.pathname}#stock-profit-calculator`, '_blank');
-              }}
-              className="px-2.5 py-1 text-[10px] font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
-              title="Отвори в нов прозорец"
-            >
-              <ExternalLink className="w-3 h-3" />
-              <span>Нов прозорец</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card-hover transition-all cursor-pointer ml-1"
-              title="Затвори"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            {!standalone && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.open(`${window.location.origin}${window.location.pathname}#stock-profit-calculator`, '_blank');
+                  }}
+                  className="px-2.5 py-1 text-[10px] font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                  title="Отвори в нов прозорец"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>Нов прозорец</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card-hover transition-all cursor-pointer ml-1"
+                  title="Затвори"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 

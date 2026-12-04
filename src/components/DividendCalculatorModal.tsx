@@ -32,6 +32,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   stocks?: Stock[];
+  standalone?: boolean;
 }
 
 type InvestmentType = 'portfolio' | 'single-stock';
@@ -279,7 +280,7 @@ function SvgLineChart({
   );
 }
 
-export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }: Props) {
+export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], standalone = false }: Props) {
   const resultsRef = useRef<HTMLDivElement | null>(null);
 
   const [tickerQuery, setTickerQuery] = useState('');
@@ -548,11 +549,19 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
 
   return (
     <div
-      className="fixed inset-0 z-[1000000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4"
-      onClick={onClose}
+      className={
+        standalone
+          ? 'w-full py-2 sm:py-4 font-sans'
+          : 'fixed inset-0 z-[1000000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4'
+      }
+      onClick={standalone ? undefined : onClose}
     >
       <div
-        className="relative w-full max-w-7xl max-h-[92dvh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl p-4 sm:p-6 space-y-6"
+        className={
+          standalone
+            ? 'relative w-full max-w-7xl mx-auto rounded-2xl border border-border bg-card shadow-2xl p-4 sm:p-6 space-y-6'
+            : 'relative w-full max-w-7xl max-h-[92dvh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl p-4 sm:p-6 space-y-6'
+        }
         onClick={e => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -570,13 +579,15 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [] }
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {!standalone && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* SECTION 1: MarketBeat Form (Choose a Stock + 3-Column Input Grid + Reset/Calculate) */}

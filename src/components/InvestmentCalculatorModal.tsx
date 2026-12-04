@@ -34,6 +34,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   baseCurrency?: 'USD' | 'EUR';
+  standalone?: boolean;
 }
 
 const CURRENCY_OPTIONS: Array<{ code: CurrencyCode; label: string; title: string }> = [
@@ -488,7 +489,7 @@ function CompoundBreakdownChart({
   );
 }
 
-export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrency = 'USD' }: Props) {
+export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrency = 'USD', standalone = false }: Props) {
   const defaultCcy: CurrencyCode = baseCurrency === 'EUR' ? '€' : '$';
 
   const [currency, setCurrency] = useState<CurrencyCode>(defaultCcy);
@@ -600,7 +601,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
   if (!isOpen) return null;
 
   const isStandaloneWindow =
-    typeof window !== 'undefined' && window.location.hash.includes('investment-calculator');
+    standalone || (typeof window !== 'undefined' && window.location.hash.includes('investment-calculator'));
 
   const activeRows = breakdownMode === 'yearly' ? result.yearlyRows : result.monthlyRows;
   const showDepositInputs = regType === 'deposit' || regType === 'both';
@@ -728,7 +729,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
     <div
       className={
         isStandaloneWindow
-          ? 'min-h-screen w-full bg-bg text-ink p-2 sm:p-5 font-sans'
+          ? 'w-full py-2 sm:py-4 font-sans'
           : 'fixed inset-0 z-[1000000] flex items-center justify-center p-2 sm:p-4 bg-bg/85 backdrop-blur-md font-sans'
       }
       onClick={isStandaloneWindow ? undefined : onClose}
@@ -769,26 +770,28 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
             </button>
 
             {!isStandaloneWindow && (
-              <button
-                type="button"
-                onClick={() => window.open(shareUrl, '_blank')}
-                className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-400 hover:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-                title="Отвори в нов прозорец"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Нов прозорец</span>
-              </button>
-            )}
+              <>
+                <button
+                  type="button"
+                  onClick={() => window.open(shareUrl, '_blank')}
+                  className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-400 hover:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                  title="Отвори в нов прозорец"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Нов прозорец</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-xl border border-border bg-bg text-ink-faint hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-              title="Затвори"
-              aria-label="Затвори"
-            >
-              <X className="w-5 h-5" />
-            </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-1.5 rounded-xl border border-border bg-bg text-ink-faint hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                  title="Затвори"
+                  aria-label="Затвори"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 

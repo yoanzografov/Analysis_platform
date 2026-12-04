@@ -70,6 +70,7 @@ import {
   FileSpreadsheet,
   X,
   ExternalLink,
+  ArrowLeft,
   Wrench,
   Cloud,
   Lock,
@@ -153,10 +154,42 @@ export default function App() {
  const [isSidebarFairValueOpen, setIsSidebarFairValueOpen] = useState(false);
  const [isSidebarOtherOpen, setIsSidebarOtherOpen] = useState(false);
  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
- const [showPercentCalculatorModal, setShowPercentCalculatorModal] = useState(() => {
-    const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
-    return h.includes('percent-calculator') || h.includes('percentage-calculator') || h.includes('pctdifference');
-  });
+
+ type StandaloneToolId = 'percent' | 'profit' | 'roi' | 'investment' | 'dividend';
+ const detectStandaloneTool = (rawHash: string): StandaloneToolId | null => {
+   const h = (rawHash || '').toLowerCase();
+   if (h.includes('percent-calculator') || h.includes('percentage-calculator') || h.includes('pctdifference')) return 'percent';
+   if (h.includes('stock-profit-calculator')) return 'profit';
+   if (h.includes('roi-calculator')) return 'roi';
+   if (h.includes('investment-calculator')) return 'investment';
+   if (h.includes('dividend-calculator')) return 'dividend';
+   return null;
+ };
+ const [standaloneTool, setStandaloneTool] = useState<StandaloneToolId | null>(() =>
+   typeof window !== 'undefined' ? detectStandaloneTool(window.location.hash) : null
+ );
+
+ useEffect(() => {
+   const onHash = () => setStandaloneTool(detectStandaloneTool(window.location.hash));
+   window.addEventListener('hashchange', onHash);
+   return () => window.removeEventListener('hashchange', onHash);
+ }, []);
+
+ useEffect(() => {
+   if (!standaloneTool) return;
+   const titles: Record<StandaloneToolId, string> = {
+     percent: 'Percent Calculator — RayVes.com',
+     profit: 'Stock Profit Calculator — RayVes.com',
+     roi: 'ROI Calculator — RayVes.com',
+     investment: 'Сложна Лихва — Инвестиционен Калкулатор — RayVes.com',
+     dividend: 'Dividend Calculator — RayVes.com',
+   };
+   const prev = document.title;
+   document.title = titles[standaloneTool];
+   return () => { document.title = prev; };
+ }, [standaloneTool]);
+
+ const [showPercentCalculatorModal, setShowPercentCalculatorModal] = useState(false);
  const [showDividendCalculatorModal, setShowDividendCalculatorModal] = useState(false);
  const [showBentoAnalytics, setShowBentoAnalytics] = useState<boolean>(() => {
    try {
@@ -165,18 +198,9 @@ export default function App() {
      return false;
    }
  });
-  const [showRoiCalculatorModal, setShowRoiCalculatorModal] = useState(() => {
-    const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
-    return h.includes('roi-calculator');
-  });
-  const [showInvestmentCalculatorModal, setShowInvestmentCalculatorModal] = useState(() => {
-    const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
-    return h.includes('investment-calculator');
-  });
-  const [showProfitCalculatorModal, setShowProfitCalculatorModal] = useState(() => {
-    const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
-    return h.includes('stock-profit-calculator');
-  });
+  const [showRoiCalculatorModal, setShowRoiCalculatorModal] = useState(false);
+  const [showInvestmentCalculatorModal, setShowInvestmentCalculatorModal] = useState(false);
+  const [showProfitCalculatorModal, setShowProfitCalculatorModal] = useState(false);
   const [showFairValueModal, setShowFairValueModal] = useState(() => {
     const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
     return h.includes('fair-value');
@@ -1855,6 +1879,128 @@ export default function App() {
  document.body.removeChild(link);
  };
 
+  // Standalone full-page window for Tools calculators opened in a new tab/window
+  if (standaloneTool) {
+    const toolTabs: Array<{ id: StandaloneToolId; hash: string; label: string }> = [
+      { id: 'percent', hash: '#percent-calculator', label: 'Percent' },
+      { id: 'profit', hash: '#stock-profit-calculator', label: 'Profit' },
+      { id: 'roi', hash: '#roi-calculator', label: 'ROI' },
+      { id: 'investment', hash: '#investment-calculator', label: 'Сложна Лихва' },
+      { id: 'dividend', hash: '#dividend-calculator', label: 'Dividend' },
+    ];
+    const exitStandaloneToPlatform = () => {
+      clearHashUrl();
+      setStandaloneTool(null);
+    };
+    const switchStandaloneTool = (id: StandaloneToolId, hash: string) => {
+      if (window.history.replaceState) {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+      } else {
+        window.location.hash = hash;
+      }
+      setStandaloneTool(id);
+    };
+
+    return (
+      <div className={`min-h-screen bg-bg text-ink flex flex-col antialiased ${isDark ? 'dark' : ''}`}>
+        <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
+          <div className="max-w-[1400px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/rayves-logo.jpg"
+                alt="RayVes.com"
+                className="w-7 h-7 rounded-lg object-cover border border-amber-500/40 shrink-0"
+              />
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs sm:text-sm font-black tracking-tight text-ink">RAYVES</span>
+                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  Tools
+                </span>
+              </div>
+            </div>
+
+            <nav className="flex items-center gap-1 overflow-x-auto max-w-full">
+              {toolTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => switchStandaloneTool(t.id, t.hash)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    standaloneTool === t.id
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={exitStandaloneToPlatform}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink transition-colors cursor-pointer"
+                title="Отвори основната платформа"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Към платформата</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full px-2 sm:px-4 py-3 sm:py-5">
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-24">
+                <div className="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
+              </div>
+            }
+          >
+            {standaloneTool === 'percent' && (
+              <PercentCalculatorModal isOpen={true} standalone={true} onClose={exitStandaloneToPlatform} />
+            )}
+            {standaloneTool === 'profit' && (
+              <ProfitCalculatorModal
+                isOpen={true}
+                standalone={true}
+                onClose={exitStandaloneToPlatform}
+                stocks={stocks}
+                baseCurrency={baseCurrency}
+              />
+            )}
+            {standaloneTool === 'roi' && (
+              <RoiCalculatorModal
+                isOpen={true}
+                standalone={true}
+                onClose={exitStandaloneToPlatform}
+                baseCurrency={baseCurrency}
+              />
+            )}
+            {standaloneTool === 'investment' && (
+              <InvestmentCalculatorModal
+                isOpen={true}
+                standalone={true}
+                onClose={exitStandaloneToPlatform}
+                baseCurrency={baseCurrency}
+              />
+            )}
+            {standaloneTool === 'dividend' && (
+              <DividendCalculatorModal
+                isOpen={true}
+                standalone={true}
+                onClose={exitStandaloneToPlatform}
+                stocks={stocks}
+              />
+            )}
+          </Suspense>
+        </main>
+      </div>
+    );
+  }
+
   if (isAuthChecking) {
     return (
       <div className={`min-h-screen bg-bg text-ink flex items-center justify-center ${isDark ? 'dark' : ''}`}>
@@ -2332,65 +2478,80 @@ export default function App() {
 
             {isSidebarToolsOpen && (
               <div className="mt-1 pl-2 flex flex-col gap-1 text-xs font-bold animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  type="button"
-                  onClick={() => setShowPercentCalculatorModal(true)}
+                <a
+                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#percent-calculator`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsMobileNavOpen(false)}
                   className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Percentage Calculator"
+                  title="Отвори Percentage Calculator в нов прозорец"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 min-w-0">
                     <Percent className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span>Percent Calculator</span>
+                    <span className="truncate">Percent Calculator</span>
                   </span>
-                </button>
+                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-cyan-400 transition-colors shrink-0" />
+                </a>
 
-                <button
-                  type="button"
-                  onClick={() => setShowProfitCalculatorModal(true)}
+                <a
+                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#stock-profit-calculator`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsMobileNavOpen(false)}
                   className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Stock Profit Calculator"
+                  title="Отвори Stock Profit Calculator в нов прозорец"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 min-w-0">
                     <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Profit Calculator</span>
+                    <span className="truncate">Profit Calculator</span>
                   </span>
-                </button>
+                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-amber-400 transition-colors shrink-0" />
+                </a>
 
-                <button
-                  type="button"
-                  onClick={() => setShowRoiCalculatorModal(true)}
+                <a
+                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#roi-calculator`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsMobileNavOpen(false)}
                   className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори ROI Calculator"
+                  title="Отвори ROI Calculator в нов прозорец"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 min-w-0">
                     <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>ROI Calculator</span>
+                    <span className="truncate">ROI Calculator</span>
                   </span>
-                </button>
+                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
+                </a>
 
-                <button
-                  type="button"
-                  onClick={() => setShowInvestmentCalculatorModal(true)}
+                <a
+                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#investment-calculator`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsMobileNavOpen(false)}
                   className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Сложна Лихва & Растеж"
+                  title="Отвори Сложна Лихва & Растеж в нов прозорец"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 min-w-0">
                     <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>Сложна Лихва</span>
+                    <span className="truncate">Сложна Лихва</span>
                   </span>
-                </button>
+                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-purple-400 transition-colors shrink-0" />
+                </a>
 
-                <button
-                  type="button"
-                  onClick={() => setShowDividendCalculatorModal(true)}
+                <a
+                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#dividend-calculator`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsMobileNavOpen(false)}
                   className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Dividend & DRIP Калкулатор (MarketBeat стил)"
+                  title="Отвори Dividend & DRIP Калкулатор в нов прозорец"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 min-w-0">
                     <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Dividend Calculator</span>
+                    <span className="truncate">Dividend Calculator</span>
                   </span>
-                </button>
+                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
+                </a>
               </div>
             )}
           </div>

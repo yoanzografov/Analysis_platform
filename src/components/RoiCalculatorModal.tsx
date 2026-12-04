@@ -8,6 +8,7 @@ interface Props {
   initialInvested?: number;
   initialReturned?: number;
   initialYears?: number;
+  standalone?: boolean;
 }
 
 export default function RoiCalculatorModal({ 
@@ -16,7 +17,8 @@ export default function RoiCalculatorModal({
   baseCurrency = 'USD',
   initialInvested,
   initialReturned,
-  initialYears
+  initialYears,
+  standalone = false
 }: Props) {
   const [amountInvested, setAmountInvested] = useState('118.19');
   const [amountReturned, setAmountReturned] = useState('346.18');
@@ -84,11 +86,19 @@ export default function RoiCalculatorModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-4 bg-bg/80 backdrop-blur-md font-sans"
-      onClick={onClose}
+      className={
+        standalone
+          ? 'w-full py-2 sm:py-4 font-sans'
+          : 'fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-4 bg-bg/80 backdrop-blur-md font-sans'
+      }
+      onClick={standalone ? undefined : onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150"
+        className={
+          standalone
+            ? 'w-full max-w-3xl mx-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5'
+            : 'w-full max-w-2xl max-h-[92dvh] overflow-y-auto bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150'
+        }
         onClick={e => e.stopPropagation()}
       >
         
@@ -107,27 +117,29 @@ export default function RoiCalculatorModal({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                window.open(`${window.location.origin}${window.location.pathname}#roi-calculator`, '_blank');
-              }}
-              className="px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
-              title="Отвори в нов прозорец"
-            >
-              <ExternalLink className="w-3 h-3" />
-              <span>Нов прозорец</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card-hover transition-all cursor-pointer"
-              title="Затвори"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          {!standalone && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  window.open(`${window.location.origin}${window.location.pathname}#roi-calculator`, '_blank');
+                }}
+                className="px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                title="Отвори в нов прозорец"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>Нов прозорец</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card-hover transition-all cursor-pointer"
+                title="Затвори"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Main Grid: Inputs on Left, Results on Right */}

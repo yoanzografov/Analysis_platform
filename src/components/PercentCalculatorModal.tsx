@@ -6,11 +6,12 @@ interface Props {
   onClose: () => void;
   initialV1?: number;
   initialV2?: number;
+  standalone?: boolean;
 }
 
 type CalcTab = 'pctdifference' | 'pctincrease' | 'pctcommon';
 
-export default function PercentCalculatorModal({ isOpen, onClose, initialV1, initialV2 }: Props) {
+export default function PercentCalculatorModal({ isOpen, onClose, initialV1, initialV2, standalone = false }: Props) {
   const [activeTab, setActiveTab] = useState<CalcTab>('pctdifference');
   const [showDiffSteps, setShowDiffSteps] = useState<boolean>(false);
   const [showChangeSteps, setShowChangeSteps] = useState<boolean>(false);
@@ -230,9 +231,20 @@ export default function PercentCalculatorModal({ isOpen, onClose, initialV1, ini
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-md animate-in fade-in duration-150">
+    <div
+      className={
+        standalone
+          ? 'w-full py-2 sm:py-4 font-sans'
+          : 'fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-md animate-in fade-in duration-150'
+      }
+      onClick={standalone ? undefined : onClose}
+    >
       <div 
-        className="bg-bg border border-border rounded-2xl max-w-2xl w-full shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden animate-in zoom-in-95 duration-150 font-sans"
+        className={
+          standalone
+            ? 'bg-bg border border-border rounded-2xl max-w-3xl mx-auto w-full shadow-2xl flex flex-col overflow-hidden font-sans'
+            : 'bg-bg border border-border rounded-2xl max-w-2xl w-full shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden animate-in zoom-in-95 duration-150 font-sans'
+        }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -248,27 +260,29 @@ export default function PercentCalculatorModal({ isOpen, onClose, initialV1, ini
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                window.open(`${window.location.origin}${window.location.pathname}#percent-calculator`, '_blank');
-              }}
-              className="px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
-              title="Отвори в нов прозорец"
-            >
-              <ExternalLink className="w-3 h-3" />
-              <span>Нов прозорец</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-card-hover border border-border/60 transition-colors cursor-pointer"
-              title="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          {!standalone && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  window.open(`${window.location.origin}${window.location.pathname}#percent-calculator`, '_blank');
+                }}
+                className="px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                title="Отвори в нов прозорец"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>Нов прозорец</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-card-hover border border-border/60 transition-colors cursor-pointer"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 3 Separate Menu Tabs */}
