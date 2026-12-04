@@ -361,9 +361,9 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
         } else if (chartMode === 'growth') {
           row[series.name] = pt?.growth != null ? parseFloat(pt.growth.toFixed(2)) : null;
         } else {
-          // % of Total
+          // % of Total (keep unrounded float so stacked series sum cleanly to 100%)
           row[series.name] =
-            pt?.value != null && total > 0 ? parseFloat(((Math.max(0, pt.value) / total) * 100).toFixed(2)) : 0;
+            pt?.value != null && total > 0 ? (Math.max(0, pt.value) / total) * 100 : 0;
         }
       }
       return row;
@@ -1078,6 +1078,8 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                     <YAxis
                       orientation="right"
                       domain={[0, 100]}
+                      ticks={[0, 25, 50, 75, 100]}
+                      allowDataOverflow
                       tickFormatter={(v) => `${v}%`}
                       tick={{ fontSize: 11, fill: '#94a3b8' }}
                       axisLine={false}

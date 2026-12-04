@@ -13,17 +13,26 @@ export interface GrowthHorizonRow {
 }
 
 function parseFiscalYear(period: string): number | null {
-  const m = period.trim().match(/^(?:FY\s*)?(\d{4})$/i);
+  const m = period.trim().match(/^(?:FY\s*)?(\d{4})(?:-\d{2}-\d{2})?$/i);
   if (!m) return null;
   const yr = parseInt(m[1], 10);
   return Number.isFinite(yr) && yr >= 1900 && yr <= 2100 ? yr : null;
 }
 
 function parseQuarter(period: string): { year: number; q: number } | null {
-  const m1 = period.trim().match(/^Q([1-4])\s*(\d{4})$/i);
+  const trimmed = period.trim();
+  const m1 = trimmed.match(/^Q([1-4])\s*(\d{4})$/i);
   if (m1) return { q: parseInt(m1[1], 10), year: parseInt(m1[2], 10) };
-  const m2 = period.trim().match(/^(\d{4})-?Q([1-4])$/i);
+  const m2 = trimmed.match(/^(\d{4})-?Q([1-4])$/i);
   if (m2) return { year: parseInt(m2[1], 10), q: parseInt(m2[2], 10) };
+  const mIso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (mIso) {
+    const year = parseInt(mIso[1], 10);
+    const month = parseInt(mIso[2], 10);
+    if (year >= 1900 && year <= 2100 && month >= 1 && month <= 12) {
+      return { year, q: Math.ceil(month / 3) };
+    }
+  }
   return null;
 }
 
