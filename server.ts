@@ -9,6 +9,7 @@ import Parser from "rss-parser";
 import * as yfModule from 'yahoo-finance2';
 import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildFinancialRatios, getCompanySegments } from './src/utils/financialStatementsBuilder';
 import { fetchStockStatisticsData } from './src/utils/stockStatisticsFetcher';
+import { fetchStockMetricsData } from './src/utils/stockMetricsFetcher';
 import { buildDividendsData } from './src/utils/dividendHelper';
 
 const YahooFinance = (yfModule as any).default?.default || (yfModule as any).default || yfModule;
@@ -1451,6 +1452,25 @@ app.get("/api/stock-statistics", async (req, res) => {
     return res.json(data);
   } catch (e: any) {
     return res.status(503).json({ error: e?.message || "Failed to fetch live stock statistics" });
+  }
+});
+
+const stockMetricsCache = new Map<string, { data: any; ts: number }>();
+app.get("/api/stock-metrics", async (req, res) => {
+  const rawTicker = String(req.query.ticker || "").trim();
+  const companyNameHint = String(req.query.name || "").trim() || undefined;
+  if (!rawTicker) return res.status(400).json({ error: "Missing ticker" });
+  const key = rawTicker.toUpperCase();
+  const cached = stockMetricsCache.get(key);
+  if (cached && Date.now() - cached.ts < 30 * 60_000) {
+    return res.json(cached.data);
+  }
+  try {
+    const data = await fetchStockMetricsData(rawTicker, yahooFinance, companyNameHint);
+    stockMetricsCache.set(key, { data, ts: Date.now() });
+    return res.json(data);
+  } catch (e: any) {
+    return res.status(503).json({ error: e?.message || "Failed to fetch live stock metrics" });
   }
 });
 

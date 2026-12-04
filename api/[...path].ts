@@ -8,6 +8,7 @@ import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js'
 import { fetchSecAnnualRecords } from '../src/utils/secEdgarParser.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
 import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '../src/utils/stockStatisticsFetcher.js';
+import { fetchStockMetricsData } from '../src/utils/stockMetricsFetcher.js';
 import { buildDividendsData } from '../src/utils/dividendHelper.js';
 import { PLATFORM_KNOWLEDGE } from '../src/data/platformKnowledge.js';
 import {
@@ -2326,6 +2327,21 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
       return res.json(statsData);
     } catch (e: any) {
       return res.status(503).json({ error: e?.message || "Failed to fetch live stock statistics" });
+    }
+  }
+
+  if (url.includes("stock-metrics")) {
+    const rawTicker = String(req.query.ticker || "").trim();
+    const companyNameHint = String(req.query.name || "").trim() || undefined;
+    if (!rawTicker) return res.status(400).json({ error: "Missing ticker" });
+    try {
+      const cacheKey = `stock_metrics_v1_${rawTicker.toUpperCase()}`;
+      const metricsData = await getCachedOrFetch(cacheKey, 30 * 60_000, async () => {
+        return fetchStockMetricsData(rawTicker, yahooFinance, companyNameHint);
+      }, false);
+      return res.json(metricsData);
+    } catch (e: any) {
+      return res.status(503).json({ error: e?.message || "Failed to fetch live stock metrics" });
     }
   }
 
