@@ -1157,7 +1157,14 @@ export default function StockTable({
   </div>
   ) : (
   <div className="flex items-center justify-between gap-2 w-full">
-    <div className="flex items-center gap-2 min-w-0">
+    <div
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onNavigateToStocksTab?.(stock);
+      }}
+      title="Двоен клик за отваряне в Stocks"
+      className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer select-none hover:text-indigo-400 transition-colors"
+    >
       <StockLogo ticker={stock.ticker} />
       <span className="truncate">{stock.companyName}</span>
     </div>
@@ -1166,6 +1173,7 @@ export default function StockTable({
         e.stopPropagation();
         startInlineEdit(stock);
       }}
+      onDoubleClick={(e) => e.stopPropagation()}
       className="p-1 rounded-md text-indigo-400 opacity-70 group-hover:opacity-100 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer shrink-0"
       title="Редактирай ред"
     >

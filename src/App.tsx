@@ -2677,6 +2677,7 @@ export default function App() {
           onNavigateToStocksTab={(stk) => {
             setSelectedStockForStocksTab(stk);
             switchTab('stocks');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           activeFilter={activeFilter}
           onSetActiveFilter={setActiveFilter}
