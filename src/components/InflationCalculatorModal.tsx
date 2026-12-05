@@ -1,10 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -15,21 +13,26 @@ import {
   Flame,
   X,
   ExternalLink,
-  RotateCcw,
-  ArrowLeftRight,
   Download,
+  Info,
+  RotateCcw,
+  ShieldAlert,
   TrendingUp,
-  TrendingDown,
-  History,
-  Clock,
-  RefreshCw,
-  AlertTriangle,
+  Target,
+  Wallet,
 } from 'lucide-react';
-import type {
-  CpiRegionKey,
-  CpiRegionSeries,
-  InflationCpiHistoryResponse,
-} from '../utils/inflationCpiFetcher';
+import cpiBgRaw from '../../data/cpi-bg.json';
+import sxr8Raw from '../../data/sxr8.json';
+import {
+  CpiDataset,
+  Sxr8Dataset,
+  SXR8_MIN_MONTH,
+  calculateInflationComparison,
+  diffMonths,
+  formatYm,
+  parseYm,
+  subtractMonths,
+} from '../utils/inflationCalculator';
 
 interface Props {
   isOpen: boolean;
@@ -38,9 +41,11 @@ interface Props {
   standalone?: boolean;
 }
 
-type CalcTab = 'historical' | 'forward' | 'backward';
-type HistChartMode = 'value' | 'yoy';
-type FlatCurrency = '€' | '$' | '£' | 'лв.';
+type ValueDisplayMode = 'real' | 'nominal';
+type TaxMode = '0' | '10' | 'custom';
+
+const CPI_DATASET = cpiBgRaw as CpiDataset;
+const SXR8_DATASET = sxr8Raw as Sxr8Dataset;
 
 const BG_MONTHS = [
   'Януари',
@@ -57,37 +62,65 @@ const BG_MONTHS = [
   'Декември',
 ];
 
-function formatMoney(val: number, symbol: string): string {
-  if (!Number.isFinite(val)) return '—';
+const BG_MONTHS_SHORT = [
+  'Яну',
+  'Фев',
+  'Мар',
+  'Апр',
+  'Май',
+  'Юни',
+  'Юли',
+  'Авг',
+  'Сеп',
+  'Окт',
+  'Ное',
+  'Дек',
+];
+
+function formatEur(val: number | null | undefined, decimals = 2): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return '—';
   const sign = val < 0 ? '-' : '';
-  const abs = Math.abs(val).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return symbol === 'лв.' ? `${sign}${abs} лв.` : `${sign}${symbol}${abs}`;
+  const abs = Math.abs(val);
+  const formatted = abs
+    .toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    })
+    .replace(/,/g, ' ');
+  return `${sign}${formatted} EUR`;
 }
 
-function formatAxisMoney(val: number, symbol: string): string {
+function formatAxisEur(val: number): string {
   if (!Number.isFinite(val)) return '';
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
-  const prefix = symbol === 'лв.' ? '' : symbol;
-  const suffix = symbol === 'лв.' ? ' лв.' : '';
-  if (abs >= 1e6) return `${sign}${prefix}${(abs / 1e6).toFixed(1)}M${suffix}`;
-  if (abs >= 1e3) return `${sign}${prefix}${(abs / 1e3).toFixed(abs >= 100e3 ? 0 : 1)}K${suffix}`;
-  return `${sign}${prefix}${abs.toFixed(0)}${suffix}`;
+  if (abs >= 1e6) return `${sign}€${(abs / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${sign}€${(abs / 1e3).toFixed(abs >= 100e3 ? 0 : 1)}K`;
+  return `${sign}€${abs.toFixed(0)}`;
 }
 
-function formatYmBg(ym: string): string {
-  const [y, m] = ym.split('-').map(Number);
-  if (!y || !m || m < 1 || m > 12) return ym;
-  return `${BG_MONTHS[m - 1]} ${y}`;
+function formatMonthBg(ym: string): string {
+  const { year, month } = parseYm(ym);
+  if (!year || !month || month < 1 || month > 12) return ym;
+  return `${BG_MONTHS[month - 1]} ${year}`;
 }
 
-function exportCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+function formatMonthShortBg(ym: string): string {
+  const { year, month } = parseYm(ym);
+  if (!year || !month || month < 1 || month > 12) return ym;
+  return `${BG_MONTHS_SHORT[month - 1]} '${String(year).slice(-2)}`;
+}
+
+function formatSignedPct(val: number | null | undefined, decimals = 2): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return '—';
+  const sign = val > 0 ? '+' : '';
+  return `${sign}${val.toFixed(decimals)}%`;
+}
+
+function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
   const esc = (c: string | number) => `"${String(c ?? '').replace(/"/g, '""')}"`;
-  const csv = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const body = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
+  const blob = new Blob(['\uFEFF' + body], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -101,320 +134,209 @@ function exportCsv(filename: string, headers: string[], rows: Array<Array<string
 export default function InflationCalculatorModal({
   isOpen,
   onClose,
-  baseCurrency = 'EUR',
   standalone = false,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<CalcTab>('historical');
+  // Strictly sorted available months from data/cpi-bg.json
+  const availableMonths = useMemo(
+    () => Object.keys(CPI_DATASET.data).sort((a, b) => a.localeCompare(b)),
+    []
+  );
+  const firstAvailableMonth = availableMonths[0] || '1996-12';
+  const lastAvailableMonth = availableMonths[availableMonths.length - 1] || '2026-11';
 
-  // ─── Live Official CPI History State ───
-  const [cpiData, setCpiData] = useState<InflationCpiHistoryResponse | null>(null);
-  const [cpiLoading, setCpiLoading] = useState<boolean>(false);
-  const [cpiError, setCpiError] = useState<string | null>(null);
-  const [reloadNonce, setReloadNonce] = useState<number>(0);
-
-  const [region, setRegion] = useState<CpiRegionKey>(baseCurrency === 'USD' ? 'US' : 'EU');
-  const [histAmount, setHistAmount] = useState<string>('1000');
-  const [fromYm, setFromYm] = useState<string>('2015-01');
-  const [toYm, setToYm] = useState<string>('');
-  const [histChartMode, setHistChartMode] = useState<HistChartMode>('value');
-
-  // ─── Forward Flat-Rate State ───
-  const [fwdCurrency, setFwdCurrency] = useState<FlatCurrency>(baseCurrency === 'USD' ? '$' : '€');
-  const [fwdAmount, setFwdAmount] = useState<string>('10000');
-  const [fwdRate, setFwdRate] = useState<string>('3.0');
-  const [fwdYears, setFwdYears] = useState<string>('10');
-
-  // ─── Backward Flat-Rate State ───
-  const [bwdCurrency, setBwdCurrency] = useState<FlatCurrency>(baseCurrency === 'USD' ? '$' : '€');
-  const [bwdAmount, setBwdAmount] = useState<string>('10000');
-  const [bwdRate, setBwdRate] = useState<string>('3.0');
-  const [bwdYears, setBwdYears] = useState<string>('10');
-
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
-    setCpiLoading(true);
-    setCpiError(null);
-    fetch('/api/inflation-cpi-history')
-      .then(async (res) => {
-        const json = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
-        return json as InflationCpiHistoryResponse;
-      })
-      .then((json) => {
-        if (cancelled) return;
-        setCpiData(json);
-        setCpiLoading(false);
-      })
-      .catch((err: any) => {
-        if (cancelled) return;
-        setCpiError(err?.message || 'Неуспешно зареждане на официалните CPI данни');
-        setCpiLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, reloadNonce]);
-
-  const activeSeries: CpiRegionSeries | null = useMemo(() => {
-    if (!cpiData?.regions) return null;
-    return cpiData.regions[region] || cpiData.regions.US || cpiData.regions.EU || cpiData.regions.BG || null;
-  }, [cpiData, region]);
-
-  // Keep fromYm / toYm within valid bounds whenever series loads or region switches
-  useEffect(() => {
-    if (!activeSeries || activeSeries.points.length === 0) return;
-    const minYm = activeSeries.earliestDate;
-    const maxYm = activeSeries.latestDate;
-    setToYm((prev) => {
-      if (!prev || prev > maxYm || prev < minYm) return maxYm;
-      return prev;
-    });
-    setFromYm((prev) => {
-      if (!prev || prev < minYm || prev > maxYm) {
-        // Default 10 years back if available, else earliest
-        const [ly, lm] = maxYm.split('-').map(Number);
-        const tenBack = `${ly - 10}-${String(lm).padStart(2, '0')}`;
-        return tenBack >= minYm ? tenBack : minYm;
-      }
-      return prev;
-    });
-  }, [activeSeries]);
-
-  const availableYears = useMemo(() => {
-    if (!activeSeries) return [] as number[];
-    const set = new Set<number>();
-    for (const p of activeSeries.points) {
-      set.add(Number(p.d.slice(0, 4)));
-    }
-    return Array.from(set).sort((a, b) => b - a);
-  }, [activeSeries]);
-
-  const monthsForYear = useMemo(() => {
+  const monthsByYear = useMemo(() => {
     const map = new Map<number, number[]>();
-    if (!activeSeries) return map;
-    for (const p of activeSeries.points) {
-      const yr = Number(p.d.slice(0, 4));
-      const mo = Number(p.d.slice(5, 7));
-      const list = map.get(yr) || [];
-      list.push(mo);
-      map.set(yr, list);
+    for (const ym of availableMonths) {
+      const { year, month } = parseYm(ym);
+      const list = map.get(year) || [];
+      list.push(month);
+      map.set(year, list);
     }
     return map;
-  }, [activeSeries]);
+  }, [availableMonths]);
 
-  const pointByYm = useMemo(() => {
-    const m = new Map<string, number>();
-    if (!activeSeries) return m;
-    for (const p of activeSeries.points) m.set(p.d, p.v);
-    return m;
-  }, [activeSeries]);
+  const availableYearsDesc = useMemo<number[]>(
+    () => Array.from<number>(monthsByYear.keys()).sort((a, b) => b - a),
+    [monthsByYear]
+  );
 
-  // ─── Historical CPI Calculation ───
-  const histResult = useMemo(() => {
-    if (!activeSeries || !fromYm || !toYm) return null;
-    const amt = Math.max(0, parseFloat(histAmount.replace(/,/g, '.')) || 0);
-    const vFrom = pointByYm.get(fromYm);
-    const vTo = pointByYm.get(toYm);
-    if (vFrom == null || vTo == null || vFrom <= 0 || vTo <= 0) return null;
+  // Latest SXR8 info for footer
+  const latestSxr8Info = useMemo(() => {
+    const keys = Object.keys(SXR8_DATASET.data).sort((a, b) => a.localeCompare(b));
+    const latestMonth = keys[keys.length - 1] || '';
+    const latestPrice = latestMonth ? SXR8_DATASET.data[latestMonth] : null;
+    return { latestMonth, latestPrice };
+  }, []);
 
-    const [y1, m1] = fromYm.split('-').map(Number);
-    const [y2, m2] = toYm.split('-').map(Number);
-    const monthsDiff = (y2 - y1) * 12 + (m2 - m1);
-    const absYears = Math.abs(monthsDiff) / 12;
+  const defaultStart10Y = useMemo(() => {
+    const cand = subtractMonths(lastAvailableMonth, 120);
+    return CPI_DATASET.data[cand] !== undefined ? cand : firstAvailableMonth;
+  }, [lastAvailableMonth, firstAvailableMonth]);
 
-    const ratio = vTo / vFrom;
-    const equivalentValue = amt * ratio;
-    const purchasingPowerOfCash = amt / ratio;
-    const cumulativeInflationPct = (ratio - 1) * 100;
-    const purchasingPowerLossPct = (1 - 1 / ratio) * 100;
-    const avgAnnualCagrPct =
-      absYears > 0 && ratio > 0
-        ? (Math.pow(monthsDiff >= 0 ? ratio : 1 / ratio, 1 / absYears) - 1) * 100
-        : 0;
+  // ─── Calculator Inputs ───
+  const [amountInput, setAmountInput] = useState<string>('10000');
+  const [startDate, setStartDate] = useState<string>(defaultStart10Y);
+  const [endDate, setEndDate] = useState<string>(lastAvailableMonth);
+  const [bondYieldInput, setBondYieldInput] = useState<string>('4.0');
+  const [taxMode, setTaxMode] = useState<TaxMode>('0');
+  const [customTaxInput, setCustomTaxInput] = useState<string>('15');
 
-    // Build chronological annual timeline between min(fromYm, toYm) and max(fromYm, toYm)
-    const startKey = fromYm <= toYm ? fromYm : toYm;
-    const endKey = fromYm <= toYm ? toYm : fromYm;
-    const baseCpi = pointByYm.get(startKey) || vFrom;
-    const targetMonth = Number(endKey.slice(5, 7));
+  // ─── Chart Controls ───
+  const [displayMode, setDisplayMode] = useState<ValueDisplayMode>('real');
+  const [showCash, setShowCash] = useState<boolean>(true);
+  const [showBonds, setShowBonds] = useState<boolean>(true);
+  const [showSxr8, setShowSxr8] = useState<boolean>(true);
 
-    // Collect one representative point per year in [startYear..endYear]
-    const startYear = Number(startKey.slice(0, 4));
-    const endYear = Number(endKey.slice(0, 4));
-    const yearlyTimeline: Array<{
-      year: number;
-      date: string;
-      cpi: number;
-      yoyPct: number | null;
-      equivalentValue: number;
-      purchasingPower: number;
-    }> = [];
+  const parsedAmount = useMemo(() => {
+    const n = parseFloat(amountInput.replace(/\s+/g, '').replace(/,/g, '.'));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }, [amountInput]);
 
-    for (let yr = startYear; yr <= endYear; yr++) {
-      let ym: string;
-      if (yr === startYear) {
-        ym = startKey;
-      } else if (yr === endYear) {
-        ym = endKey;
-      } else {
-        const cand = `${yr}-${String(targetMonth).padStart(2, '0')}`;
-        if (pointByYm.has(cand)) {
-          ym = cand;
-        } else {
-          const mos = monthsForYear.get(yr) || [];
-          if (mos.length === 0) continue;
-          const lastMo = mos[mos.length - 1];
-          ym = `${yr}-${String(lastMo).padStart(2, '0')}`;
-        }
-      }
-      const cpi = pointByYm.get(ym);
-      if (cpi == null || cpi <= 0) continue;
-      const moNum = Number(ym.slice(5, 7));
-      const prevYrCpi = pointByYm.get(`${yr - 1}-${String(moNum).padStart(2, '0')}`);
-      const yoyPct = prevYrCpi && prevYrCpi > 0 ? ((cpi - prevYrCpi) / prevYrCpi) * 100 : null;
-      const r = cpi / baseCpi;
-      yearlyTimeline.push({
-        year: yr,
-        date: ym,
-        cpi,
-        yoyPct,
-        equivalentValue: amt * r,
-        purchasingPower: amt / r,
-      });
+  const parsedBondYield = useMemo(() => {
+    const n = parseFloat(bondYieldInput.replace(/,/g, '.'));
+    return Number.isFinite(n) ? n : 0;
+  }, [bondYieldInput]);
+
+  const effectiveTaxRate = useMemo(() => {
+    if (taxMode === '0') return 0;
+    if (taxMode === '10') return 10;
+    const n = parseFloat(customTaxInput.replace(/,/g, '.'));
+    return Number.isFinite(n) ? Math.min(99, Math.max(0, n)) : 0;
+  }, [taxMode, customTaxInput]);
+
+  const activePresetYears = useMemo(() => {
+    const diff = diffMonths(startDate, endDate);
+    if (diff === 60) return 5;
+    if (diff === 120) return 10;
+    if (diff === 180) return 15;
+    if (diff === 240) return 20;
+    return null;
+  }, [startDate, endDate]);
+
+  const applyQuickPeriod = (yearsBack: number) => {
+    const exactMonths = yearsBack * 12;
+    const targetStart = subtractMonths(endDate, exactMonths);
+    if (CPI_DATASET.data[targetStart] !== undefined) {
+      setStartDate(targetStart);
+    } else if (targetStart < firstAvailableMonth) {
+      setStartDate(firstAvailableMonth);
+    } else {
+      // Find nearest available month in dataset
+      const nearest = availableMonths.find((m) => m >= targetStart) || firstAvailableMonth;
+      setStartDate(nearest);
     }
+  };
 
-    return {
-      amount: amt,
-      vFrom,
-      vTo,
-      monthsDiff,
-      absYears,
-      equivalentValue,
-      purchasingPowerOfCash,
-      cumulativeInflationPct,
-      purchasingPowerLossPct,
-      avgAnnualCagrPct,
-      yearlyTimeline,
-    };
-  }, [activeSeries, fromYm, toYm, histAmount, pointByYm, monthsForYear]);
-
-  // ─── Forward Flat-Rate Calculation ───
-  const fwdResult = useMemo(() => {
-    const amt = Math.max(0, parseFloat(fwdAmount.replace(/,/g, '.')) || 0);
-    const rPct = parseFloat(fwdRate.replace(/,/g, '.'));
-    const rate = Number.isFinite(rPct) ? rPct / 100 : 0;
-    const yrs = Math.min(100, Math.max(1, Math.round(parseFloat(fwdYears) || 1)));
-
-    const factor = Math.pow(1 + rate, yrs);
-    const futureEquivalentCost = amt * factor;
-    const futurePurchasingPower = factor > 0 ? amt / factor : 0;
-    const cumulativePriceRisePct = (factor - 1) * 100;
-    const purchasingPowerLossPct = factor > 0 ? (1 - 1 / factor) * 100 : 0;
-
-    const rows: Array<{
-      year: number;
-      calendarYear: number;
-      equivalentCost: number;
-      purchasingPower: number;
-      cumulativePct: number;
-      lossPct: number;
-    }> = [];
-    const curYear = new Date().getFullYear();
-    for (let y = 0; y <= yrs; y++) {
-      const f = Math.pow(1 + rate, y);
-      rows.push({
-        year: y,
-        calendarYear: curYear + y,
-        equivalentCost: amt * f,
-        purchasingPower: f > 0 ? amt / f : 0,
-        cumulativePct: (f - 1) * 100,
-        lossPct: f > 0 ? (1 - 1 / f) * 100 : 0,
-      });
+  const handleStartChange = (nextYear: number, nextMonth: number) => {
+    const mos = monthsByYear.get(nextYear) || [1];
+    const resolvedMonth = mos.includes(nextMonth) ? nextMonth : mos[0];
+    const nextYm = formatYm(nextYear, resolvedMonth);
+    if (nextYm < endDate) {
+      setStartDate(nextYm);
+    } else {
+      // Push start 1 month before endDate if user picks >= endDate
+      const prev = subtractMonths(endDate, 1);
+      if (CPI_DATASET.data[prev] !== undefined) setStartDate(prev);
     }
+  };
 
-    return {
-      amt,
-      ratePct: rate * 100,
-      yrs,
-      futureEquivalentCost,
-      futurePurchasingPower,
-      cumulativePriceRisePct,
-      purchasingPowerLossPct,
-      rows,
-    };
-  }, [fwdAmount, fwdRate, fwdYears]);
-
-  // ─── Backward Flat-Rate Calculation ───
-  const bwdResult = useMemo(() => {
-    const amt = Math.max(0, parseFloat(bwdAmount.replace(/,/g, '.')) || 0);
-    const rPct = parseFloat(bwdRate.replace(/,/g, '.'));
-    const rate = Number.isFinite(rPct) ? rPct / 100 : 0;
-    const yrs = Math.min(100, Math.max(1, Math.round(parseFloat(bwdYears) || 1)));
-
-    const factor = Math.pow(1 + rate, yrs);
-    const pastValue = factor > 0 ? amt / factor : 0;
-    const cumulativeRisePct = (factor - 1) * 100;
-    const diffAmount = amt - pastValue;
-
-    const curYear = new Date().getFullYear();
-    const rows: Array<{
-      yearOffset: number;
-      calendarYear: number;
-      equivalentValue: number;
-      shareOfTodayPct: number;
-    }> = [];
-    for (let y = yrs; y >= 0; y--) {
-      const f = Math.pow(1 + rate, y);
-      const val = f > 0 ? amt / f : 0;
-      rows.push({
-        yearOffset: -y,
-        calendarYear: curYear - y,
-        equivalentValue: val,
-        shareOfTodayPct: amt > 0 ? (val / amt) * 100 : 0,
-      });
+  const handleEndChange = (nextYear: number, nextMonth: number) => {
+    const mos = monthsByYear.get(nextYear) || [1];
+    const resolvedMonth = mos.includes(nextMonth) ? nextMonth : mos[mos.length - 1];
+    const nextYm = formatYm(nextYear, resolvedMonth);
+    if (nextYm > startDate) {
+      setEndDate(nextYm);
+    } else {
+      const prevStart = subtractMonths(nextYm, 12);
+      setEndDate(nextYm);
+      setStartDate(CPI_DATASET.data[prevStart] !== undefined ? prevStart : firstAvailableMonth);
     }
+  };
 
-    return {
-      amt,
-      ratePct: rate * 100,
-      yrs,
-      pastValue,
-      cumulativeRisePct,
-      diffAmount,
-      rows,
-    };
-  }, [bwdAmount, bwdRate, bwdYears]);
+  const handleReset = () => {
+    setAmountInput('10000');
+    setEndDate(lastAvailableMonth);
+    setStartDate(defaultStart10Y);
+    setBondYieldInput('4.0');
+    setTaxMode('0');
+    setCustomTaxInput('15');
+    setDisplayMode('real');
+    setShowCash(true);
+    setShowBonds(true);
+    setShowSxr8(true);
+  };
+
+  const result = useMemo(
+    () =>
+      calculateInflationComparison({
+        amount: parsedAmount,
+        startDate,
+        endDate,
+        bondYield: parsedBondYield,
+        taxRate: effectiveTaxRate,
+        cpiMap: CPI_DATASET.data,
+        sxr8Map: SXR8_DATASET.data,
+      }),
+    [parsedAmount, startDate, endDate, parsedBondYield, effectiveTaxRate]
+  );
+
+  const chartData = useMemo(() => {
+    if (!result) return [];
+    return result.monthlySeries.map((pt) => ({
+      month: pt.month,
+      label: formatMonthShortBg(pt.month),
+      fullLabel: formatMonthBg(pt.month),
+      cash: displayMode === 'real' ? pt.cashReal : pt.cashNominal,
+      bonds: displayMode === 'real' ? pt.bondReal : pt.bondNominal,
+      sxr8:
+        pt.sxr8Nominal !== null && pt.sxr8Real !== null
+          ? displayMode === 'real'
+            ? pt.sxr8Real
+            : pt.sxr8Nominal
+          : null,
+      cashLossPct: pt.cashLossPct,
+      cpi: pt.cpi,
+    }));
+  }, [result, displayMode]);
+
+  const handleExportCsv = () => {
+    if (!result) return;
+    downloadCsv(
+      `inflation_bg_eur_${result.startDate}_to_${result.endDate}.csv`,
+      [
+        'Месец',
+        'CPI Индекс (BG)',
+        'Кеш Номинално (EUR)',
+        'Кеш Реално (EUR)',
+        'Загуба на кеша (%)',
+        `Облигации ${result.bondYield}% Номинално (EUR)`,
+        `Облигации ${result.bondYield}% Реално (EUR)`,
+        'SXR8.DE Цена (EUR)',
+        'SXR8 Номинално (EUR)',
+        'SXR8 Реално (EUR)',
+      ],
+      result.monthlySeries.map((pt) => [
+        pt.month,
+        pt.cpi.toFixed(2),
+        pt.cashNominal.toFixed(2),
+        pt.cashReal.toFixed(2),
+        (-pt.cashLossPct).toFixed(2),
+        pt.bondNominal.toFixed(2),
+        pt.bondReal.toFixed(2),
+        pt.sxr8Price !== null ? pt.sxr8Price.toFixed(2) : '',
+        pt.sxr8Nominal !== null ? pt.sxr8Nominal.toFixed(2) : '',
+        pt.sxr8Real !== null ? pt.sxr8Real.toFixed(2) : '',
+      ])
+    );
+  };
 
   if (!isOpen) return null;
 
-  const setQuickYearsBack = (yearsBack: number) => {
-    if (!activeSeries) return;
-    const maxYm = activeSeries.latestDate;
-    const [ly, lm] = maxYm.split('-').map(Number);
-    const target = `${ly - yearsBack}-${String(lm).padStart(2, '0')}`;
-    setToYm(maxYm);
-    setFromYm(target >= activeSeries.earliestDate ? target : activeSeries.earliestDate);
-  };
+  const { year: startYr, month: startMo } = parseYm(startDate);
+  const { year: endYr, month: endMo } = parseYm(endDate);
 
-  const setFromPart = (nextYr: number, nextMo: number) => {
-    const mos = monthsForYear.get(nextYr) || [1];
-    const resolvedMo = mos.includes(nextMo) ? nextMo : mos[0];
-    setFromYm(`${nextYr}-${String(resolvedMo).padStart(2, '0')}`);
-  };
-
-  const setToPart = (nextYr: number, nextMo: number) => {
-    const mos = monthsForYear.get(nextYr) || [1];
-    const resolvedMo = mos.includes(nextMo) ? nextMo : mos[mos.length - 1];
-    setToYm(`${nextYr}-${String(resolvedMo).padStart(2, '0')}`);
-  };
-
-  const fromYear = Number((fromYm || '2015-01').slice(0, 4));
-  const fromMonth = Number((fromYm || '2015-01').slice(5, 7));
-  const toYear = Number((toYm || '2026-10').slice(0, 4));
-  const toMonth = Number((toYm || '2026-10').slice(5, 7));
-
-  const ccySym = activeSeries?.currencySymbol || (region === 'US' ? '$' : '€');
+  const clampedRemainingPct = result ? Math.min(100, Math.max(0, result.remainingPercentage)) : 0;
+  const clampedLostPct = result ? Math.min(100, Math.max(0, result.lostPercentage)) : 0;
 
   return (
     <div
@@ -428,12 +350,12 @@ export default function InflationCalculatorModal({
       <div
         className={
           standalone
-            ? 'w-full max-w-6xl mx-auto bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col'
-            : 'w-full max-w-6xl max-h-[92dvh] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150'
+            ? 'w-full max-w-[1320px] mx-auto bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col'
+            : 'w-full max-w-[1320px] max-h-[92dvh] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150'
         }
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {/* Top Header */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border bg-card/95">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 shrink-0">
@@ -441,15 +363,25 @@ export default function InflationCalculatorModal({
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-black text-ink tracking-tight">
-                Inflation Calculator — Калкулатор за Инфлация
+                Калкулатор за инфлация и покупателна способност (България / EUR)
               </h2>
               <p className="text-[11px] text-ink-faint">
-                Реални официални CPI / HICP данни (BLS & Eurostat) за САЩ, Еврозона и България + прогноза на покупателната способност
+                Истински месечни данни: Eurostat ХИПЦ ({CPI_DATASET.baseUnit}) за България и реални цени на SXR8.DE (iShares Core S&P 500 UCITS ETF)
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-2.5 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer"
+              title="Нулирай параметрите"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Нулирай</span>
+            </button>
+
             {!standalone && (
               <>
                 <button
@@ -476,950 +408,672 @@ export default function InflationCalculatorModal({
           </div>
         </div>
 
-        {/* Mode Switcher Tabs */}
-        <div className="shrink-0 px-4 sm:px-6 py-3 border-b border-border/70 bg-bg/40 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-bg border border-border">
-            <button
-              type="button"
-              onClick={() => setActiveTab('historical')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeTab === 'historical'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>Историческа инфлация (Реален CPI)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('forward')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeTab === 'forward'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>Бъдеща покупателна сила</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('backward')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeTab === 'backward'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Обратна инфлация</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Body */}
+        {/* Main Content */}
         <div className={standalone ? 'p-4 sm:p-6 space-y-6' : 'flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-6'}>
-          {/* ═══════════════════════════════════════════════════════════════ */}
-          {/* TAB 1: HISTORICAL REAL CPI INFLATION                           */}
-          {/* ═══════════════════════════════════════════════════════════════ */}
-          {activeTab === 'historical' && (
-            <div className="space-y-6">
-              {/* Region selector pills with live YoY badges */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(['EU', 'BG', 'US'] as CpiRegionKey[]).map((key) => {
-                    const s = cpiData?.regions?.[key];
-                    const labels: Record<CpiRegionKey, string> = {
-                      EU: 'Еврозона (EUR)',
-                      BG: 'България (EUR)',
-                      US: 'САЩ (USD)',
-                    };
-                    const isActive = region === key;
+          {/* ─── SECTION 2: INPUT CONTROLS PANEL ─── */}
+          <div className="rounded-2xl bg-bg/60 border border-border p-4 sm:p-5 space-y-4">
+            {/* Row 1: Amount + Quick Period Buttons */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+              {/* Initial Amount in EUR */}
+              <div className="lg:col-span-3 space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Начална сума (EUR)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-black text-ink-muted text-sm">
+                    €
+                  </span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    value={amountInput}
+                    onChange={(e) => setAmountInput(e.target.value)}
+                    className="w-full pl-8 pr-12 py-2.5 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-ink-faint">
+                    EUR
+                  </span>
+                </div>
+              </div>
+
+              {/* Quick Period Buttons */}
+              <div className="lg:col-span-5 space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Бърз избор на период (точно назад от крайната дата)
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[5, 10, 15, 20].map((yrs) => {
+                    const isActive = activePresetYears === yrs;
                     return (
                       <button
-                        key={key}
+                        key={yrs}
                         type="button"
-                        onClick={() => setRegion(key)}
-                        className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-2 ${
+                        onClick={() => applyQuickPeriod(yrs)}
+                        className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                           isActive
-                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
-                            : 'bg-bg border-border text-ink-muted hover:text-ink hover:border-indigo-500/40'
+                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
+                            : 'bg-card border-border text-ink-muted hover:text-ink hover:border-indigo-500/50'
                         }`}
                       >
-                        <span>{labels[key]}</span>
-                        {s?.latestYoYPct != null && (
-                          <span
-                            className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
-                              isActive
-                                ? 'bg-white/20 text-white'
-                                : 'bg-rose-500/15 text-rose-400'
-                            }`}
-                          >
-                            {s.latestYoYPct >= 0 ? '+' : ''}
-                            {s.latestYoYPct.toFixed(2)}% YoY
-                          </span>
-                        )}
+                        Преди {yrs} г.
                       </button>
                     );
                   })}
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setReloadNonce((n) => n + 1)}
-                  disabled={cpiLoading}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-xs font-bold text-ink-muted hover:text-ink cursor-pointer disabled:opacity-50"
-                  title="Опресни официалните CPI данни"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${cpiLoading ? 'animate-spin text-indigo-400' : ''}`} />
-                  <span>Опресни CPI</span>
-                </button>
               </div>
 
-              {cpiError && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center gap-2.5 text-xs text-rose-300">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{cpiError}</span>
-                </div>
-              )}
-
-              {/* Input Card */}
-              <div className="rounded-2xl bg-bg/60 border border-border p-4 sm:p-5 space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                  {/* Amount */}
-                  <div className="md:col-span-4 space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                      Начална сума ({ccySym})
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-ink-muted text-sm">
-                        {ccySym}
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={histAmount}
-                        onChange={(e) => setHistAmount(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2.5 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* From Date */}
-                  <div className="md:col-span-3 space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                      От дата
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        value={fromMonth}
-                        onChange={(e) => setFromPart(fromYear, Number(e.target.value))}
-                        className="px-2.5 py-2.5 rounded-xl bg-card border border-border text-xs font-bold text-ink focus:outline-none focus:border-indigo-500"
-                      >
-                        {(monthsForYear.get(fromYear) || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).map((m) => (
-                          <option key={m} value={m}>
-                            {BG_MONTHS[m - 1]}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={fromYear}
-                        onChange={(e) => setFromPart(Number(e.target.value), fromMonth)}
-                        className="px-2.5 py-2.5 rounded-xl bg-card border border-border text-xs font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                      >
-                        {availableYears.map((yr) => (
-                          <option key={yr} value={yr}>
-                            {yr}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Swap button */}
-                  <div className="md:col-span-1 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const a = fromYm;
-                        setFromYm(toYm);
-                        setToYm(a);
-                      }}
-                      className="p-2.5 rounded-xl bg-card hover:bg-card-hover border border-border text-ink-muted hover:text-indigo-400 transition-colors cursor-pointer"
-                      title="Размени началната и крайната дата"
-                    >
-                      <ArrowLeftRight className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* To Date */}
-                  <div className="md:col-span-4 space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                      До дата
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        value={toMonth}
-                        onChange={(e) => setToPart(toYear, Number(e.target.value))}
-                        className="px-2.5 py-2.5 rounded-xl bg-card border border-border text-xs font-bold text-ink focus:outline-none focus:border-indigo-500"
-                      >
-                        {(monthsForYear.get(toYear) || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).map((m) => (
-                          <option key={m} value={m}>
-                            {BG_MONTHS[m - 1]}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={toYear}
-                        onChange={(e) => setToPart(Number(e.target.value), toMonth)}
-                        className="px-2.5 py-2.5 rounded-xl bg-card border border-border text-xs font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                      >
-                        {availableYears.map((yr) => (
-                          <option key={yr} value={yr}>
-                            {yr}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick presets row */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="text-ink-faint font-semibold mr-1">Бърз период:</span>
-                    {[1, 3, 5, 10, 20, 25].map((y) => (
-                      <button
-                        key={y}
-                        type="button"
-                        onClick={() => setQuickYearsBack(y)}
-                        className="px-2.5 py-1 rounded-lg bg-card hover:bg-indigo-600 hover:text-white border border-border text-ink-muted font-bold transition-colors cursor-pointer"
-                      >
-                        {y} г.
-                      </button>
-                    ))}
-                    {activeSeries && activeSeries.earliestDate <= '2000-01' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFromYm('2000-01');
-                          setToYm(activeSeries.latestDate);
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-card hover:bg-indigo-600 hover:text-white border border-border text-ink-muted font-bold transition-colors cursor-pointer"
-                      >
-                        От 2000
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="text-ink-faint font-semibold mr-1">Сума:</span>
-                    {['100', '1000', '10000', '100000'].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setHistAmount(preset)}
-                        className="px-2 py-1 rounded-lg bg-card hover:bg-card-hover border border-border text-ink-muted hover:text-ink font-mono font-bold cursor-pointer"
-                      >
-                        {ccySym}
-                        {Number(preset).toLocaleString('en-US')}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Loading skeleton */}
-              {cpiLoading && !histResult && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-pulse">
-                  {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className="h-24 rounded-2xl bg-bg/60 border border-border" />
-                  ))}
-                </div>
-              )}
-
-              {/* Results */}
-              {histResult && activeSeries && (
-                <>
-                  {/* Narrative Banner */}
-                  <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
-                        Резултат по официални CPI данни ({activeSeries.shortLabel})
-                      </div>
-                      <p className="text-sm sm:text-base font-bold text-ink leading-relaxed">
-                        <span className="font-mono text-indigo-400">{formatMoney(histResult.amount, ccySym)}</span> през{' '}
-                        <span className="underline decoration-border underline-offset-4">{formatYmBg(fromYm)}</span> има същата покупателна способност като{' '}
-                        <span className="font-mono text-emerald-400 text-lg sm:text-xl font-black">
-                          {formatMoney(histResult.equivalentValue, ccySym)}
-                        </span>{' '}
-                        през <span className="underline decoration-border underline-offset-4">{formatYmBg(toYm)}</span>.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 4 KPI Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                      <div className="text-[11px] font-bold text-ink-faint uppercase">Еквивалентна сума</div>
-                      <div className="text-xl sm:text-2xl font-black font-mono text-emerald-400">
-                        {formatMoney(histResult.equivalentValue, ccySym)}
-                      </div>
-                      <div className="text-[11px] text-ink-faint">
-                        Разлика: {formatMoney(histResult.equivalentValue - histResult.amount, ccySym)}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                      <div className="text-[11px] font-bold text-ink-faint uppercase">Кумулативна инфлация</div>
-                      <div
-                        className={`text-xl sm:text-2xl font-black font-mono ${
-                          histResult.cumulativeInflationPct >= 0 ? 'text-rose-400' : 'text-emerald-400'
-                        }`}
-                      >
-                        {histResult.cumulativeInflationPct >= 0 ? '+' : ''}
-                        {histResult.cumulativeInflationPct.toFixed(2)}%
-                      </div>
-                      <div className="text-[11px] font-mono text-ink-faint">
-                        CPI: {histResult.vFrom.toFixed(2)} → {histResult.vTo.toFixed(2)}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                      <div className="text-[11px] font-bold text-ink-faint uppercase">Средногодишна (CAGR)</div>
-                      <div className="text-xl sm:text-2xl font-black font-mono text-amber-400">
-                        {histResult.avgAnnualCagrPct >= 0 ? '+' : ''}
-                        {histResult.avgAnnualCagrPct.toFixed(2)}%
-                      </div>
-                      <div className="text-[11px] text-ink-faint">
-                        Период: {histResult.absYears.toFixed(1)} години
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                      <div className="text-[11px] font-bold text-ink-faint uppercase">Покупателна сила (в брой)</div>
-                      <div className="text-xl sm:text-2xl font-black font-mono text-indigo-400">
-                        {formatMoney(histResult.purchasingPowerOfCash, ccySym)}
-                      </div>
-                      <div className="text-[11px] text-rose-400 font-mono font-bold">
-                        {histResult.purchasingPowerLossPct >= 0 ? '-' : '+'}
-                        {Math.abs(histResult.purchasingPowerLossPct).toFixed(1)}% реална стойност
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Chart Section */}
-                  {histResult.yearlyTimeline.length >= 2 && (
-                    <div className="rounded-2xl bg-bg/50 border border-border p-4 sm:p-5 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-ink">
-                          {histChartMode === 'value'
-                            ? 'Динамика на покупателната способност във времето'
-                            : 'Реална годишна инфлация (% YoY) по години'}
-                        </h3>
-                        <div className="inline-flex items-center p-0.5 rounded-xl bg-card border border-border text-[11px] font-bold">
-                          <button
-                            type="button"
-                            onClick={() => setHistChartMode('value')}
-                            className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                              histChartMode === 'value' ? 'bg-indigo-600 text-white' : 'text-ink-muted hover:text-ink'
-                            }`}
-                          >
-                            Стойност ({ccySym})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setHistChartMode('yoy')}
-                            className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                              histChartMode === 'yoy' ? 'bg-indigo-600 text-white' : 'text-ink-muted hover:text-ink'
-                            }`}
-                          >
-                            Годишна % (YoY)
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="h-[290px] w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          {histChartMode === 'value' ? (
-                            <AreaChart data={histResult.yearlyTimeline} margin={{ top: 8, right: 12, left: 0, bottom: 5 }}>
-                              <defs>
-                                <linearGradient id="inflEqGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                                  <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
-                                </linearGradient>
-                                <linearGradient id="inflPpGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.25} />
-                                  <stop offset="95%" stopColor="#f43f5e" stopOpacity={0.02} />
-                                </linearGradient>
-                              </defs>
-                              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
-                              <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                              <YAxis
-                                orientation="right"
-                                tickFormatter={(v) => formatAxisMoney(Number(v), ccySym)}
-                                tick={{ fontSize: 11, fill: '#94a3b8' }}
-                                axisLine={false}
-                                tickLine={false}
-                                width={66}
-                              />
-                              <Tooltip
-                                contentStyle={{
-                                  backgroundColor: '#0f172a',
-                                  border: '1px solid rgba(148,163,184,0.25)',
-                                  borderRadius: '12px',
-                                  fontSize: '12px',
-                                }}
-                                labelFormatter={(yr) => `Година ${yr}`}
-                                formatter={(val: any, name: any) => [
-                                  formatMoney(Number(val), ccySym),
-                                  name === 'equivalentValue' ? 'Нужна еквивалентна сума' : 'Покупателна сила на кеш',
-                                ]}
-                              />
-                              <Area
-                                type="monotone"
-                                dataKey="equivalentValue"
-                                stroke="#10b981"
-                                strokeWidth={2.5}
-                                fill="url(#inflEqGrad)"
-                              />
-                              <Area
-                                type="monotone"
-                                dataKey="purchasingPower"
-                                stroke="#f43f5e"
-                                strokeWidth={2}
-                                fill="url(#inflPpGrad)"
-                              />
-                            </AreaChart>
-                          ) : (
-                            <BarChart data={histResult.yearlyTimeline} margin={{ top: 8, right: 12, left: 0, bottom: 5 }}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
-                              <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                              <YAxis
-                                orientation="right"
-                                tickFormatter={(v) => `${Number(v).toFixed(1)}%`}
-                                tick={{ fontSize: 11, fill: '#94a3b8' }}
-                                axisLine={false}
-                                tickLine={false}
-                                width={54}
-                              />
-                              <ReferenceLine y={0} stroke="rgba(148,163,184,0.4)" />
-                              <ReferenceLine y={2} stroke="rgba(16,185,129,0.5)" strokeDasharray="4 4" />
-                              <Tooltip
-                                contentStyle={{
-                                  backgroundColor: '#0f172a',
-                                  border: '1px solid rgba(148,163,184,0.25)',
-                                  borderRadius: '12px',
-                                  fontSize: '12px',
-                                }}
-                                labelFormatter={(yr) => `Година ${yr}`}
-                                formatter={(val: any) => [
-                                  val != null ? `${Number(val).toFixed(2)}%` : '—',
-                                  'Годишна инфлация (YoY)',
-                                ]}
-                              />
-                              <Bar dataKey="yoyPct" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                            </BarChart>
-                          )}
-                        </ResponsiveContainer>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Yearly Breakdown Table */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-ink">
-                        Годишна CPI таблица ({histResult.yearlyTimeline.length} години)
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          exportCsv(
-                            `inflation_${region}_${fromYm}_to_${toYm}.csv`,
-                            ['Date', 'CPI Index', 'Annual Inflation %', 'Equivalent Value', 'Cash Purchasing Power'],
-                            histResult.yearlyTimeline.map((r) => [
-                              r.date,
-                              r.cpi.toFixed(3),
-                              r.yoyPct != null ? r.yoyPct.toFixed(2) : '',
-                              r.equivalentValue.toFixed(2),
-                              r.purchasingPower.toFixed(2),
-                            ])
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>CSV</span>
-                      </button>
-                    </div>
-
-                    <div className="rounded-xl border border-border overflow-hidden">
-                      <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
-                        <table className="w-full text-xs border-collapse">
-                          <thead className="sticky top-0 bg-bg z-10 border-b border-border">
-                            <tr className="text-ink-muted font-bold">
-                              <th className="py-2.5 px-4 text-left">Период</th>
-                              <th className="py-2.5 px-4 text-right">CPI Индекс</th>
-                              <th className="py-2.5 px-4 text-right">Годишна инфлация</th>
-                              <th className="py-2.5 px-4 text-right">Еквивалентна сума</th>
-                              <th className="py-2.5 px-4 text-right">Покупателна сила (кеш)</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {[...histResult.yearlyTimeline].reverse().map((r) => (
-                              <tr
-                                key={r.date}
-                                className="border-b last:border-b-0 border-border/40 odd:bg-bg/20 hover:bg-card-hover/60"
-                              >
-                                <td className="py-2 px-4 font-semibold text-ink whitespace-nowrap">
-                                  {formatYmBg(r.date)}
-                                </td>
-                                <td className="py-2 px-4 text-right font-mono text-ink-muted">
-                                  {r.cpi.toFixed(2)}
-                                </td>
-                                <td
-                                  className={`py-2 px-4 text-right font-mono font-bold ${
-                                    r.yoyPct == null
-                                      ? 'text-ink-faint'
-                                      : r.yoyPct > 3
-                                        ? 'text-rose-400'
-                                        : r.yoyPct < 0
-                                          ? 'text-emerald-400'
-                                          : 'text-amber-400'
-                                  }`}
-                                >
-                                  {r.yoyPct != null ? `${r.yoyPct >= 0 ? '+' : ''}${r.yoyPct.toFixed(2)}%` : '—'}
-                                </td>
-                                <td className="py-2 px-4 text-right font-mono font-bold text-emerald-400 whitespace-nowrap">
-                                  {formatMoney(r.equivalentValue, ccySym)}
-                                </td>
-                                <td className="py-2 px-4 text-right font-mono font-bold text-indigo-400 whitespace-nowrap">
-                                  {formatMoney(r.purchasingPower, ccySym)}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Official source footer */}
-                  <div className="pt-2 border-t border-border/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-faint">
-                    <span>
-                      Източник: <strong className="text-ink-muted">{activeSeries.source}</strong>
-                    </span>
-                    <span className="font-mono">
-                      Налични данни: {activeSeries.earliestDate} — {activeSeries.latestDate}
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* ═══════════════════════════════════════════════════════════════ */}
-          {/* TAB 2: FORWARD FLAT-RATE INFLATION PROJECTOR                   */}
-          {/* ═══════════════════════════════════════════════════════════════ */}
-          {activeTab === 'forward' && (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-bg/60 border border-border p-4 sm:p-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">Валута</label>
-                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-card border border-border">
-                      {(['€', '$', '£', 'лв.'] as FlatCurrency[]).map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => setFwdCurrency(c)}
-                          className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                            fwdCurrency === c ? 'bg-indigo-600 text-white' : 'text-ink-muted hover:text-ink'
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">
-                      Начална сума ({fwdCurrency})
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={fwdAmount}
-                      onChange={(e) => setFwdAmount(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">
-                      Годишна инфлация (%)
-                    </label>
+              {/* Government Bonds Annual Yield */}
+              <div className="lg:col-span-4 space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Годишна доходност Държавни облигации (%)
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
                     <input
                       type="number"
                       step="0.1"
-                      value={fwdRate}
-                      onChange={(e) => setFwdRate(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
+                      min="-10"
+                      max="50"
+                      value={bondYieldInput}
+                      onChange={(e) => setBondYieldInput(e.target.value)}
+                      className="w-full pl-3.5 pr-8 py-2.5 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-blue-500"
                     />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono font-bold text-ink-faint text-xs">
+                      %
+                    </span>
                   </div>
+                  {[3.0, 4.0, 5.0].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBondYieldInput(preset.toFixed(1))}
+                      className={`px-2.5 py-2.5 rounded-xl border text-xs font-mono font-bold cursor-pointer transition-colors ${
+                        Math.abs(parsedBondYield - preset) < 0.01
+                          ? 'bg-blue-600 text-white border-blue-500'
+                          : 'bg-card border-border text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {preset}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
 
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">
-                      Период (години)
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={fwdYears}
-                      onChange={(e) => setFwdYears(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                    />
+            {/* Row 2: Manual Start/End Month & Year + Tax Rate for Break-even */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end pt-3 border-t border-border/50">
+              {/* Start Month / Year */}
+              <div className="lg:col-span-3 space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Начален месец и година
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={startMo}
+                    onChange={(e) => handleStartChange(startYr, Number(e.target.value))}
+                    className="px-2.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-ink focus:outline-none focus:border-indigo-500"
+                  >
+                    {(monthsByYear.get(startYr) || []).map((m) => (
+                      <option key={m} value={m}>
+                        {BG_MONTHS[m - 1]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={startYr}
+                    onChange={(e) => handleStartChange(Number(e.target.value), startMo)}
+                    className="px-2.5 py-2 rounded-xl bg-card border border-border text-xs font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
+                  >
+                    {availableYearsDesc.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* End Month / Year */}
+              <div className="lg:col-span-3 space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Краен месец и година
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={endMo}
+                    onChange={(e) => handleEndChange(endYr, Number(e.target.value))}
+                    className="px-2.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-ink focus:outline-none focus:border-indigo-500"
+                  >
+                    {(monthsByYear.get(endYr) || []).map((m) => (
+                      <option key={m} value={m}>
+                        {BG_MONTHS[m - 1]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={endYr}
+                    onChange={(e) => handleEndChange(Number(e.target.value), endMo)}
+                    className="px-2.5 py-2 rounded-xl bg-card border border-border text-xs font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
+                  >
+                    {availableYearsDesc.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Tax Rate Selector for Break-even */}
+              <div className="lg:col-span-6 space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Данъчна ставка за Break-even анализа
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTaxMode('0')}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                      taxMode === '0'
+                        ? 'bg-emerald-600 text-white border-emerald-500'
+                        : 'bg-card border-border text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    0% (регулиран пазар в ЕС)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaxMode('10')}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                      taxMode === '10'
+                        ? 'bg-amber-600 text-white border-amber-500'
+                        : 'bg-card border-border text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    10% (стандартна ставка)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaxMode('custom')}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                      taxMode === 'custom'
+                        ? 'bg-indigo-600 text-white border-indigo-500'
+                        : 'bg-card border-border text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Ръчно
+                  </button>
+                  {taxMode === 'custom' && (
+                    <div className="relative w-24">
+                      <input
+                        type="number"
+                        min="0"
+                        max="99"
+                        step="0.5"
+                        value={customTaxInput}
+                        onChange={(e) => setCustomTaxInput(e.target.value)}
+                        className="w-full pl-2.5 pr-6 py-2 rounded-xl bg-card border border-indigo-500 text-xs font-mono font-bold text-ink focus:outline-none"
+                      />
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-ink-faint">
+                        %
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {!result ? (
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-xs text-amber-200">
+              Въведи положителна сума в EUR и избери начална дата преди крайната дата, за да се изчисли сравнението.
+            </div>
+          ) : (
+            <>
+              {/* ─── SECTION 4.1: 4 KPI CARDS ─── */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* 1. Primary Purchasing Power Card */}
+                <div className="rounded-2xl bg-bg/70 border border-indigo-500/30 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-indigo-400 inline-flex items-center gap-1.5">
+                      <Wallet className="w-3.5 h-3.5" />
+                      Реална покупателна способност
+                    </span>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300">
+                      {result.monthsDiff} мес. ({(result.monthsDiff / 12).toFixed(1)} г.)
+                    </span>
+                  </div>
+                  <p className="text-sm sm:text-base font-bold text-ink leading-relaxed">
+                    Твоите <span className="font-mono text-indigo-400">{formatEur(result.amount)}</span> от{' '}
+                    <span className="underline decoration-border underline-offset-4">
+                      {formatMonthBg(result.startDate)}
+                    </span>{' '}
+                    днес имат покупателна способност колкото{' '}
+                    <span className="font-mono text-lg sm:text-xl font-black text-emerald-400">
+                      {formatEur(result.realPurchasingPower)}
+                    </span>{' '}
+                    тогава.
+                  </p>
+                  <div className="text-[11px] font-mono text-ink-faint">
+                    ХИПЦ индекс ({CPI_DATASET.baseUnit}): {result.cpiStart.toFixed(2)} ({formatMonthShortBg(result.startDate)}) → {result.cpiEnd.toFixed(2)} ({formatMonthShortBg(result.endDate)})
                   </div>
                 </div>
 
-                {/* Quick Presets */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 text-[11px]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-ink-faint font-semibold">Сценарии:</span>
-                    {[
-                      { label: '2% (цел ЕЦБ/Фед)', val: '2.0' },
-                      { label: '3% (истор. средна)', val: '3.0' },
-                      { label: '5% (повишена)', val: '5.0' },
-                      { label: '8% (висока)', val: '8.0' },
-                    ].map((p) => (
-                      <button
-                        key={p.val}
-                        type="button"
-                        onClick={() => setFwdRate(p.val)}
-                        className="px-2.5 py-1 rounded-lg bg-card hover:bg-indigo-600 hover:text-white border border-border text-ink-muted font-bold cursor-pointer transition-colors"
-                      >
-                        {p.label}
-                      </button>
-                    ))}
+                {/* 2. Red Accent Card + 100% Split Progress Bar */}
+                <div className="rounded-2xl bg-rose-500/10 border border-rose-500/40 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-rose-400 inline-flex items-center gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      Загуба от инфлация (Кеш)
+                    </span>
+                  </div>
+                  <div className="text-sm sm:text-base font-black text-ink">
+                    Изгубена покупателна способност:{' '}
+                    <span className="font-mono text-rose-400 text-lg sm:text-xl">
+                      -{result.lostPercentage.toFixed(1)}% (-{formatEur(result.lostAmount)})
+                    </span>
+                  </div>
+
+                  {/* 100% width horizontal progress bar: Remaining vs Eaten by Inflation */}
+                  <div className="space-y-1.5">
+                    <div className="w-full h-3.5 rounded-full overflow-hidden flex bg-bg border border-border/70">
+                      <div
+                        className="h-full bg-emerald-500 transition-all duration-300"
+                        style={{ width: `${clampedRemainingPct}%` }}
+                        title={`Оставаща реална стойност: ${result.remainingPercentage.toFixed(1)}%`}
+                      />
+                      <div
+                        className="h-full bg-rose-500 transition-all duration-300"
+                        style={{ width: `${clampedLostPct}%` }}
+                        title={`Изядено от инфлацията: ${result.lostPercentage.toFixed(1)}%`}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-mono font-bold">
+                      <span className="text-emerald-400">
+                        Оставаща реална стойност: {result.remainingPercentage.toFixed(1)}%
+                      </span>
+                      <span className="text-rose-400">
+                        Изядено от инфлацията: {result.lostPercentage.toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Equivalent Needed Today Card */}
+                <div className="rounded-2xl bg-bg/70 border border-border p-4 sm:p-5 flex flex-col justify-between gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-amber-400 inline-flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    Нужни днес
+                  </span>
+                  <p className="text-sm sm:text-base font-bold text-ink leading-relaxed">
+                    За същите покупки днес ти трябват{' '}
+                    <span className="font-mono text-lg sm:text-xl font-black text-amber-400">
+                      {formatEur(result.equivalentNeededToday)}
+                    </span>{' '}
+                    (
+                    <span className="font-mono text-rose-400">
+                      {result.cumulativeInflation >= 0 ? '+' : ''}
+                      {result.cumulativeInflation.toFixed(1)}%
+                    </span>{' '}
+                    натрупана /{' '}
+                    <span className="font-mono text-amber-400">
+                      {result.annualizedInflation.toFixed(2)}%
+                    </span>{' '}
+                    средногодишна инфлация).
+                  </p>
+                </div>
+
+                {/* 4. Break-even Return Card */}
+                <div className="rounded-2xl bg-bg/70 border border-border p-4 sm:p-5 flex flex-col justify-between gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400 inline-flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5" />
+                    Break-even доходност
+                  </span>
+                  <p className="text-sm sm:text-base font-bold text-ink leading-relaxed">
+                    Нужна брутна доходност за запазване на стойността:{' '}
+                    <span className="font-mono text-lg sm:text-xl font-black text-emerald-400">
+                      {result.requiredGrossReturn !== null
+                        ? `${result.requiredGrossReturn.toFixed(2)}%`
+                        : '—'}
+                    </span>{' '}
+                    годишно (при <span className="font-mono">{result.taxRate}%</span> данък).
+                  </p>
+                  <div className="text-[11px] text-ink-faint">
+                    Формула: средногодишна инфлация ÷ (1 − данъчна ставка)
+                  </div>
+                </div>
+              </div>
+
+              {/* Boundary notice when startDate < 2010-06 */}
+              {!result.sxr8Available && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+                  <div className="flex items-start gap-2.5">
+                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+                    <span>
+                      SXR8.DE стартира през май 2010 г. — избери период от юни 2010 г. насам за сравнение.
+                    </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setFwdAmount('10000');
-                      setFwdRate('3.0');
-                      setFwdYears('10');
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card hover:bg-card-hover border border-border text-ink-muted hover:text-ink font-bold cursor-pointer"
+                    onClick={() => setStartDate(SXR8_MIN_MONTH)}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-100 font-bold cursor-pointer shrink-0"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Нулирай</span>
+                    Задай Юни 2010
                   </button>
                 </div>
-              </div>
+              )}
 
-              {/* 4 KPI Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                  <div className="text-[11px] font-bold text-ink-faint uppercase">
-                    Нужна сума след {fwdResult.yrs} г.
+              {/* ─── SECTION 4.2: INTERACTIVE MONTHLY CHART ─── */}
+              <div className="rounded-2xl bg-bg/50 border border-border p-4 sm:p-5 space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-black text-ink">
+                      Сравнение на покупателната способност по месеци ({formatMonthBg(result.startDate)} – {formatMonthBg(result.endDate)})
+                    </h3>
+                    <p className="text-[11px] text-ink-faint">
+                      Хоризонталната пунктирана линия отбелязва началната номинална сума ({formatEur(result.amount, 0)})
+                    </p>
                   </div>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-emerald-400">
-                    {formatMoney(fwdResult.futureEquivalentCost, fwdCurrency)}
+
+                  {/* Real vs Nominal toggle */}
+                  <div className="inline-flex items-center p-0.5 rounded-xl bg-card border border-border text-xs font-bold self-start lg:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setDisplayMode('real')}
+                      className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                        displayMode === 'real'
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      Реални пари (коригирано с инфлация)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDisplayMode('nominal')}
+                      className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                        displayMode === 'nominal'
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      Номинални пари
+                    </button>
                   </div>
-                  <div className="text-[11px] text-ink-faint">За да купиш същото като днес</div>
                 </div>
 
-                <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                  <div className="text-[11px] font-bold text-ink-faint uppercase">
-                    Стойност на кеш след {fwdResult.yrs} г.
-                  </div>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-rose-400">
-                    {formatMoney(fwdResult.futurePurchasingPower, fwdCurrency)}
-                  </div>
-                  <div className="text-[11px] text-ink-faint">В днешна покупателна сила</div>
+                {/* Line Toggles */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCash((v) => !v)}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      showCash
+                        ? 'bg-rose-500/15 border-rose-500/40 text-ink'
+                        : 'bg-card border-border/60 text-ink-faint opacity-50 line-through'
+                    }`}
+                  >
+                    <span className="w-3 h-3 rounded-full bg-rose-500 shrink-0" />
+                    <span>Кеш</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowBonds((v) => !v)}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      showBonds
+                        ? 'bg-blue-500/15 border-blue-500/40 text-ink'
+                        : 'bg-card border-border/60 text-ink-faint opacity-50 line-through'
+                    }`}
+                  >
+                    <span className="w-3 h-3 rounded-full bg-blue-500 shrink-0" />
+                    <span>Държавни облигации ({result.bondYield.toFixed(1)}%)</span>
+                  </button>
+
+                  {result.sxr8Available && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSxr8((v) => !v)}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        showSxr8
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-ink'
+                          : 'bg-card border-border/60 text-ink-faint opacity-50 line-through'
+                      }`}
+                    >
+                      <span className="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
+                      <span>SXR8 (S&P 500 EUR)</span>
+                    </button>
+                  )}
                 </div>
 
-                <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                  <div className="text-[11px] font-bold text-ink-faint uppercase">Загуба на покупателна сила</div>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-rose-400">
-                    -{fwdResult.purchasingPowerLossPct.toFixed(2)}%
-                  </div>
-                  <div className="text-[11px] text-ink-faint">Ако парите стоят неинвестирани</div>
-                </div>
-
-                <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                  <div className="text-[11px] font-bold text-ink-faint uppercase">Кумулативно поскъпване</div>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-amber-400">
-                    +{fwdResult.cumulativePriceRisePct.toFixed(2)}%
-                  </div>
-                  <div className="text-[11px] text-ink-faint">При {fwdResult.ratePct.toFixed(2)}% годишно</div>
-                </div>
-              </div>
-
-              {/* Dual Projection Chart */}
-              <div className="rounded-2xl bg-bg/50 border border-border p-4 sm:p-5 space-y-3">
-                <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-ink">
-                  Прогноза: Нужна сума vs Реална стойност на парите в брой
-                </h3>
-                <div className="h-[290px] w-full">
+                {/* Monthly Recharts LineChart */}
+                <div className="h-[340px] sm:h-[380px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={fwdResult.rows} margin={{ top: 8, right: 12, left: 0, bottom: 5 }}>
-                      <defs>
-                        <linearGradient id="fwdCostGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
-                        </linearGradient>
-                        <linearGradient id="fwdPpGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.28} />
-                          <stop offset="95%" stopColor="#f43f5e" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
+                    <LineChart data={chartData} margin={{ top: 12, right: 16, left: 4, bottom: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
-                      <XAxis dataKey="calendarYear" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                      <YAxis
-                        orientation="right"
-                        tickFormatter={(v) => formatAxisMoney(Number(v), fwdCurrency)}
+                      <XAxis
+                        dataKey="label"
+                        minTickGap={32}
                         tick={{ fontSize: 11, fill: '#94a3b8' }}
                         axisLine={false}
                         tickLine={false}
-                        width={68}
+                      />
+                      <YAxis
+                        orientation="right"
+                        tickFormatter={(v) => formatAxisEur(Number(v))}
+                        tick={{ fontSize: 11, fill: '#94a3b8' }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={70}
+                      />
+                      <ReferenceLine
+                        y={result.amount}
+                        stroke="#94a3b8"
+                        strokeDasharray="6 4"
+                        strokeWidth={1.5}
                       />
                       <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          border: '1px solid rgba(148,163,184,0.25)',
-                          borderRadius: '12px',
-                          fontSize: '12px',
+                        content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
+                          const row = payload[0]?.payload;
+                          if (!row) return null;
+                          return (
+                            <div className="rounded-xl bg-slate-950/95 border border-slate-700/80 shadow-2xl p-3 text-xs space-y-2 min-w-[235px]">
+                              <div className="font-black text-white border-b border-slate-800 pb-1.5 flex items-center justify-between gap-3">
+                                <span>{row.fullLabel}</span>
+                                <span className="text-[10px] font-mono text-slate-400">
+                                  CPI: {Number(row.cpi).toFixed(2)}
+                                </span>
+                              </div>
+                              <div className="space-y-1">
+                                {showCash && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="inline-flex items-center gap-1.5 text-slate-300">
+                                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                                      Кеш:
+                                    </span>
+                                    <span className="font-mono font-bold text-rose-400">
+                                      {formatEur(row.cash)}
+                                    </span>
+                                  </div>
+                                )}
+                                {showBonds && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="inline-flex items-center gap-1.5 text-slate-300">
+                                      <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                                      Облигации:
+                                    </span>
+                                    <span className="font-mono font-bold text-blue-400">
+                                      {formatEur(row.bonds)}
+                                    </span>
+                                  </div>
+                                )}
+                                {result.sxr8Available && showSxr8 && row.sxr8 !== null && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="inline-flex items-center gap-1.5 text-slate-300">
+                                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                                      SXR8 (S&P 500):
+                                    </span>
+                                    <span className="font-mono font-bold text-emerald-400">
+                                      {formatEur(row.sxr8)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="pt-1.5 border-t border-slate-800 flex items-center justify-between gap-3 text-[11px]">
+                                <span className="text-slate-400">Кумулативна загуба на кеша:</span>
+                                <span className="font-mono font-black text-rose-400">
+                                  -{Number(row.cashLossPct).toFixed(1)}%
+                                </span>
+                              </div>
+                            </div>
+                          );
                         }}
-                        labelFormatter={(yr) => `Година ${yr}`}
-                        formatter={(val: any, name: any) => [
-                          formatMoney(Number(val), fwdCurrency),
-                          name === 'equivalentCost' ? 'Нужна сума за същата стойност' : 'Реална стойност на кеш',
-                        ]}
                       />
-                      <Area type="monotone" dataKey="equivalentCost" stroke="#10b981" strokeWidth={2.5} fill="url(#fwdCostGrad)" />
-                      <Area type="monotone" dataKey="purchasingPower" stroke="#f43f5e" strokeWidth={2.5} fill="url(#fwdPpGrad)" />
-                    </AreaChart>
+                      {showCash && (
+                        <Line
+                          type="monotone"
+                          dataKey="cash"
+                          name="Кеш"
+                          stroke="#ef4444"
+                          strokeWidth={2.5}
+                          dot={false}
+                          activeDot={{ r: 5 }}
+                        />
+                      )}
+                      {showBonds && (
+                        <Line
+                          type="monotone"
+                          dataKey="bonds"
+                          name="Държавни облигации"
+                          stroke="#3b82f6"
+                          strokeWidth={2.5}
+                          dot={false}
+                          activeDot={{ r: 5 }}
+                        />
+                      )}
+                      {result.sxr8Available && showSxr8 && (
+                        <Line
+                          type="monotone"
+                          dataKey="sxr8"
+                          name="SXR8 (S&P 500 EUR)"
+                          stroke="#10b981"
+                          strokeWidth={2.75}
+                          dot={false}
+                          activeDot={{ r: 5 }}
+                          connectNulls
+                        />
+                      )}
+                    </LineChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              {/* Forward Yearly Table */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-ink">
-                    Годишна прогнозна таблица
+              {/* ─── SECTION 4.3: COMPARATIVE TABLE ─── */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-black uppercase tracking-wider text-ink">
+                    Сравнителна таблица ({formatMonthBg(result.startDate)} → {formatMonthBg(result.endDate)})
                   </h3>
                   <button
                     type="button"
-                    onClick={() =>
-                      exportCsv(
-                        `forward_inflation_${fwdResult.yrs}y_${fwdResult.ratePct}pct.csv`,
-                        ['Year', 'Calendar Year', 'Equivalent Cost', 'Cash Purchasing Power', 'Cumulative Inflation %', 'Purchasing Power Loss %'],
-                        fwdResult.rows.map((r) => [
-                          r.year,
-                          r.calendarYear,
-                          r.equivalentCost.toFixed(2),
-                          r.purchasingPower.toFixed(2),
-                          r.cumulativePct.toFixed(2),
-                          r.lossPct.toFixed(2),
-                        ])
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink cursor-pointer"
+                    onClick={handleExportCsv}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>CSV</span>
+                    <span>Експорт месечни данни (CSV)</span>
                   </button>
                 </div>
-                <div className="rounded-xl border border-border overflow-hidden">
-                  <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
+
+                <div className="rounded-2xl border border-border overflow-hidden bg-bg/40">
+                  <div className="overflow-x-auto">
                     <table className="w-full text-xs border-collapse">
-                      <thead className="sticky top-0 bg-bg z-10 border-b border-border text-ink-muted font-bold">
-                        <tr>
-                          <th className="py-2.5 px-4 text-left">Година</th>
-                          <th className="py-2.5 px-4 text-right">Нужна еквивалентна сума</th>
-                          <th className="py-2.5 px-4 text-right">Покупателна сила (кеш)</th>
-                          <th className="py-2.5 px-4 text-right">Кумул. инфлация</th>
-                          <th className="py-2.5 px-4 text-right">Загуба на стойност</th>
+                      <thead>
+                        <tr className="bg-bg border-b border-border text-ink-muted font-bold">
+                          <th className="py-3 px-4 text-left whitespace-nowrap">Актив</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">Номинална сума (EUR)</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">Реална покупателна способност</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">Реална промяна (%)</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">Реален CAGR (%)</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">Спред спрямо инфлацията</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {fwdResult.rows.map((r) => (
-                          <tr key={r.year} className="border-b last:border-b-0 border-border/40 odd:bg-bg/20">
-                            <td className="py-2 px-4 font-semibold text-ink">
-                              {r.calendarYear} <span className="text-ink-faint font-mono">(+{r.year} г.)</span>
-                            </td>
-                            <td className="py-2 px-4 text-right font-mono font-bold text-emerald-400">
-                              {formatMoney(r.equivalentCost, fwdCurrency)}
-                            </td>
-                            <td className="py-2 px-4 text-right font-mono font-bold text-rose-400">
-                              {formatMoney(r.purchasingPower, fwdCurrency)}
-                            </td>
-                            <td className="py-2 px-4 text-right font-mono text-amber-400">
-                              +{r.cumulativePct.toFixed(2)}%
-                            </td>
-                            <td className="py-2 px-4 text-right font-mono text-rose-400">
-                              -{r.lossPct.toFixed(2)}%
-                            </td>
-                          </tr>
-                        ))}
+                        {result.comparisonRows.map((row) => {
+                          const dotColor =
+                            row.id === 'cash'
+                              ? 'bg-rose-500'
+                              : row.id === 'bonds'
+                                ? 'bg-blue-500'
+                                : 'bg-emerald-500';
+                          const pctColor = (v: number | null) =>
+                            v === null
+                              ? 'text-ink-faint'
+                              : v > 0
+                                ? 'text-emerald-400'
+                                : v < 0
+                                  ? 'text-rose-400'
+                                  : 'text-ink-muted';
+                          return (
+                            <tr
+                              key={row.id}
+                              className="border-b last:border-b-0 border-border/50 hover:bg-card-hover/60 transition-colors"
+                            >
+                              <td className="py-3 px-4 font-bold text-ink whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`} />
+                                  <span>{row.label}</span>
+                                </div>
+                                {!row.available && row.id === 'sxr8' && (
+                                  <div className="text-[10px] font-medium text-amber-400 mt-0.5 pl-4">
+                                    Налично от Юни 2010 г. насам
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono font-bold text-ink whitespace-nowrap">
+                                {formatEur(row.nominalAmount)}
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono font-black text-ink whitespace-nowrap">
+                                {formatEur(row.realPurchasingPower)}
+                              </td>
+                              <td className={`py-3 px-4 text-right font-mono font-bold whitespace-nowrap ${pctColor(row.realChangePct)}`}>
+                                {formatSignedPct(row.realChangePct, 1)}
+                              </td>
+                              <td className={`py-3 px-4 text-right font-mono font-bold whitespace-nowrap ${pctColor(row.realCagrPct)}`}>
+                                {formatSignedPct(row.realCagrPct, 2)}
+                              </td>
+                              <td className={`py-3 px-4 text-right font-mono font-bold whitespace-nowrap ${pctColor(row.spreadVsInflationPct)}`}>
+                                {formatSignedPct(row.spreadVsInflationPct, 2)}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
 
-          {/* ═══════════════════════════════════════════════════════════════ */}
-          {/* TAB 3: BACKWARD FLAT-RATE INFLATION CALCULATOR                 */}
-          {/* ═══════════════════════════════════════════════════════════════ */}
-          {activeTab === 'backward' && (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-bg/60 border border-border p-4 sm:p-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">Валута</label>
-                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-card border border-border">
-                      {(['€', '$', '£', 'лв.'] as FlatCurrency[]).map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => setBwdCurrency(c)}
-                          className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                            bwdCurrency === c ? 'bg-indigo-600 text-white' : 'text-ink-muted hover:text-ink'
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">
-                      Сума днес ({bwdCurrency})
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={bwdAmount}
-                      onChange={(e) => setBwdAmount(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">
-                      Средна годишна инфлация (%)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={bwdRate}
-                      onChange={(e) => setBwdRate(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold uppercase text-ink-muted">
-                      Преди колко години
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={bwdYears}
-                      onChange={(e) => setBwdYears(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Result Banner */}
-              <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-4 sm:p-5">
-                <p className="text-sm sm:text-base font-bold text-ink">
-                  Днешните <span className="font-mono text-indigo-400">{formatMoney(bwdResult.amt, bwdCurrency)}</span> при средна инфлация{' '}
-                  <span className="font-mono text-amber-400">{bwdResult.ratePct.toFixed(2)}%</span> са се равнявали на{' '}
-                  <span className="font-mono text-emerald-400 text-lg sm:text-xl font-black">
-                    {formatMoney(bwdResult.pastValue, bwdCurrency)}
-                  </span>{' '}
-                  преди {bwdResult.yrs} години.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                  <div className="text-[11px] font-bold text-ink-faint uppercase">Еквивалент преди {bwdResult.yrs} г.</div>
-                  <div className="text-2xl font-black font-mono text-emerald-400">
-                    {formatMoney(bwdResult.pastValue, bwdCurrency)}
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                  <div className="text-[11px] font-bold text-ink-faint uppercase">Натрупана разлика</div>
-                  <div className="text-2xl font-black font-mono text-indigo-400">
-                    {formatMoney(bwdResult.diffAmount, bwdCurrency)}
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-bg/60 border border-border p-4 space-y-1">
-                  <div className="text-[11px] font-bold text-ink-faint uppercase">Кумулативна инфлация</div>
-                  <div className="text-2xl font-black font-mono text-rose-400 flex items-center gap-1">
-                    <TrendingDown className="w-5 h-5" />
-                    <span>+{bwdResult.cumulativeRisePct.toFixed(2)}%</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl bg-bg/50 border border-border p-4 sm:p-5 space-y-3">
-                <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-ink">
-                  Еквивалентна стойност назад във времето
-                </h3>
-                <div className="h-[260px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={bwdResult.rows} margin={{ top: 8, right: 12, left: 0, bottom: 5 }}>
-                      <defs>
-                        <linearGradient id="bwdGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
-                          <stop offset="95%" stopColor="#6366f1" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
-                      <XAxis dataKey="calendarYear" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                      <YAxis
-                        orientation="right"
-                        tickFormatter={(v) => formatAxisMoney(Number(v), bwdCurrency)}
-                        tick={{ fontSize: 11, fill: '#94a3b8' }}
-                        axisLine={false}
-                        tickLine={false}
-                        width={68}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          border: '1px solid rgba(148,163,184,0.25)',
-                          borderRadius: '12px',
-                          fontSize: '12px',
-                        }}
-                        labelFormatter={(yr) => `Година ${yr}`}
-                        formatter={(val: any) => [formatMoney(Number(val), bwdCurrency), 'Еквивалентна стойност']}
-                      />
-                      <Area type="monotone" dataKey="equivalentValue" stroke="#6366f1" strokeWidth={2.5} fill="url(#bwdGrad)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
+          {/* ─── FOOTER: LATEST CPI DATE & SXR8.DE PRICE ─── */}
+          <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-ink-faint">
+            <div>
+              Последен наличен CPI индекс (Eurostat {CPI_DATASET.baseUnit}):{' '}
+              <strong className="text-ink-muted font-mono">
+                {formatMonthBg(lastAvailableMonth)} ({CPI_DATASET.data[lastAvailableMonth]?.toFixed(2)})
+              </strong>{' '}
+              • Обновено: <span className="font-mono">{CPI_DATASET.lastUpdated}</span>
             </div>
-          )}
+            <div>
+              Последна цена на <strong className="text-ink-muted">SXR8.DE</strong>:{' '}
+              <strong className="text-emerald-400 font-mono">
+                {latestSxr8Info.latestPrice !== null ? formatEur(latestSxr8Info.latestPrice) : '—'}
+              </strong>{' '}
+              {latestSxr8Info.latestMonth ? `(${formatMonthBg(latestSxr8Info.latestMonth)})` : ''}
+            </div>
+          </div>
         </div>
       </div>
     </div>
