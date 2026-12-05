@@ -497,6 +497,27 @@ export default function InflationCalculatorModal({
                 </button>
               </div>
 
+              {/* What exactly is measured */}
+              <div className="rounded-xl bg-card/90 border border-indigo-500/25 p-3.5 sm:p-4 space-y-2">
+                <div className="font-black text-indigo-400 uppercase text-[11px] tracking-wider">
+                  Какво точно измерва този калкулатор?
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-ink-muted leading-relaxed">
+                  <div>
+                    • <strong className="text-ink">Ерозията на покупателната способност на кеша:</strong> колко реално губят парите, държани в брой или на разплащателна сметка в България (по официалния ХИПЦ индекс на Eurostat).
+                  </div>
+                  <div>
+                    • <strong className="text-ink">Натрупаната и средногодишната инфлация:</strong> с колко % общо и на годишна база са поскъпнали потребителските стоки и услуги, и каква сума днес е нужна за същите покупки.
+                  </div>
+                  <div>
+                    • <strong className="text-ink">Break-even доходността (прага на запазване):</strong> каква минимална брутна годишна доходност преди данък (0%, 10% или ръчен) ти трябва, само за да не губиш реална стойност.
+                  </div>
+                  <div>
+                    • <strong className="text-ink">Реалния резултат на инвестициите спрямо инфлацията:</strong> месец по месец сравнява <em>Кеш</em>, <em>Държавни облигации</em> и <em>SXR8.DE (S&amp;P 500 EUR)</em> по реална покупателна способност, реален CAGR и спред спрямо инфлацията.
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-card/80 border border-border/70 p-3.5 space-y-1.5">
                   <div className="font-black text-indigo-400 uppercase text-[11px]">1. Какво се попълва</div>
