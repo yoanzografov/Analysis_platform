@@ -15,6 +15,8 @@ import {
   ExternalLink,
   Download,
   Info,
+  HelpCircle,
+  ChevronDown,
   RotateCcw,
   ShieldAlert,
   TrendingUp,
@@ -131,6 +133,53 @@ function downloadCsv(filename: string, headers: string[], rows: Array<Array<stri
   URL.revokeObjectURL(url);
 }
 
+function InfoTip({
+  text,
+  align = 'center',
+  position = 'top',
+}: {
+  text: string;
+  align?: 'left' | 'center' | 'right';
+  position?: 'top' | 'bottom';
+}) {
+  const [open, setOpen] = useState(false);
+  const posClass =
+    align === 'left'
+      ? 'left-0'
+      : align === 'right'
+        ? 'right-0'
+        : 'left-1/2 -translate-x-1/2';
+  const vertClass = position === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2';
+
+  return (
+    <span
+      className="relative inline-flex items-center ml-1 align-middle"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        onBlur={() => setOpen(false)}
+        aria-label="Информация"
+        className="w-4 h-4 rounded-full inline-flex items-center justify-center bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/25 hover:text-indigo-300 border border-indigo-500/25 transition-colors cursor-pointer"
+      >
+        <Info className="w-2.5 h-2.5" />
+      </button>
+      {open && (
+        <span
+          className={`absolute ${posClass} ${vertClass} z-50 w-64 sm:w-72 rounded-xl border border-border bg-slate-950/95 text-slate-100 px-3 py-2.5 text-[11px] font-medium normal-case tracking-normal leading-relaxed shadow-2xl pointer-events-none text-left whitespace-normal`}
+        >
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function InflationCalculatorModal({
   isOpen,
   onClose,
@@ -181,11 +230,12 @@ export default function InflationCalculatorModal({
   const [taxMode, setTaxMode] = useState<TaxMode>('0');
   const [customTaxInput, setCustomTaxInput] = useState<string>('15');
 
-  // ─── Chart Controls ───
+  // ─── Chart Controls & Guide ───
   const [displayMode, setDisplayMode] = useState<ValueDisplayMode>('real');
   const [showCash, setShowCash] = useState<boolean>(true);
   const [showBonds, setShowBonds] = useState<boolean>(true);
   const [showSxr8, setShowSxr8] = useState<boolean>(true);
+  const [showGuide, setShowGuide] = useState<boolean>(false);
 
   const parsedAmount = useMemo(() => {
     const n = parseFloat(amountInput.replace(/\s+/g, '').replace(/,/g, '.'));
@@ -374,6 +424,20 @@ export default function InflationCalculatorModal({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => setShowGuide((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showGuide
+                  ? 'bg-indigo-600 text-white border-indigo-500'
+                  : 'bg-indigo-500/10 hover:bg-indigo-500/20 border-indigo-500/30 text-indigo-400'
+              }`}
+              title="Отвори / затвори упътването за калкулатора"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Упътване</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleReset}
               className="px-2.5 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer"
               title="Нулирай параметрите"
@@ -410,6 +474,63 @@ export default function InflationCalculatorModal({
 
         {/* Main Content */}
         <div className={standalone ? 'p-4 sm:p-6 space-y-6' : 'flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-6'}>
+          {/* ─── COLLAPSIBLE GUIDE / INFO PANEL ─── */}
+          {showGuide && (
+            <div className="rounded-2xl border border-indigo-500/35 bg-indigo-500/10 p-4 sm:p-5 space-y-4 text-xs animate-in fade-in duration-150">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-black text-ink flex items-center gap-2">
+                    <HelpCircle className="w-4 h-4 text-indigo-400" />
+                    <span>Как работи Калкулаторът за инфлация (България / EUR)</span>
+                  </h3>
+                  <p className="text-[11px] text-ink-muted">
+                    Измерва реалната загуба на покупателна способност в България по официалния месечен ХИПЦ индекс на <strong>Eurostat ({CPI_DATASET.baseUnit})</strong> и я сравнява с <strong>Държавни облигации</strong> и <strong>SXR8.DE (S&P 500 UCITS ETF в EUR)</strong>. Всички данни са 100% реални исторически стойности.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowGuide(false)}
+                  className="p-1 rounded-lg text-ink-faint hover:text-ink hover:bg-card cursor-pointer shrink-0"
+                  title="Скрий упътването"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="rounded-xl bg-card/80 border border-border/70 p-3.5 space-y-1.5">
+                  <div className="font-black text-indigo-400 uppercase text-[11px]">1. Какво се попълва</div>
+                  <ul className="space-y-1 text-ink-muted leading-relaxed list-disc pl-4">
+                    <li><strong>Начална сума (EUR):</strong> сумата, която сравняваш (напр. 10 000 EUR).</li>
+                    <li><strong>Период:</strong> бърз бутон (5 / 10 / 15 / 20 г.) или ръчни начален и краен месец. За SXR8.DE избери Юни 2010 г. или по-късно.</li>
+                    <li><strong>Облигации (%):</strong> годишна лихва по ДЦК (по подразбиране 4.0%).</li>
+                    <li><strong>Данък (Break-even):</strong> 0% за ETF на регулиран пазар в ЕС (SXR8), 10% стандартна ставка или ръчно.</li>
+                  </ul>
+                </div>
+
+                <div className="rounded-xl bg-card/80 border border-border/70 p-3.5 space-y-1.5">
+                  <div className="font-black text-emerald-400 uppercase text-[11px]">2. Как да четеш картите и графиката</div>
+                  <ul className="space-y-1 text-ink-muted leading-relaxed list-disc pl-4">
+                    <li><strong>Реални пари:</strong> стойността на активите, коригирана с инфлацията (истинска покупателна способност).</li>
+                    <li><strong>Номинални пари:</strong> сумите „на хартия“ без корекция за инфлация.</li>
+                    <li><strong>Пунктирана линия:</strong> началната ти сума — над нея си на реална печалба, под нея губиш покупателна сила.</li>
+                    <li><strong>Break-even:</strong> минималната годишна доходност преди данък, нужна само за да не губиш стойност.</li>
+                  </ul>
+                </div>
+
+                <div className="rounded-xl bg-card/80 border border-border/70 p-3.5 space-y-1.5">
+                  <div className="font-black text-amber-400 uppercase text-[11px]">3. Таблица и формули</div>
+                  <ul className="space-y-1 text-ink-muted leading-relaxed list-disc pl-4">
+                    <li><strong>Покупателна способност:</strong> Сума × (CPI<sub>начало</sub> / CPI<sub>край</sub>).</li>
+                    <li><strong>Реален CAGR (%):</strong> средногодишната реална доходност след инфлация (формула на Фишер).</li>
+                    <li><strong>Спред спрямо инфлацията:</strong> Номинален CAGR − Средногодишна инфлация.</li>
+                    <li><strong>CSV експорт:</strong> изтегля пълната месечна история за Excel.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* ─── SECTION 2: INPUT CONTROLS PANEL ─── */}
           <div className="rounded-2xl bg-bg/60 border border-border p-4 sm:p-5 space-y-4">
             {/* Row 1: Amount + Quick Period Buttons */}
@@ -418,6 +539,10 @@ export default function InflationCalculatorModal({
               <div className="lg:col-span-3 space-y-1.5">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Начална сума (EUR)
+                  <InfoTip
+                    align="left"
+                    text="Въведи началната сума в евро (напр. спестявания в кеш или стартова инвестиция), чиято реална покупателна способност искаш да изчислиш."
+                  />
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-black text-ink-muted text-sm">
@@ -440,7 +565,10 @@ export default function InflationCalculatorModal({
               {/* Quick Period Buttons */}
               <div className="lg:col-span-5 space-y-1.5">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                  Бърз избор на период (точно назад от крайната дата)
+                  Бърз избор на период
+                  <InfoTip
+                    text="Изчислява началната дата точно 60, 120, 180 или 240 месеца назад от избраната крайна дата."
+                  />
                 </label>
                 <div className="grid grid-cols-4 gap-1.5">
                   {[5, 10, 15, 20].map((yrs) => {
@@ -466,7 +594,11 @@ export default function InflationCalculatorModal({
               {/* Government Bonds Annual Yield */}
               <div className="lg:col-span-4 space-y-1.5">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                  Годишна доходност Държавни облигации (%)
+                  Годишна доходност Облигации (%)
+                  <InfoTip
+                    align="right"
+                    text="Задай годишната лихва/доходност по Държавни ценни книжа (ДЦК), начислявана със сложна лихва по месеци за сравнение с кеша и SXR8."
+                  />
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
@@ -507,6 +639,10 @@ export default function InflationCalculatorModal({
               <div className="lg:col-span-3 space-y-1.5">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Начален месец и година
+                  <InfoTip
+                    align="left"
+                    text="Началният месец на периода (ограничен само до реалните месеци в Eurostat ХИПЦ). За сравнение с SXR8.DE избери Юни 2010 г. или по-късно."
+                  />
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -538,6 +674,9 @@ export default function InflationCalculatorModal({
               <div className="lg:col-span-3 space-y-1.5">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Краен месец и година
+                  <InfoTip
+                    text="Крайният месец на сравнението. По подразбиране е последният официално публикуван ХИПЦ индекс от Eurostat."
+                  />
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -569,6 +708,10 @@ export default function InflationCalculatorModal({
               <div className="lg:col-span-6 space-y-1.5">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Данъчна ставка за Break-even анализа
+                  <InfoTip
+                    align="right"
+                    text="Данък върху печалбата, нужен за изчисляване на минималната брутна доходност. В България печалби от ETF-и на регулиран пазар в ЕС (напр. SXR8.DE на XETRA) са с 0% данък; стандартната ставка за други активи е 10%."
+                  />
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -639,6 +782,10 @@ export default function InflationCalculatorModal({
                     <span className="text-[11px] font-black uppercase tracking-wider text-indigo-400 inline-flex items-center gap-1.5">
                       <Wallet className="w-3.5 h-3.5" />
                       Реална покупателна способност
+                      <InfoTip
+                        align="left"
+                        text="Показва на колко „тогавашни“ евро от началната дата се равняват парите ти в брой днес: Начална сума × (CPI_начало / CPI_край)."
+                      />
                     </span>
                     <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300">
                       {result.monthsDiff} мес. ({(result.monthsDiff / 12).toFixed(1)} г.)
@@ -666,6 +813,10 @@ export default function InflationCalculatorModal({
                     <span className="text-[11px] font-black uppercase tracking-wider text-rose-400 inline-flex items-center gap-1.5">
                       <ShieldAlert className="w-3.5 h-3.5" />
                       Загуба от инфлация (Кеш)
+                      <InfoTip
+                        align="left"
+                        text="Точният процент и сумата в евро, които инфлацията е изяла от покупателната способност на парите, държани в кеш/разплащателна сметка."
+                      />
                     </span>
                   </div>
                   <div className="text-sm sm:text-base font-black text-ink">
@@ -705,6 +856,10 @@ export default function InflationCalculatorModal({
                   <span className="text-[11px] font-black uppercase tracking-wider text-amber-400 inline-flex items-center gap-1.5">
                     <TrendingUp className="w-3.5 h-3.5" />
                     Нужни днес
+                    <InfoTip
+                      align="left"
+                      text="Номиналната сума, необходима днес за закупуване на същата кошница от стоки и услуги: Начална сума × (CPI_край / CPI_начало)."
+                    />
                   </span>
                   <p className="text-sm sm:text-base font-bold text-ink leading-relaxed">
                     За същите покупки днес ти трябват{' '}
@@ -729,6 +884,10 @@ export default function InflationCalculatorModal({
                   <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400 inline-flex items-center gap-1.5">
                     <Target className="w-3.5 h-3.5" />
                     Break-even доходност
+                    <InfoTip
+                      align="left"
+                      text="Минималната брутна годишна доходност (преди данък), която трябва да постигнеш, за да запазиш 100% от реалната покупателна способност на парите си."
+                    />
                   </span>
                   <p className="text-sm sm:text-base font-bold text-ink leading-relaxed">
                     Нужна брутна доходност за запазване на стойността:{' '}
@@ -777,29 +936,35 @@ export default function InflationCalculatorModal({
                   </div>
 
                   {/* Real vs Nominal toggle */}
-                  <div className="inline-flex items-center p-0.5 rounded-xl bg-card border border-border text-xs font-bold self-start lg:self-auto">
-                    <button
-                      type="button"
-                      onClick={() => setDisplayMode('real')}
-                      className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                        displayMode === 'real'
-                          ? 'bg-indigo-600 text-white shadow-xs'
-                          : 'text-ink-muted hover:text-ink'
-                      }`}
-                    >
-                      Реални пари (коригирано с инфлация)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDisplayMode('nominal')}
-                      className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                        displayMode === 'nominal'
-                          ? 'bg-indigo-600 text-white shadow-xs'
-                          : 'text-ink-muted hover:text-ink'
-                      }`}
-                    >
-                      Номинални пари
-                    </button>
+                  <div className="flex items-center gap-1.5 self-start lg:self-auto">
+                    <InfoTip
+                      align="right"
+                      text="„Реални пари“ коригира всички активи спрямо инфлацията (истинска покупателна способност). „Номинални пари“ показва сумите по сметката „на хартия“ без корекция за инфлация."
+                    />
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-card border border-border text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setDisplayMode('real')}
+                        className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                          displayMode === 'real'
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        Реални пари (коригирано с инфлация)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDisplayMode('nominal')}
+                        className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                          displayMode === 'nominal'
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        Номинални пари
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -992,11 +1157,34 @@ export default function InflationCalculatorModal({
                       <thead>
                         <tr className="bg-bg border-b border-border text-ink-muted font-bold">
                           <th className="py-3 px-4 text-left whitespace-nowrap">Актив</th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">Номинална сума (EUR)</th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">Реална покупателна способност</th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">Реална промяна (%)</th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">Реален CAGR (%)</th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">Спред спрямо инфлацията</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">
+                            Номинална сума (EUR)
+                            <InfoTip position="bottom" text="Крайната сума в евро „на хартия“ в края на избрания период без корекция за инфлация." />
+                          </th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">
+                            Реална покупателна способност
+                            <InfoTip position="bottom" text="Истинската покупателна стойност в края на периода, коригирана спрямо инфлацията (ХИПЦ)." />
+                          </th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">
+                            Реална промяна (%)
+                            <InfoTip position="bottom" text="Общата кумулативна печалба или загуба на покупателна способност за целия период." />
+                          </th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">
+                            Реален CAGR (%)
+                            <InfoTip
+                              align="right"
+                              position="bottom"
+                              text="Средногодишна реална доходност след инфлация по формулата на Фишер: ((1 + Ном. CAGR) / (1 + Инфлация)) − 1."
+                            />
+                          </th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">
+                            Спред спрямо инфлацията
+                            <InfoTip
+                              align="right"
+                              position="bottom"
+                              text="Разликата в процентни пунктове между годишната номинална доходност на актива и средногодишната инфлация."
+                            />
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1056,6 +1244,33 @@ export default function InflationCalculatorModal({
               </div>
             </>
           )}
+
+          {/* ─── QUICK COLLAPSIBLE INFO ACCORDION AT BOTTOM ─── */}
+          <div className="rounded-2xl border border-border/80 bg-bg/40 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowGuide((v) => !v)}
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold text-ink hover:bg-card-hover/50 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Info className="w-4 h-4 text-indigo-400 shrink-0" />
+                <span>За калкулатора, методологията и източниците на реални данни</span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-ink-muted transition-transform duration-200 ${showGuide ? 'rotate-180 text-indigo-400' : ''}`}
+              />
+            </button>
+            {showGuide && (
+              <div className="px-4 pb-4 pt-1 border-t border-border/50 text-xs text-ink-muted space-y-2 leading-relaxed">
+                <p>
+                  <strong className="text-ink">Източници без измислени числа:</strong> Месечният Хармонизиран индекс на потребителските цени (ХИПЦ) за България се извлича директно от официалния <strong>Eurostat Dissemination API</strong> (<code className="font-mono text-[11px]">{CPI_DATASET.dataset || 'ei_cphi_m'}</code>, единна базова година <code className="font-mono text-[11px]">{CPI_DATASET.baseUnit}</code>). Месечните цени на затваряне в EUR за <strong>SXR8.DE</strong> (iShares Core S&P 500 UCITS ETF, акумулиращ — реинвестира автоматично дивидентите) са реални исторически данни от Yahoo Finance.
+                </p>
+                <p>
+                  <strong className="text-ink">Важно пояснение:</strong> Историческите резултати на SXR8.DE не гарантират бъдеща доходност. Моделът на Държавните облигации приема постоянна зададена годишна лихва със сложна капитализация без реинвестиционен риск. Инструментът е с информационна и аналитична цел.
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* ─── FOOTER: LATEST CPI DATE & SXR8.DE PRICE ─── */}
           <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-ink-faint">
