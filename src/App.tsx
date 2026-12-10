@@ -253,12 +253,12 @@ export default function App() {
   };
 
   const getInitialTab = (): 'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other' => {
-    const hash = window.location.hash.toLowerCase().replace('#', '');
-    if (hash === 'home' || hash === 'stocks' || hash === 'etf' || hash === 'alerts' || hash === 'portfolio' || hash === 'news' || hash === 'ai' || hash === 'other') return hash;
+    const hash = window.location.hash.toLowerCase().replace('#', '').split('?')[0];
+    if (hash === 'home' || hash === 'table' || hash === 'stocks' || hash === 'etf' || hash === 'alerts' || hash === 'portfolio' || hash === 'news' || hash === 'ai' || hash === 'other') return hash;
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab')?.toLowerCase();
-    if (tabParam === 'home' || tabParam === 'stocks' || tabParam === 'etf' || tabParam === 'alerts' || tabParam === 'portfolio' || tabParam === 'news' || tabParam === 'ai' || tabParam === 'other') return tabParam;
-    return 'table';
+    if (tabParam === 'home' || tabParam === 'table' || tabParam === 'stocks' || tabParam === 'etf' || tabParam === 'alerts' || tabParam === 'portfolio' || tabParam === 'news' || tabParam === 'ai' || tabParam === 'other') return tabParam;
+    return 'home';
   };
 
   const [activeMainTab, setActiveMainTab] = useState<'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(getInitialTab);
@@ -270,8 +270,8 @@ export default function App() {
   const switchTab = (tab: 'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other') => {
     setActiveMainTab(tab);
     activeMainTabRef.current = tab;
-    const targetHash = tab === 'table' ? '' : `#${tab}`;
-    const targetUrl = tab === 'table' 
+    const targetHash = tab === 'home' ? '' : `#${tab}`;
+    const targetUrl = tab === 'home' 
       ? window.location.pathname + window.location.search 
       : `${window.location.pathname}${window.location.search}#${tab}`;
     
@@ -286,13 +286,13 @@ export default function App() {
 
   const clearHashUrl = () => {
     const currentTab = activeMainTabRef.current;
-    const targetUrl = currentTab === 'table' 
+    const targetUrl = currentTab === 'home' 
       ? window.location.pathname + window.location.search 
       : `${window.location.pathname}${window.location.search}#${currentTab}`;
     try {
       history.replaceState(null, '', targetUrl);
     } catch (e) {
-      window.location.hash = currentTab === 'table' ? '' : `#${currentTab}`;
+      window.location.hash = currentTab === 'home' ? '' : `#${currentTab}`;
     }
   };
 
@@ -342,8 +342,8 @@ export default function App() {
           if (!user) {
             handleRequireAuth('PRICE ALERTS SCHEDULE');
             clearHashUrl();
-            setActiveMainTab('table');
-            activeMainTabRef.current = 'table';
+            setActiveMainTab('home');
+            activeMainTabRef.current = 'home';
             return;
           }
           setActiveMainTab('alerts');
@@ -351,23 +351,32 @@ export default function App() {
         } else if (hash === 'stocks') {
           setActiveMainTab('stocks');
           activeMainTabRef.current = 'stocks';
+        } else if (hash === 'etf') {
+          setActiveMainTab('etf');
+          activeMainTabRef.current = 'etf';
         } else if (hash === 'portfolio') {
           setActiveMainTab('portfolio');
           activeMainTabRef.current = 'portfolio';
         } else if (hash === 'news') {
           setActiveMainTab('news');
           activeMainTabRef.current = 'news';
+        } else if (hash === 'ai') {
+          setActiveMainTab('ai');
+          activeMainTabRef.current = 'ai';
         } else if (hash === 'other') {
           setActiveMainTab('other');
           activeMainTabRef.current = 'other';
-        } else if (hash === 'table' || hash === '') {
+        } else if (hash === 'table') {
           setActiveMainTab('table');
           activeMainTabRef.current = 'table';
+        } else if (hash === 'home' || hash === '') {
+          setActiveMainTab('home');
+          activeMainTabRef.current = 'home';
         } else {
           const tab = getInitialTab();
           if (tab === 'alerts' && !user) {
-            setActiveMainTab('table');
-            activeMainTabRef.current = 'table';
+            setActiveMainTab('home');
+            activeMainTabRef.current = 'home';
           } else {
             setActiveMainTab(tab);
             activeMainTabRef.current = tab;
@@ -598,8 +607,8 @@ export default function App() {
     } catch (err) {
       // fallback
     }
-    setActiveMainTab('table');
-    activeMainTabRef.current = 'table';
+    setActiveMainTab('home');
+    activeMainTabRef.current = 'home';
     setActiveFilter({ type: 'all', value: 'all' });
     setSearchQuery('');
     setSelectedStockForAi(null);
