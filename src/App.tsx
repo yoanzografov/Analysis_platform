@@ -161,7 +161,7 @@ export default function App() {
    const h = (rawHash || '').toLowerCase();
    if (h.includes('percent-calculator') || h.includes('percentage-calculator') || h.includes('pctdifference')) return 'percent';
    if (h.includes('stock-profit-calculator')) return 'profit';
-   if (h.includes('roi-calculator')) return 'roi';
+   if (h.includes('cagr-calculator') || h.includes('roi-calculator')) return 'roi';
    if (h.includes('investment-calculator')) return 'investment';
    if (h.includes('dividend-calculator')) return 'dividend';
    if (h.includes('inflation-calculator')) return 'inflation';
@@ -182,7 +182,7 @@ export default function App() {
    const titles: Record<StandaloneToolId, string> = {
      percent: 'Percent Calculator — RayVes.com',
      profit: 'Stock Profit Calculator — RayVes.com',
-     roi: 'ROI Calculator — RayVes.com',
+     roi: 'CAGR Calculator (ROI) — RayVes.com',
      investment: 'Сложна Лихва — Инвестиционен Калкулатор — RayVes.com',
      dividend: 'Dividend Calculator — RayVes.com',
      inflation: 'Inflation Calculator — Калкулатор за Инфлация — RayVes.com',
@@ -310,7 +310,7 @@ export default function App() {
         setShowFairValueModal(true);
       } else if (hash === 'stock-profit-calculator') {
         setShowProfitCalculatorModal(true);
-      } else if (hash === 'roi-calculator') {
+      } else if (hash === 'cagr-calculator' || hash === 'roi-calculator') {
         setShowRoiCalculatorModal(true);
       } else if (hash === 'investment-calculator') {
         setShowInvestmentCalculatorModal(true);
@@ -1896,7 +1896,7 @@ export default function App() {
     const toolTabs: Array<{ id: StandaloneToolId; hash: string; label: string }> = [
       { id: 'percent', hash: '#percent-calculator', label: 'Percent' },
       { id: 'profit', hash: '#stock-profit-calculator', label: 'Profit' },
-      { id: 'roi', hash: '#roi-calculator', label: 'ROI' },
+      { id: 'roi', hash: '#cagr-calculator', label: 'CAGR' },
       { id: 'investment', hash: '#investment-calculator', label: 'Сложна Лихва' },
       { id: 'dividend', hash: '#dividend-calculator', label: 'Dividend' },
       { id: 'inflation', hash: '#inflation-calculator', label: 'Inflation' },
@@ -2530,16 +2530,16 @@ export default function App() {
                 </a>
 
                 <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#roi-calculator`}
+                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#cagr-calculator`}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setIsMobileNavOpen(false)}
                   className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори ROI Calculator в нов прозорец"
+                  title="Отвори CAGR Calculator в нов прозорец"
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="truncate">ROI Calculator</span>
+                    <span className="truncate">CAGR Calculator</span>
                   </span>
                   <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
                 </a>

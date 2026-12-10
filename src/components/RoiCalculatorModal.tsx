@@ -110,10 +110,10 @@ export default function RoiCalculatorModal({
             </div>
             <div>
               <h3 className="text-sm font-black uppercase text-ink tracking-wide">
-                Return on Investment (ROI) Calculator
+                CAGR Calculator (Compound Annual Growth Rate &amp; ROI)
               </h3>
               <p className="text-[11px] text-ink-faint">
-                Калкулатор за обща и годишна възвръщаемост на инвестицията
+                Калкулатор за съставен годишен темп на растеж (CAGR) и обща възвръщаемост (ROI)
               </p>
             </div>
           </div>
@@ -122,7 +122,7 @@ export default function RoiCalculatorModal({
               <button
                 type="button"
                 onClick={() => {
-                  window.open(`${window.location.origin}${window.location.pathname}#roi-calculator`, '_blank');
+                  window.open(`${window.location.origin}${window.location.pathname}#cagr-calculator`, '_blank');
                 }}
                 className="px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
                 title="Отвори в нов прозорец"
@@ -269,7 +269,7 @@ export default function RoiCalculatorModal({
                 Резултати (Results)
               </span>
               <span className="text-[10px] font-extrabold bg-white/20 px-2 py-0.5 rounded-full">
-                ROI Analysis
+                CAGR &amp; ROI
               </span>
             </div>
 
@@ -297,7 +297,7 @@ export default function RoiCalculatorModal({
                   onClick={() => setShowCagrTooltip(!showCagrTooltip)}
                 >
                   <span className="font-bold text-ink-faint group-hover/cagr:text-emerald-400 transition-colors border-b border-dashed border-ink-faint/50">
-                    Годишен ROI (Annualized ROI %):
+                    CAGR (Годишен темп на растеж):
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tracking-tight">
                     CAGR

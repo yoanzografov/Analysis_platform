@@ -2276,10 +2276,10 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                       setShowRoiCalculatorModal(true);
                     }}
                     className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-bold text-ink hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer group"
-                    title="Отвори Return on Investment (ROI)"
+                    title="Отвори CAGR Calculator (ROI)"
                   >
                     <Calculator className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="flex-1">Return on Investment (ROI)</span>
+                    <span className="flex-1">CAGR Calculator (ROI)</span>
                   </button>
 
                   <button
