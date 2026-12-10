@@ -128,7 +128,6 @@ interface Props {
   onSetTransactions?: (transactions: PortfolioTransaction[]) => void;
   onSetDividends?: (dividends: PortfolioDividendRecord[]) => void;
   onSetBaseCurrency?: (baseCurrency: 'USD' | 'EUR') => void;
-  onLoadIbkrPortfolio?: () => void;
   portfolioPrices?: Record<string, { currentPrice: number; dailyChangePct: number; companyName?: string; currency?: string }>;
 }
 
@@ -169,7 +168,6 @@ export default function PortfolioTracker({
   onSetTransactions,
   onSetDividends,
   onSetBaseCurrency,
-  onLoadIbkrPortfolio,
   portfolioPrices = {}
 }: Props) {
   // Firebase Auth User & Account Sync

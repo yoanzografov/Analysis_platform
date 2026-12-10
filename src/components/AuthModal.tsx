@@ -250,6 +250,17 @@ export const AuthModal: React.FC<Props> = ({
   const handleLogout = async () => {
     try {
       setLoading(true);
+      // Clear local cached portfolio keys on logout so switching accounts on the same browser never leaks private data
+      try {
+        localStorage.removeItem('user_portfolio_positions');
+        localStorage.removeItem('user_portfolio_transactions');
+        localStorage.removeItem('user_portfolio_dividends');
+        localStorage.removeItem('user_portfolio_cash');
+        localStorage.removeItem('user_portfolio_stocks');
+        localStorage.removeItem('user_portfolio_alerts');
+        localStorage.removeItem('user_portfolio_deleted_tickers');
+        localStorage.removeItem('user_portfolio_base_currency');
+      } catch {}
       await signOut(auth);
       setSuccess('Излязохте от акаунта си.');
       setTimeout(() => {

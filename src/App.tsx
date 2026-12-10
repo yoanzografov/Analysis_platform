@@ -2,13 +2,6 @@ import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'rea
 import { Stock, MarketIndex, PriceAlert, NotificationLog, TableFilter, PortfolioPosition, PortfolioTransaction, PortfolioDividendRecord } from './types';
 import { consolidatePositions } from './utils/portfolioCalculations';
 import { RAW_SPREADSHEET_CSV, parseCSVData } from './data/initialStocks';
-import { 
-  IBKR_POSITIONS, 
-  IBKR_TRANSACTIONS, 
-  IBKR_DIVIDENDS, 
-  IBKR_CASH_BALANCE_EUR, 
-  IBKR_BASE_CURRENCY 
-} from './data/ibkrPortfolioData';
 import IndicesStrip from './components/IndicesStrip';
 import { getSectorForStock, formatDividend } from './utils/sectorHelper';
 import CsvUploader from './components/CsvUploader';
@@ -900,6 +893,7 @@ export default function App() {
 
     const unsub = onAuthStateChanged(auth, (user) => {
       clearTimeout(safetyTimeout);
+      lastSavedRef.current = '';
       setCurrentUser(user);
       setIsUserDocLoaded(false);
       setIsAuthChecking(false);
@@ -912,6 +906,18 @@ export default function App() {
         setTransactions([]);
         setDividends([]);
         setCashBalance(0);
+        setAlerts([]);
+        setDeletedStockTickers([]);
+        try {
+          localStorage.removeItem('user_portfolio_positions');
+          localStorage.removeItem('user_portfolio_transactions');
+          localStorage.removeItem('user_portfolio_dividends');
+          localStorage.removeItem('user_portfolio_cash');
+          localStorage.removeItem('user_portfolio_stocks');
+          localStorage.removeItem('user_portfolio_alerts');
+          localStorage.removeItem('user_portfolio_deleted_tickers');
+          localStorage.removeItem('user_portfolio_base_currency');
+        } catch {}
       }
     });
     return () => {
@@ -1082,27 +1088,7 @@ export default function App() {
           const stocksMap = new Map<string, Stock>();
           defaultRefStocks.forEach(s => stocksMap.set(s.ticker.toUpperCase(), s));
 
-          // 2. Overlay any stocks saved in localStorage (offline/recent additions)
-          try {
-            const rawLocal = localStorage.getItem('user_portfolio_stocks');
-            if (rawLocal) {
-              const parsedLocal: Stock[] = JSON.parse(rawLocal);
-              if (Array.isArray(parsedLocal)) {
-                parsedLocal.forEach(s => {
-                  if (s && s.ticker) {
-                    const sym = s.ticker.toUpperCase();
-                    if (stocksMap.has(sym)) {
-                      stocksMap.set(sym, { ...stocksMap.get(sym)!, ...s });
-                    } else {
-                      stocksMap.set(sym, s);
-                    }
-                  }
-                });
-              }
-            }
-          } catch (e) {}
-
-          // 3. Overlay Firestore cloud data (highest priority for user's saved edits like fairPrice, watch, etc.)
+          // 2. Overlay Firestore cloud data strictly for THIS authenticated user (never cross-contaminate from localStorage)
           if (Array.isArray(data.stocks) && data.stocks.length > 0) {
             data.stocks.forEach((s: any) => {
               if (!s || !s.ticker) return;
@@ -1211,110 +1197,46 @@ export default function App() {
           }, 300);
         }
       } else {
-        // First time initialization for this user: Check legacy 'default' doc or local storage for migration
-        let legacyPositions: PortfolioPosition[] = [];
-        let legacyTransactions: PortfolioTransaction[] = [];
-        let legacyDividends: PortfolioDividendRecord[] = [];
-        let legacyCash = 0;
-        let legacyBaseCurr: 'USD' | 'EUR' = 'USD';
-
-        try {
-          const defaultSnap = await getDoc(doc(db, "portfolio", "default"));
-          if (defaultSnap.exists()) {
-            const defData = defaultSnap.data();
-            if (Array.isArray(defData.positions) && defData.positions.length > 0) legacyPositions = defData.positions;
-            if (Array.isArray(defData.transactions) && defData.transactions.length > 0) legacyTransactions = defData.transactions;
-            if (Array.isArray(defData.dividends) && defData.dividends.length > 0) legacyDividends = defData.dividends;
-            if (typeof defData.cashBalance === 'number') legacyCash = defData.cashBalance;
-            if (defData.baseCurrency === 'USD' || defData.baseCurrency === 'EUR') legacyBaseCurr = defData.baseCurrency;
-          }
-        } catch (e) {}
-
-        // Fallback to local storage if Firestore default was empty
-        if (legacyPositions.length === 0) {
-          try {
-            const localPosRaw = localStorage.getItem('user_portfolio_positions');
-            if (localPosRaw) legacyPositions = JSON.parse(localPosRaw);
-            const localTxRaw = localStorage.getItem('user_portfolio_transactions');
-            if (localTxRaw) legacyTransactions = JSON.parse(localTxRaw);
-            const localDivRaw = localStorage.getItem('user_portfolio_dividends');
-            if (localDivRaw) legacyDividends = JSON.parse(localDivRaw);
-            const localCashRaw = localStorage.getItem('user_portfolio_cash');
-            if (localCashRaw !== null) legacyCash = parseFloat(localCashRaw) || 0;
-            const localBaseCurrRaw = localStorage.getItem('user_portfolio_base_currency');
-            if (localBaseCurrRaw === 'EUR' || localBaseCurrRaw === 'USD') legacyBaseCurr = localBaseCurrRaw;
-          } catch (e) {}
-        }
-
+        // Brand-new user initialization: ALWAYS start strictly isolated and clean.
+        // Never copy from shared 'portfolio/default' or browser localStorage (prevents cross-user portfolio leaks).
         const { stocks: parsedStocks, indices: parsedIndices } = parseCSVData(RAW_SPREADSHEET_CSV);
-        let localStocks: Stock[] = [];
-        try {
-          const raw = localStorage.getItem('user_portfolio_stocks');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length > 0) localStocks = parsed;
-          }
-        } catch (e) {}
+        const initialStocksList = [...parsedStocks];
+        const emptyPositions: PortfolioPosition[] = [];
+        const emptyTransactions: PortfolioTransaction[] = [];
+        const emptyDividends: PortfolioDividendRecord[] = [];
+        const emptyAlerts: PriceAlert[] = [];
+        const initialCash = 0;
+        const initialBaseCurr: 'USD' | 'EUR' = 'EUR';
 
-        const initialMap = new Map<string, Stock>();
-        parsedStocks.forEach(s => initialMap.set(s.ticker.toUpperCase(), s));
-        localStocks.forEach(s => {
-          if (s && s.ticker) {
-            const sym = s.ticker.toUpperCase();
-            if (initialMap.has(sym)) {
-              initialMap.set(sym, { ...initialMap.get(sym)!, ...s });
-            } else {
-              initialMap.set(sym, s);
-            }
-          }
-        });
-        const deletedSet = new Set(deletedStockTickers.map(t => t.toUpperCase()));
-        const initialStocksList = Array.from(initialMap.values()).filter(s => !deletedSet.has(s.ticker.toUpperCase()));
-
-        const defaultAlerts = [
-          { id: '1', ticker: 'AAPL', criteria: 'ABOVE', targetPrice: 300, isActive: true, createdAt: new Date().toISOString() },
-          { id: '2', ticker: 'TSLA', criteria: 'BELOW', targetPrice: 380, isActive: true, createdAt: new Date().toISOString() },
-          { id: '3', ticker: 'NVDA', criteria: 'ABOVE', targetPrice: 215, isActive: true, createdAt: new Date().toISOString() },
-        ];
-        
         setStocks(initialStocksList);
         setIndices(parsedIndices);
-        // @ts-ignore
-        setAlerts(defaultAlerts);
-        setPositions(legacyPositions);
-        setTransactions(legacyTransactions);
-        setDividends(legacyDividends);
-        setCashBalance(legacyCash);
-        setBaseCurrency(legacyBaseCurr);
+        setAlerts(emptyAlerts);
+        setPositions(emptyPositions);
+        setTransactions(emptyTransactions);
+        setDividends(emptyDividends);
+        setCashBalance(initialCash);
+        setBaseCurrency(initialBaseCurr);
+        setDeletedStockTickers([]);
         setIsLoaded(true);
         setIsUserDocLoaded(true);
-        
-        const initialUserData = { 
-          stocks: initialStocksList, 
-          indices: parsedIndices, 
-          alerts: defaultAlerts, 
-          positions: legacyPositions, 
-          transactions: legacyTransactions,
-          dividends: legacyDividends,
-          cashBalance: legacyCash,
-          baseCurrency: legacyBaseCurr,
-          deletedStockTickers,
-          settings: { buyThreshold: 10, sellThreshold: 10 } 
+
+        const initialUserData = {
+          stocks: initialStocksList,
+          indices: parsedIndices,
+          alerts: emptyAlerts,
+          positions: emptyPositions,
+          transactions: emptyTransactions,
+          dividends: emptyDividends,
+          cashBalance: initialCash,
+          baseCurrency: initialBaseCurr,
+          deletedStockTickers: [],
+          settings: { buyThreshold: 10, sellThreshold: 10 }
         };
         lastSavedRef.current = JSON.stringify(initialUserData);
-        
-        // Save to user private document in Firestore
+
+        // Save strictly to this user's private document in Firestore: portfolio/user_{uid}
         setDoc(userDocRef, JSON.parse(JSON.stringify(initialUserData)))
           .catch(err => console.error("Error setting user document data", err));
-
-        // Clean up legacy 'default' document so unauthenticated guests can't view private portfolios
-        setDoc(doc(db, "portfolio", "default"), {
-          positions: [],
-          transactions: [],
-          dividends: [],
-          cashBalance: 0,
-          baseCurrency: 'USD'
-        }, { merge: true }).catch(() => {});
 
         setTimeout(() => {
           fetchRealStockPricesDirect(initialStocksList);
@@ -1484,55 +1406,6 @@ export default function App() {
     setActiveAlertToast('Данните бяха нулирани успешно!');
     setTimeout(() => setActiveAlertToast(null), 4000);
     setShowNewUserModal(false);
-  };
-
-  const handleLoadIbkrPortfolio = () => {
-    setPositions(IBKR_POSITIONS);
-    setTransactions(IBKR_TRANSACTIONS);
-    setDividends(IBKR_DIVIDENDS);
-    setCashBalance(IBKR_CASH_BALANCE_EUR);
-    setBaseCurrency(IBKR_BASE_CURRENCY);
-    try {
-      localStorage.setItem('user_portfolio_positions', JSON.stringify(IBKR_POSITIONS));
-      localStorage.setItem('user_portfolio_transactions', JSON.stringify(IBKR_TRANSACTIONS));
-      localStorage.setItem('user_portfolio_dividends', JSON.stringify(IBKR_DIVIDENDS));
-      localStorage.setItem('user_portfolio_cash', IBKR_CASH_BALANCE_EUR.toString());
-      localStorage.setItem('user_portfolio_base_currency', IBKR_BASE_CURRENCY);
-    } catch (e) {}
-
-    const posStocks = IBKR_POSITIONS.map(p => ({
-      ticker: p.ticker,
-      companyName: p.companyName || p.ticker,
-      currentPrice: p.buyPrice,
-      watch: '',
-      date: '',
-      priceOfCalc: null,
-      dailyChangePct: 0,
-      fairPrice: p.fairPrice || null,
-      difference: null,
-      buySell: 'BUY',
-      marketCap: null,
-      peRatio: null,
-      eps: null,
-      profileLink: '',
-      dividend: '',
-      signal: 'Buy',
-      low52: null,
-      high52: null,
-      calcLink: ''
-    } as Stock));
-    fetchRealStockPricesDirect(posStocks);
-
-    const newLog: NotificationLog = {
-      id: `${Date.now()}-${Math.random()}`,
-      timestamp: new Date().toLocaleTimeString(),
-      ticker: 'IBKR',
-      message: 'Портфолиото от Interactive Brokers бе заредено успешно (14 позиции, 51 дивидента, история на трансакциите и 5,146.12 € кеш).',
-      type: 'success'
-    };
-    setLogs(prev => [newLog, ...prev]);
-    setActiveAlertToast('Успешно заредихте портфолиото от Interactive Brokers!');
-    setTimeout(() => setActiveAlertToast(null), 4000);
   };
 
   const handleRestoreDefaults = () => {
@@ -2171,7 +2044,7 @@ export default function App() {
             <Cloud className={`w-3.5 h-3.5 shrink-0 ${currentUser ? 'text-emerald-400 animate-pulse' : 'text-indigo-400'}`} />
             <span>
               {currentUser 
-                ? `👤 ${currentUser.displayName || (currentUser.email ? (currentUser.email.toLowerCase().startsWith('yoan') ? 'Yoan Zografov' : currentUser.email.split('@')[0]) : 'Yoan Zografov')} (🟢 ON)`
+                ? `👤 ${currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Профил')} (🟢 ON)`
                 : '🔑 Вход / Синхронизация'}
             </span>
           </button>
@@ -3116,7 +2989,6 @@ export default function App() {
         onSetDividends={(newDivList) => setDividends(newDivList)}
         onUpdateCash={(newCash) => setCashBalance(newCash)}
         onSetBaseCurrency={(newCurr) => setBaseCurrency(newCurr)}
-        onLoadIbkrPortfolio={handleLoadIbkrPortfolio}
         portfolioPrices={portfolioPrices}
       />
     </div>

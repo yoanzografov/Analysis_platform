@@ -14,7 +14,6 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { parseBrokerCsv, ParsedBrokerData } from '../utils/universalPortfolioParser';
-import { IBKR_POSITIONS, IBKR_TRANSACTIONS, IBKR_DIVIDENDS, IBKR_CASH_BALANCE_EUR, IBKR_BASE_CURRENCY } from '../data/ibkrPortfolioData';
 import { PortfolioPosition, PortfolioTransaction, PortfolioDividendRecord } from '../types';
 
 interface Props {
@@ -101,26 +100,6 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
       };
       reader.readAsText(file);
     }
-  };
-
-  const handleLoadPredefinedIbkr = () => {
-    setParsedData({
-      broker: 'Interactive Brokers',
-      positions: IBKR_POSITIONS,
-      transactions: IBKR_TRANSACTIONS,
-      dividends: IBKR_DIVIDENDS,
-      cashBalance: IBKR_CASH_BALANCE_EUR,
-      baseCurrency: IBKR_BASE_CURRENCY,
-      summary: {
-        totalPositions: IBKR_POSITIONS.length,
-        totalTransactions: IBKR_TRANSACTIONS.length,
-        totalDividends: IBKR_DIVIDENDS.length,
-        currencies: ['EUR', 'USD'],
-        sampleTickers: IBKR_POSITIONS.map(p => p.ticker).slice(0, 8)
-      }
-    });
-    setFileName('Запазен IBKR Activity отчет (Yoan Zografov)');
-    setErrorMessage('');
   };
 
   const handleConfirmImport = () => {
@@ -258,23 +237,6 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
               />
             </div>
           )}
-
-          {/* Quick Preset: Yoan Zografov Pre-configured Statement */}
-          <div className="p-3 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs">
-              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="text-ink font-bold">
-                Предварително запазен отчет (Yoan Zografov)
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleLoadPredefinedIbkr}
-              className="px-3 py-1 rounded-xl bg-card hover:bg-card-hover border border-indigo-500/30 text-indigo-400 hover:text-indigo-300 text-xs font-extrabold cursor-pointer transition-all shrink-0"
-            >
-              Зареди бързо →
-            </button>
-          </div>
 
           {/* Error Message if any */}
           {errorMessage && (
