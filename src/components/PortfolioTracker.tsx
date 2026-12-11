@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Stock, PortfolioPosition, PortfolioTransaction, PortfolioDividendRecord } from '../types';
 import { consolidatePositions } from '../utils/portfolioCalculations';
-import { useRef } from 'react';
-import { db, auth } from '../lib/firebase';
-import { doc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
+import { auth } from '../lib/firebase';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { AuthModal } from './AuthModal';
 import BrokerImportModal from './BrokerImportModal';
@@ -202,11 +200,6 @@ export default function PortfolioTracker({
     }
   }, [positions, onSetAllPositions]);
 
-  const isInitialCloudSyncedRef = useRef(false);
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
-  const isRemoteUpdatingRef = useRef(false);
-  const lastCloudPayloadRef = useRef<string>('');
-
   // Main form state & currency
   const [positionCurrency, setPositionCurrency] = useState<'USD' | 'EUR'>('USD');
   const [txType, setTxType] = useState<'Покупка' | 'Продажба'>('Покупка');
@@ -226,16 +219,16 @@ export default function PortfolioTracker({
 
   // Base Currency state for portfolio totals & charts (USD or EUR)
   const [baseCurrency, setBaseCurrency] = useState<'USD' | 'EUR'>(() => {
-    if (propBaseCurrency) return propBaseCurrency;
+    if (propBaseCurrency === 'EUR' || propBaseCurrency === 'USD') return propBaseCurrency;
     try {
       const saved = localStorage.getItem('user_portfolio_base_currency');
       if (saved === 'EUR' || saved === 'USD') return saved;
     } catch (e) {}
-    return 'USD';
+    return 'EUR';
   });
 
   useEffect(() => {
-    if (propBaseCurrency) {
+    if (propBaseCurrency === 'EUR' || propBaseCurrency === 'USD') {
       setBaseCurrency(propBaseCurrency);
     }
   }, [propBaseCurrency]);
@@ -476,10 +469,8 @@ export default function PortfolioTracker({
   const [cagrHorizon, setCagrHorizon] = useState<'1г.' | '2г.' | '3г.' | '5г.'>('2г.');
   const [showAssetAllocationInfo, setShowAssetAllocationInfo] = useState(false);
 
-  // Selected clicked row marker & 10 rows per page pagination
+  // Selected clicked row marker
   const [selectedPosId, setSelectedPosId] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
 
   // Sorting state for the table (Alphabetical by Ticker A-Z by default)
   const [sortField, setSortField] = useState<string | null>('ticker');
@@ -546,18 +537,36 @@ export default function PortfolioTracker({
         const parsed = JSON.parse(event.target?.result as string);
         if (parsed.positions && Array.isArray(parsed.positions)) {
           if (window.confirm(`Искате ли да импортирате ${parsed.positions.length} актива от резервния файл?`)) {
-            localStorage.setItem('user_portfolio_positions', JSON.stringify(parsed.positions));
-            if (parsed.history) localStorage.setItem('user_portfolio_transactions', JSON.stringify(parsed.history));
-            if (parsed.divRecords) localStorage.setItem('user_portfolio_dividends', JSON.stringify(parsed.divRecords));
-            if (parsed.cashInput) localStorage.setItem('user_portfolio_cash', parsed.cashInput);
-            if (parsed.baseCurrency) localStorage.setItem('user_portfolio_base_currency', parsed.baseCurrency);
-            window.location.reload();
+            const restoredPositions = consolidatePositions(parsed.positions);
+            const restoredHistory = Array.isArray(parsed.history) ? parsed.history : history;
+            const restoredDivs = Array.isArray(parsed.divRecords) ? parsed.divRecords : divRecords;
+            const restoredCash = parsed.cashInput !== undefined ? (parseFloat(String(parsed.cashInput)) || 0) : (parseFloat(cashInput) || 0);
+            const restoredCurr: 'EUR' | 'USD' = (parsed.baseCurrency === 'EUR' || parsed.baseCurrency === 'USD') ? parsed.baseCurrency : baseCurrency;
+
+            if (onSetAllPositions) onSetAllPositions(restoredPositions);
+            updateHistory(restoredHistory);
+            updateDivRecords(restoredDivs);
+            setCashInput(restoredCash.toString());
+            if (onUpdateCash) onUpdateCash(restoredCash);
+            handleSetBaseCurrency(restoredCurr);
+
+            try {
+              localStorage.setItem('user_portfolio_positions', JSON.stringify(restoredPositions));
+              localStorage.setItem('user_portfolio_transactions', JSON.stringify(restoredHistory));
+              localStorage.setItem('user_portfolio_dividends', JSON.stringify(restoredDivs));
+              localStorage.setItem('user_portfolio_cash', restoredCash.toString());
+              localStorage.setItem('user_portfolio_base_currency', restoredCurr);
+            } catch {}
+
+            alert(`Успешно възстановени ${restoredPositions.length} актива и синхронизирани с облака!`);
           }
         } else {
           alert('Невалиден резервен файл на портфолиото.');
         }
       } catch (err) {
         alert('Грешка при четене на файла.');
+      } finally {
+        e.target.value = '';
       }
     };
     reader.readAsText(file);
@@ -803,6 +812,7 @@ export default function PortfolioTracker({
     setBuyPrice('');
     setSellPrice('');
     setFee('0.00');
+    setBuyDate(new Date().toISOString().split('T')[0]);
     setFairPrice('');
     setAnnualDiv('');
     setBuyTarget('');
@@ -819,6 +829,7 @@ export default function PortfolioTracker({
     setBuyPrice('');
     setSellPrice('');
     setFee('0.00');
+    setBuyDate(new Date().toISOString().split('T')[0]);
     setFairPrice('');
     setAnnualDiv('');
     setBuyTarget('');

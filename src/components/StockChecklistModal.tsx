@@ -312,6 +312,7 @@ export function syncChecklistsWithCloud(
   const localMap = getAllLocalChecklists();
 
   const unsub = onSnapshot(docRef, (docSnap) => {
+    const isFromCache = docSnap.metadata.fromCache;
     if (docSnap.exists()) {
       const cloudData = (docSnap.data() || {}) as Record<string, SavedChecklistPayload>;
       const toUploadToCloud: Record<string, SavedChecklistPayload> = {};
@@ -350,9 +351,11 @@ export function syncChecklistsWithCloud(
         onChecklistsUpdated?.();
       }
     } else {
+      // Never overwrite cloud checklists from an offline cache miss
+      if (isFromCache) return;
       // Cloud document doesn't exist yet: upload all existing local checklists to initialize cloud
       if (Object.keys(localMap).length > 0) {
-        setDoc(docRef, localMap).catch(err => {
+        setDoc(docRef, localMap, { merge: true }).catch(err => {
           console.warn('Error seeding cloud checklists:', err);
         });
       }

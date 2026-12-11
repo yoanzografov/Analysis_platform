@@ -18,7 +18,7 @@ const CompanyNewsContainer = lazy(() => import('./components/CompanyNewsContaine
 import ThemeToggle from './components/ThemeToggle';
 import { DisplayCurrency, FxRates, DEFAULT_FX_RATES, fetchLiveFxRates } from './utils/currencyConverter';
 import { db, auth } from './lib/firebase';
-import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { AuthModal } from './components/AuthModal';
 import { LandingAuthGate } from './components/LandingAuthGate';
@@ -634,8 +634,28 @@ export default function App() {
    }
  }, [activeFilter, stocks]);
 
- // Prevent infinite save loops with Firebase
- const lastSavedRef = useRef('');
+ // Per-field Firestore sync tracking (prevents stock price refreshes from overwriting portfolio positions/transactions)
+ type SyncField =
+   | 'stocks'
+   | 'indices'
+   | 'alerts'
+   | 'positions'
+   | 'transactions'
+   | 'dividends'
+   | 'cashBalance'
+   | 'baseCurrency'
+   | 'deletedStockTickers'
+   | 'settings';
+ const lastSyncedFieldsRef = useRef<Partial<Record<SyncField, string>>>({});
+ const isUserDocLoadedRef = useRef(false);
+ const isLoadedRef = useRef(false);
+ isLoadedRef.current = isLoaded;
+ const stocksRef = useRef<Stock[]>(stocks);
+ stocksRef.current = stocks;
+ const positionsRef = useRef<PortfolioPosition[]>(positions);
+ positionsRef.current = positions;
+ const deletedStockTickersRef = useRef<string[]>(deletedStockTickers);
+ deletedStockTickersRef.current = deletedStockTickers;
 
   const [buyThreshold, setBuyThreshold] = useState<number>(10);
   const [sellThreshold, setSellThreshold] = useState<number>(10);
@@ -699,8 +719,8 @@ export default function App() {
 
   // Live direct quotes sync from Yahoo Finance backend proxy
   const fetchRealStockPricesDirect = async (stocksList?: Stock[], positionsList?: PortfolioPosition[]) => {
-    const targetList = stocksList || stocks;
-    const targetPositions = positionsList || positions;
+    const targetList = stocksList || stocksRef.current;
+    const targetPositions = positionsList || positionsRef.current;
     const stockTickers = targetList ? targetList.map(s => s.ticker).filter(Boolean) : [];
     const portfolioTickers = targetPositions ? targetPositions.map(p => p.ticker).filter(Boolean) : [];
     const combinedTickers = Array.from(new Set([...stockTickers, ...portfolioTickers]));
@@ -893,7 +913,8 @@ export default function App() {
 
     const unsub = onAuthStateChanged(auth, (user) => {
       clearTimeout(safetyTimeout);
-      lastSavedRef.current = '';
+      lastSyncedFieldsRef.current = {};
+      isUserDocLoadedRef.current = false;
       setCurrentUser(user);
       setIsUserDocLoaded(false);
       setIsAuthChecking(false);
@@ -935,12 +956,13 @@ export default function App() {
     };
   }, [currentUser]);
 
-  // Load and listen to Firebase Firestore (User-Scoped Privacy & Cloud Sync)
+  // Load and listen to Firebase Firestore (User-Scoped Privacy & Per-Field Cloud Sync)
   useEffect(() => {
     // If not logged in, operate in Guest / Public mode with empty user portfolio
     if (!currentUser) {
+      isUserDocLoadedRef.current = false;
       setIsUserDocLoaded(false);
-      if (!isLoaded) {
+      if (!isLoadedRef.current) {
         const { stocks: parsedStocks, indices: parsedIndices } = parseCSVData(RAW_SPREADSHEET_CSV);
         let localStocks: Stock[] = [];
         try {
@@ -963,12 +985,12 @@ export default function App() {
               const effectiveDiff = calculateDifference(cp, effectiveFair);
               const effectiveBuySell = calculateBuySellStatus(cp, effectiveFair, buyThresholdRef.current, sellThresholdRef.current);
               const effectiveSignal = calculateSignalStatus(cp, s.low52 ?? base.low52, s.high52 ?? base.high52, signalThresholdRef.current);
-              guestMap.set(sym, { 
-                ...base, 
-                ...s, 
-                currentPrice: cp, 
-                fairPrice: effectiveFair, 
-                difference: effectiveDiff, 
+              guestMap.set(sym, {
+                ...base,
+                ...s,
+                currentPrice: cp,
+                fairPrice: effectiveFair,
+                difference: effectiveDiff,
                 buySell: effectiveBuySell,
                 signal: effectiveSignal
               });
@@ -978,7 +1000,7 @@ export default function App() {
           }
         });
 
-        const deletedSet = new Set(deletedStockTickers.map(t => t.toUpperCase()));
+        const deletedSet = new Set(deletedStockTickersRef.current.map(t => t.toUpperCase()));
         const guestStocks = Array.from(guestMap.values()).filter(s => !deletedSet.has(s.ticker.toUpperCase()));
         setStocks(guestStocks);
         setIndices(parsedIndices);
@@ -992,7 +1014,7 @@ export default function App() {
           const savedPos = localStorage.getItem('user_portfolio_positions');
           if (savedPos) {
             const p = JSON.parse(savedPos);
-            if (Array.isArray(p) && p.length > 0) guestPositions = p;
+            if (Array.isArray(p) && p.length > 0) guestPositions = consolidatePositions(p);
           }
           const savedTx = localStorage.getItem('user_portfolio_transactions');
           if (savedTx) {
@@ -1017,7 +1039,7 @@ export default function App() {
         setBaseCurrency(guestBaseCurr);
         setIsLoaded(true);
         setTimeout(() => {
-          fetchRealStockPricesDirect(guestStocks);
+          fetchRealStockPricesDirect(guestStocks, guestPositions);
         }, 300);
       }
       return;
@@ -1026,179 +1048,198 @@ export default function App() {
     // When user IS logged in, target their private user document in Firestore: portfolio/user_{uid}
     const userDocId = `user_${currentUser.uid}`;
     const userDocRef = doc(db, "portfolio", userDocId);
+    let isCancelled = false;
 
-    // Safety timeout: prevent hanging if Firestore listener is delayed on mobile networks
+    // UI-only safety timeout: unblock public table if Firestore is slow, but NEVER enable cloud writes before real snapshot arrives!
     const safetyDocTimeout = setTimeout(() => {
-      setIsUserDocLoaded(true);
-      if (!isLoaded) {
+      if (isCancelled) return;
+      if (!isLoadedRef.current) {
         const { stocks: fallbackStocks, indices: fallbackIndices } = parseCSVData(RAW_SPREADSHEET_CSV);
-        let localStocks: Stock[] = [];
-        try {
-          const raw = localStorage.getItem('user_portfolio_stocks');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length > 0) localStocks = parsed;
-          }
-        } catch (e) {}
-
-        const fallbackMap = new Map<string, Stock>();
-        fallbackStocks.forEach(s => fallbackMap.set(s.ticker.toUpperCase(), s));
-        localStocks.forEach(s => {
-          if (s && s.ticker) {
-            const sym = s.ticker.toUpperCase();
-            if (fallbackMap.has(sym)) {
-              fallbackMap.set(sym, { ...fallbackMap.get(sym)!, ...s });
-            } else {
-              fallbackMap.set(sym, s);
-            }
-          }
-        });
-
-        const deletedSet = new Set(deletedStockTickers.map(t => t.toUpperCase()));
-        const unifiedFallback = Array.from(fallbackMap.values()).filter(s => !deletedSet.has(s.ticker.toUpperCase()));
-        setStocks(unifiedFallback);
+        setStocks(fallbackStocks);
         setIndices(fallbackIndices);
         setIsLoaded(true);
       }
-    }, 3500);
+    }, 4000);
 
-    const unsub = onSnapshot(userDocRef, async (docSnap) => {
+    const unsub = onSnapshot(userDocRef, (docSnap) => {
+      if (isCancelled) return;
       clearTimeout(safetyDocTimeout);
+
+      const isFromCache = docSnap.metadata.fromCache;
+
+      // Skip local optimistic echo snapshots once initial cloud state is loaded
+      if (isUserDocLoadedRef.current && docSnap.metadata.hasPendingWrites) {
+        return;
+      }
+
       if (docSnap.exists()) {
         const data = docSnap.data();
-        const incomingDataString = JSON.stringify(data);
-        
-        let activeDeletedList = deletedStockTickers;
-        if (Array.isArray(data.deletedStockTickers)) {
-          activeDeletedList = Array.from(new Set([...deletedStockTickers, ...data.deletedStockTickers]));
-          setDeletedStockTickers(activeDeletedList);
-        }
-        const deletedSet = new Set(activeDeletedList.map(t => t.toUpperCase()));
-        let migratedStocks: Stock[] = stocks;
+        const isFirstLoad = !isUserDocLoadedRef.current;
 
-        // Only update state if data is actually different from our last local save
-        if (lastSavedRef.current !== incomingDataString) {
-          const { stocks: defaultRefStocks } = parseCSVData(RAW_SPREADSHEET_CSV);
-          const defaultWatchMap = new Map<string, string>();
-          defaultRefStocks.forEach(st => {
-            if (st.watch) defaultWatchMap.set(st.ticker.toUpperCase(), st.watch);
+        const remoteDeleted: string[] = Array.isArray(data.deletedStockTickers) ? data.deletedStockTickers : [];
+        const remoteDeletedStr = JSON.stringify(remoteDeleted);
+        if (isFirstLoad || lastSyncedFieldsRef.current.deletedStockTickers !== remoteDeletedStr) {
+          lastSyncedFieldsRef.current.deletedStockTickers = remoteDeletedStr;
+          setDeletedStockTickers(remoteDeleted);
+        }
+        const deletedSet = new Set(remoteDeleted.map(t => t.toUpperCase()));
+
+        // Rebuild reference stocks + THIS user's Firestore stocks overlay (never mix localStorage)
+        const { stocks: defaultRefStocks, indices: fallbackIndices } = parseCSVData(RAW_SPREADSHEET_CSV);
+        const defaultWatchMap = new Map<string, string>();
+        defaultRefStocks.forEach(st => {
+          if (st.watch) defaultWatchMap.set(st.ticker.toUpperCase(), st.watch);
+        });
+
+        const currentBuyThreshold = data.settings?.buyThreshold ?? data.settings?.buySellThreshold ?? 10;
+        const currentSellThreshold = data.settings?.sellThreshold ?? data.settings?.buySellThreshold ?? 10;
+        const currentSignalThreshold = data.settings?.signalThreshold ?? 5;
+
+        const stocksMap = new Map<string, Stock>();
+        defaultRefStocks.forEach(s => stocksMap.set(s.ticker.toUpperCase(), s));
+
+        if (Array.isArray(data.stocks) && data.stocks.length > 0) {
+          data.stocks.forEach((s: any) => {
+            if (!s || !s.ticker) return;
+            const sym = s.ticker.toUpperCase();
+            let watchVal = (s.watch || '').trim();
+            if (!watchVal && defaultWatchMap.has(sym)) {
+              watchVal = defaultWatchMap.get(sym) || '';
+            }
+            if (watchVal.toLowerCase() === 'atten' || watchVal.toLowerCase() === 'attn') {
+              watchVal = 'Attn';
+            } else if (watchVal === 'UNDERVALUED') {
+              watchVal = 'Buy';
+            } else if (watchVal === 'OVERVALUED') {
+              watchVal = 'Sell';
+            }
+
+            const existingBase = stocksMap.get(sym);
+            const effectiveFair = (s.fairPrice !== null && s.fairPrice !== undefined && s.fairPrice > 0)
+              ? s.fairPrice
+              : (existingBase?.fairPrice ?? null);
+
+            const currentP = (typeof s.currentPrice === 'number' && s.currentPrice > 0)
+              ? s.currentPrice
+              : (existingBase?.currentPrice ?? 100);
+
+            const effectiveDiff = calculateDifference(currentP, effectiveFair);
+            const effectiveBuySell = calculateBuySellStatus(currentP, effectiveFair, currentBuyThreshold, currentSellThreshold);
+            const effectiveSignal = calculateSignalStatus(currentP, s.low52 ?? existingBase?.low52, s.high52 ?? existingBase?.high52, currentSignalThreshold);
+
+            const processedStock: Stock = {
+              ...s,
+              currentPrice: currentP,
+              fairPrice: effectiveFair,
+              difference: effectiveDiff,
+              buySell: effectiveBuySell,
+              watch: watchVal,
+              signal: effectiveSignal,
+            };
+
+            if (stocksMap.has(sym)) {
+              stocksMap.set(sym, { ...stocksMap.get(sym)!, ...processedStock });
+            } else {
+              stocksMap.set(sym, processedStock);
+            }
           });
-
-          // 1. Seed unified map with all default reference stocks
-          const stocksMap = new Map<string, Stock>();
-          defaultRefStocks.forEach(s => stocksMap.set(s.ticker.toUpperCase(), s));
-
-          // 2. Overlay Firestore cloud data strictly for THIS authenticated user (never cross-contaminate from localStorage)
-          if (Array.isArray(data.stocks) && data.stocks.length > 0) {
-            data.stocks.forEach((s: any) => {
-              if (!s || !s.ticker) return;
-              const sym = s.ticker.toUpperCase();
-              let watchVal = (s.watch || '').trim();
-              if (!watchVal && defaultWatchMap.has(sym)) {
-                watchVal = defaultWatchMap.get(sym) || '';
-              }
-              if (watchVal.toLowerCase() === 'atten' || watchVal.toLowerCase() === 'attn') {
-                watchVal = 'Attn';
-              } else if (watchVal === 'UNDERVALUED') {
-                watchVal = 'Buy';
-              } else if (watchVal === 'OVERVALUED') {
-                watchVal = 'Sell';
-              }
-
-              const existingBase = stocksMap.get(sym);
-              const effectiveFair = (s.fairPrice !== null && s.fairPrice !== undefined && s.fairPrice > 0)
-                ? s.fairPrice
-                : (existingBase?.fairPrice ?? null);
-
-              const currentP = (typeof s.currentPrice === 'number' && s.currentPrice > 0) 
-                ? s.currentPrice 
-                : (existingBase?.currentPrice ?? 100);
-
-              const currentBuyThreshold = data.settings?.buyThreshold ?? data.settings?.buySellThreshold ?? 10;
-              const currentSellThreshold = data.settings?.sellThreshold ?? data.settings?.buySellThreshold ?? 10;
-              const currentSignalThreshold = data.settings?.signalThreshold ?? 5;
-
-              const effectiveDiff = calculateDifference(currentP, effectiveFair);
-              const effectiveBuySell = calculateBuySellStatus(currentP, effectiveFair, currentBuyThreshold, currentSellThreshold);
-              const effectiveSignal = calculateSignalStatus(currentP, s.low52 ?? existingBase?.low52, s.high52 ?? existingBase?.high52, currentSignalThreshold);
-
-              const processedStock: Stock = {
-                ...s,
-                currentPrice: currentP,
-                fairPrice: effectiveFair,
-                difference: effectiveDiff,
-                buySell: effectiveBuySell,
-                watch: watchVal,
-                signal: effectiveSignal,
-              };
-
-              if (stocksMap.has(sym)) {
-                stocksMap.set(sym, { ...stocksMap.get(sym)!, ...processedStock });
-              } else {
-                stocksMap.set(sym, processedStock);
-              }
-            });
-          }
-
-          // 4. Exclude tickers explicitly deleted by the user
-          migratedStocks = Array.from(stocksMap.values()).filter(s => !deletedSet.has(s.ticker.toUpperCase()));
-          setStocks(migratedStocks);
-          const { indices: fallbackIndices } = parseCSVData(RAW_SPREADSHEET_CSV);
-          if (data.indices && Array.isArray(data.indices) && data.indices.length >= fallbackIndices.length) {
-            setIndices(data.indices);
-          } else {
-            const userIndexMap = new Map((data.indices || []).map((idx: MarketIndex) => [idx.ticker || idx.name, idx]));
-            const mergedIndices = fallbackIndices.map(defIdx => {
-              const key = defIdx.ticker || defIdx.name;
-              return userIndexMap.get(key) || defIdx;
-            });
-            setIndices(mergedIndices);
-          }
-          
-          if (Array.isArray(data.alerts)) setAlerts(data.alerts);
-          if (Array.isArray(data.positions)) setPositions(data.positions);
-          if (Array.isArray(data.transactions)) setTransactions(data.transactions);
-          if (Array.isArray(data.dividends)) setDividends(data.dividends);
-          if (typeof data.cashBalance === 'number') setCashBalance(data.cashBalance);
-          if (data.baseCurrency === 'USD' || data.baseCurrency === 'EUR') setBaseCurrency(data.baseCurrency);
-          
-          const currentBuyThreshold = data.settings?.buyThreshold ?? data.settings?.buySellThreshold ?? 10;
-          const currentSellThreshold = data.settings?.sellThreshold ?? data.settings?.buySellThreshold ?? 10;
-          if (data.settings?.buyThreshold !== undefined || data.settings?.buySellThreshold !== undefined) {
-            setBuyThreshold(currentBuyThreshold);
-          }
-          if (data.settings?.sellThreshold !== undefined || data.settings?.buySellThreshold !== undefined) {
-            setSellThreshold(currentSellThreshold);
-          }
-
-          const normalizedPayload = {
-            stocks: migratedStocks,
-            indices: (data.indices && Array.isArray(data.indices) && data.indices.length > 0) ? data.indices : [],
-            alerts: Array.isArray(data.alerts) ? data.alerts : [],
-            positions: Array.isArray(data.positions) ? data.positions : [],
-            transactions: Array.isArray(data.transactions) ? data.transactions : [],
-            dividends: Array.isArray(data.dividends) ? data.dividends : [],
-            cashBalance: typeof data.cashBalance === 'number' ? data.cashBalance : 0,
-            baseCurrency: (data.baseCurrency === 'EUR' || data.baseCurrency === 'USD') ? data.baseCurrency : 'USD',
-            settings: { buyThreshold: currentBuyThreshold, sellThreshold: currentSellThreshold }
-          };
-          lastSavedRef.current = JSON.stringify(normalizedPayload);
         }
-        
+
+        const migratedStocks = Array.from(stocksMap.values()).filter(s => !deletedSet.has(s.ticker.toUpperCase()));
+        const stocksStr = JSON.stringify(migratedStocks);
+        if (isFirstLoad || lastSyncedFieldsRef.current.stocks !== stocksStr) {
+          lastSyncedFieldsRef.current.stocks = stocksStr;
+          setStocks(migratedStocks);
+        }
+
+        let resolvedIndices: MarketIndex[];
+        if (data.indices && Array.isArray(data.indices) && data.indices.length >= fallbackIndices.length) {
+          resolvedIndices = data.indices;
+        } else {
+          const userIndexMap = new Map<string, MarketIndex>(
+            ((data.indices || []) as MarketIndex[]).map((idx) => [idx.ticker || idx.name, idx])
+          );
+          resolvedIndices = fallbackIndices.map(defIdx => {
+            const key = defIdx.ticker || defIdx.name;
+            return userIndexMap.get(key) || defIdx;
+          });
+        }
+        const indicesStr = JSON.stringify(resolvedIndices);
+        if (isFirstLoad || lastSyncedFieldsRef.current.indices !== indicesStr) {
+          lastSyncedFieldsRef.current.indices = indicesStr;
+          setIndices(resolvedIndices);
+        }
+
+        const incomingAlerts: PriceAlert[] = Array.isArray(data.alerts) ? data.alerts : [];
+        const alertsStr = JSON.stringify(incomingAlerts);
+        if (isFirstLoad || lastSyncedFieldsRef.current.alerts !== alertsStr) {
+          lastSyncedFieldsRef.current.alerts = alertsStr;
+          setAlerts(incomingAlerts);
+        }
+
+        const incomingPositions: PortfolioPosition[] = Array.isArray(data.positions) ? consolidatePositions(data.positions) : [];
+        const posStr = JSON.stringify(incomingPositions);
+        if (isFirstLoad || lastSyncedFieldsRef.current.positions !== posStr) {
+          lastSyncedFieldsRef.current.positions = posStr;
+          setPositions(incomingPositions);
+        }
+
+        const incomingTransactions: PortfolioTransaction[] = Array.isArray(data.transactions) ? data.transactions : [];
+        const txStr = JSON.stringify(incomingTransactions);
+        if (isFirstLoad || lastSyncedFieldsRef.current.transactions !== txStr) {
+          lastSyncedFieldsRef.current.transactions = txStr;
+          setTransactions(incomingTransactions);
+        }
+
+        const incomingDividends: PortfolioDividendRecord[] = Array.isArray(data.dividends) ? data.dividends : [];
+        const divStr = JSON.stringify(incomingDividends);
+        if (isFirstLoad || lastSyncedFieldsRef.current.dividends !== divStr) {
+          lastSyncedFieldsRef.current.dividends = divStr;
+          setDividends(incomingDividends);
+        }
+
+        const incomingCash = typeof data.cashBalance === 'number' && Number.isFinite(data.cashBalance) ? data.cashBalance : 0;
+        const cashStr = JSON.stringify(incomingCash);
+        if (isFirstLoad || lastSyncedFieldsRef.current.cashBalance !== cashStr) {
+          lastSyncedFieldsRef.current.cashBalance = cashStr;
+          setCashBalance(incomingCash);
+        }
+
+        const validCurrencies: DisplayCurrency[] = ['AUTO', 'EUR', 'USD', 'CNY', 'GBP'];
+        const incomingBaseCurr: DisplayCurrency = validCurrencies.includes(data.baseCurrency) ? data.baseCurrency : 'EUR';
+        const currStr = JSON.stringify(incomingBaseCurr);
+        if (isFirstLoad || lastSyncedFieldsRef.current.baseCurrency !== currStr) {
+          lastSyncedFieldsRef.current.baseCurrency = currStr;
+          setBaseCurrency(incomingBaseCurr);
+        }
+
+        const settingsObj = { buyThreshold: currentBuyThreshold, sellThreshold: currentSellThreshold };
+        const settingsStr = JSON.stringify(settingsObj);
+        if (isFirstLoad || lastSyncedFieldsRef.current.settings !== settingsStr) {
+          lastSyncedFieldsRef.current.settings = settingsStr;
+          setBuyThreshold(currentBuyThreshold);
+          setSellThreshold(currentSellThreshold);
+        }
+
+        isUserDocLoadedRef.current = true;
         setIsUserDocLoaded(true);
 
-        if (!isLoaded) {
+        if (!isLoadedRef.current || isFirstLoad) {
           setIsLoaded(true);
           setLogs([
             { id: Date.now().toString(), timestamp: new Date().toLocaleTimeString(), ticker: 'SYS', message: `Успешен вход като ${currentUser.email}! Личното ви портфолио е синхронизирано.`, type: 'info' },
           ]);
           setTimeout(() => {
-            fetchRealStockPricesDirect(migratedStocks);
+            fetchRealStockPricesDirect(migratedStocks, incomingPositions);
           }, 300);
         }
       } else {
-        // Brand-new user initialization: ALWAYS start strictly isolated and clean.
-        // Never copy from shared 'portfolio/default' or browser localStorage (prevents cross-user portfolio leaks).
+        // CRITICAL SAFETY GUARD: Never initialize or overwrite a user document from an offline cache miss!
+        if (isFromCache) {
+          return;
+        }
+
+        // Brand-new user initialization (server-confirmed non-existent): ALWAYS start strictly isolated and clean.
         const { stocks: parsedStocks, indices: parsedIndices } = parseCSVData(RAW_SPREADSHEET_CSV);
         const initialStocksList = [...parsedStocks];
         const emptyPositions: PortfolioPosition[] = [];
@@ -1206,7 +1247,26 @@ export default function App() {
         const emptyDividends: PortfolioDividendRecord[] = [];
         const emptyAlerts: PriceAlert[] = [];
         const initialCash = 0;
-        const initialBaseCurr: 'USD' | 'EUR' = 'EUR';
+        const initialBaseCurr: DisplayCurrency = 'EUR';
+        const initialDeleted: string[] = [];
+        const initialSettings = { buyThreshold: 10, sellThreshold: 10 };
+
+        const initialUserData: Record<SyncField, unknown> = {
+          stocks: initialStocksList,
+          indices: parsedIndices,
+          alerts: emptyAlerts,
+          positions: emptyPositions,
+          transactions: emptyTransactions,
+          dividends: emptyDividends,
+          cashBalance: initialCash,
+          baseCurrency: initialBaseCurr,
+          deletedStockTickers: initialDeleted,
+          settings: initialSettings
+        };
+
+        (Object.keys(initialUserData) as SyncField[]).forEach((key) => {
+          lastSyncedFieldsRef.current[key] = JSON.stringify(initialUserData[key]);
+        });
 
         setStocks(initialStocksList);
         setIndices(parsedIndices);
@@ -1216,37 +1276,28 @@ export default function App() {
         setDividends(emptyDividends);
         setCashBalance(initialCash);
         setBaseCurrency(initialBaseCurr);
-        setDeletedStockTickers([]);
-        setIsLoaded(true);
-        setIsUserDocLoaded(true);
+        setDeletedStockTickers(initialDeleted);
+        setBuyThreshold(10);
+        setSellThreshold(10);
 
-        const initialUserData = {
-          stocks: initialStocksList,
-          indices: parsedIndices,
-          alerts: emptyAlerts,
-          positions: emptyPositions,
-          transactions: emptyTransactions,
-          dividends: emptyDividends,
-          cashBalance: initialCash,
-          baseCurrency: initialBaseCurr,
-          deletedStockTickers: [],
-          settings: { buyThreshold: 10, sellThreshold: 10 }
-        };
-        lastSavedRef.current = JSON.stringify(initialUserData);
+        isUserDocLoadedRef.current = true;
+        setIsUserDocLoaded(true);
+        setIsLoaded(true);
 
         // Save strictly to this user's private document in Firestore: portfolio/user_{uid}
         setDoc(userDocRef, JSON.parse(JSON.stringify(initialUserData)))
           .catch(err => console.error("Error setting user document data", err));
 
         setTimeout(() => {
-          fetchRealStockPricesDirect(initialStocksList);
+          fetchRealStockPricesDirect(initialStocksList, emptyPositions);
         }, 300);
       }
     }, (error) => {
+      if (isCancelled) return;
       console.error("Firebase User Snapshot Error:", error);
       clearTimeout(safetyDocTimeout);
-      setIsUserDocLoaded(true);
-      if (!isLoaded) {
+      // NEVER set isUserDocLoaded(true) on snapshot error — keep cloud writes locked to prevent overwriting cloud data!
+      if (!isLoadedRef.current) {
         const { stocks: fallbackStocks, indices: fallbackIndices } = parseCSVData(RAW_SPREADSHEET_CSV);
         setStocks(fallbackStocks);
         setIndices(fallbackIndices);
@@ -1255,36 +1306,59 @@ export default function App() {
     });
 
     return () => {
+      isCancelled = true;
       clearTimeout(safetyDocTimeout);
       unsub();
     };
-  }, [currentUser, isLoaded]);
+  }, [currentUser]);
 
-  // Automatic Cloud Sync for Logged-In User
+  // Automatic Per-Field Cloud Sync for Logged-In User
+  // Only writes the exact field(s) that changed locally — live stock price refreshes NEVER touch positions, transactions, dividends, or cashBalance!
   useEffect(() => {
-    if (!isLoaded || !currentUser || !isUserDocLoaded) return;
+    if (!isLoaded || !currentUser || !isUserDocLoaded || !isUserDocLoadedRef.current) return;
     if (stocks.length === 0) return; // CRITICAL: NEVER overwrite cloud data with empty stocks
-    
+
     const userDocId = `user_${currentUser.uid}`;
-    const payload = { 
-      stocks, 
-      indices, 
-      alerts, 
-      positions, 
+    const fieldValues: Record<SyncField, unknown> = {
+      stocks,
+      indices,
+      alerts,
+      positions,
       transactions,
       dividends,
       cashBalance,
       baseCurrency,
       deletedStockTickers,
-      settings: { buyThreshold, sellThreshold } 
+      settings: { buyThreshold, sellThreshold }
     };
-    const currentDataString = JSON.stringify(payload);
 
-    // Auto-save to cloud user document only if there's an actual change
-    if (lastSavedRef.current !== currentDataString) {
-      lastSavedRef.current = currentDataString;
-      setDoc(doc(db, "portfolio", userDocId), JSON.parse(currentDataString), { merge: true })
-        .catch(err => console.error("Firebase User Auto Save Error:", err));
+    const patch: Record<string, unknown> = {};
+    const nextSerialized: Partial<Record<SyncField, string>> = {};
+
+    (Object.keys(fieldValues) as SyncField[]).forEach((key) => {
+      const serialized = JSON.stringify(fieldValues[key]);
+      if (lastSyncedFieldsRef.current[key] !== serialized) {
+        patch[key] = JSON.parse(serialized);
+        nextSerialized[key] = serialized;
+      }
+    });
+
+    if (Object.keys(patch).length > 0) {
+      const prevSynced = { ...lastSyncedFieldsRef.current };
+      (Object.keys(nextSerialized) as SyncField[]).forEach((key) => {
+        lastSyncedFieldsRef.current[key] = nextSerialized[key];
+      });
+
+      setDoc(doc(db, "portfolio", userDocId), patch, { merge: true })
+        .catch(err => {
+          console.error("Firebase User Auto Save Error:", err);
+          // Restore previous synced markers for failed fields so next update retries cleanly
+          (Object.keys(nextSerialized) as SyncField[]).forEach((key) => {
+            if (lastSyncedFieldsRef.current[key] === nextSerialized[key]) {
+              lastSyncedFieldsRef.current[key] = prevSynced[key];
+            }
+          });
+        });
     }
   }, [currentUser, isUserDocLoaded, stocks, indices, alerts, positions, transactions, dividends, cashBalance, baseCurrency, buyThreshold, sellThreshold, deletedStockTickers, isLoaded]);
 
@@ -1649,27 +1723,35 @@ export default function App() {
 
   // Position management controllers for Portfolio Tracker
   const handleAddPosition = (pos: Omit<PortfolioPosition, 'id'>) => {
-    let isMerge = false;
+    const existing = positionsRef.current.find(p => p.ticker.toUpperCase() === pos.ticker.toUpperCase());
+    const isMerge = Boolean(existing);
     let finalShares = pos.shares;
     let finalAvgPrice = pos.buyPrice;
+
+    if (existing) {
+      const totalShares = (existing.shares || 0) + pos.shares;
+      const totalCost = ((existing.shares || 0) * (existing.buyPrice || 0)) + (pos.shares * pos.buyPrice);
+      const weightedAvgPrice = totalShares > 0 ? totalCost / totalShares : pos.buyPrice;
+      finalShares = parseFloat(totalShares.toFixed(4));
+      finalAvgPrice = parseFloat(weightedAvgPrice.toFixed(4));
+    }
 
     setPositions(prev => {
       const existingIdx = prev.findIndex(p => p.ticker.toUpperCase() === pos.ticker.toUpperCase());
       let next: PortfolioPosition[];
 
       if (existingIdx >= 0) {
-        isMerge = true;
         const cur = prev[existingIdx];
         const totalShares = (cur.shares || 0) + pos.shares;
         const totalCost = ((cur.shares || 0) * (cur.buyPrice || 0)) + (pos.shares * pos.buyPrice);
         const weightedAvgPrice = totalShares > 0 ? totalCost / totalShares : pos.buyPrice;
-        finalShares = parseFloat(totalShares.toFixed(4));
-        finalAvgPrice = parseFloat(weightedAvgPrice.toFixed(4));
+        const mergedShares = parseFloat(totalShares.toFixed(4));
+        const mergedAvgPrice = parseFloat(weightedAvgPrice.toFixed(4));
 
         const updated: PortfolioPosition = {
           ...cur,
-          shares: finalShares,
-          buyPrice: finalAvgPrice,
+          shares: mergedShares,
+          buyPrice: mergedAvgPrice,
           fee: parseFloat(((cur.fee || 0) + (pos.fee || 0)).toFixed(2)),
           companyName: pos.companyName || cur.companyName,
           buyDate: pos.buyDate || cur.buyDate,
@@ -1690,7 +1772,7 @@ export default function App() {
       }
 
       setTimeout(() => {
-        fetchRealStockPricesDirect(stocks, next);
+        fetchRealStockPricesDirect(stocksRef.current, next);
       }, 150);
       return next;
     });
@@ -1699,13 +1781,13 @@ export default function App() {
       id: `${Date.now()}-${Math.random()}`,
       timestamp: new Date().toLocaleTimeString(),
       ticker: pos.ticker,
-      message: isMerge 
+      message: isMerge
         ? `Обединена позиция за ${pos.ticker}: общо ${finalShares} бр. със средна цена $${finalAvgPrice}.`
         : `Добавена нова позиция в портфолиото: ${pos.shares} бр. @ $${pos.buyPrice}.`,
       type: 'success'
     };
     setLogs(prev => [newLog, ...prev]);
-    setActiveAlertToast(isMerge 
+    setActiveAlertToast(isMerge
       ? `💼 Обединена позиция за ${pos.ticker} (${finalShares} бр. @ $${finalAvgPrice})!`
       : `💼 Успешно добавена позиция за ${pos.ticker}!`
     );
@@ -1715,7 +1797,7 @@ export default function App() {
     setPositions(prev => {
       const next = prev.map(p => p.id === id ? { ...updatedPos, id } : p);
       setTimeout(() => {
-        fetchRealStockPricesDirect(stocks, next);
+        fetchRealStockPricesDirect(stocksRef.current, next);
       }, 150);
       return next;
     });
@@ -1726,7 +1808,7 @@ export default function App() {
     setPositions(prev => {
       const next = prev.filter(p => p.id !== id);
       setTimeout(() => {
-        fetchRealStockPricesDirect(stocks, next);
+        fetchRealStockPricesDirect(stocksRef.current, next);
       }, 150);
       return next;
     });
