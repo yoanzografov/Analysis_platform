@@ -348,40 +348,58 @@ export function buildDividendsData(params: {
   let normalizedEvents: NormalizedPayout[] = [];
   let sourceLabel = 'Yahoo Finance';
 
-  if (saDividends && saDividends.payouts.length > 0) {
-    sourceLabel = 'StockAnalysis';
-    normalizedEvents = saDividends.payouts
-      .map(p => ({
-        isoDate: p.exDate,
-        dateObj: new Date(`${p.exDate}T12:00:00Z`),
-        amount: p.cashAmount,
-        recordDateIso: p.recordDate || null,
-        payDateIso: p.payDate || null,
-      }))
-      .filter(p => !isNaN(p.dateObj.getTime()) && p.amount > 0)
-      .sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
-  } else if (chartEventsDividends) {
-    const rawArr = Array.isArray(chartEventsDividends)
-      ? chartEventsDividends
-      : Object.values(chartEventsDividends);
-    normalizedEvents = rawArr
-      .filter(e => e && typeof e.amount === 'number' && Number.isFinite(e.amount) && e.amount > 0 && e.date)
-      .map(e => {
-        const iso = toIsoDateStr(e.date);
-        const scaledAmt = isPenceQuote && e.amount > currentPrice * 5 ? e.amount / 100 : e.amount;
-        return iso
-          ? {
-              isoDate: iso,
-              dateObj: new Date(`${iso}T12:00:00Z`),
-              amount: parseFloat(scaledAmt.toFixed(4)),
-              recordDateIso: null,
-              payDateIso: null,
-            }
-          : null;
-      })
-      .filter((x): x is NormalizedPayout => x !== null && !isNaN(x.dateObj.getTime()))
-      .sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
+  // Parse StockAnalysis payouts (exact Ex-Date, Cash Amount, Record Date, Pay Date — usually latest ~20 payouts)
+  const saEvents: NormalizedPayout[] = (saDividends && saDividends.payouts.length > 0)
+    ? saDividends.payouts
+        .map(p => ({
+          isoDate: p.exDate,
+          dateObj: new Date(`${p.exDate}T12:00:00Z`),
+          amount: p.cashAmount,
+          recordDateIso: p.recordDate || null,
+          payDateIso: p.payDate || null,
+        }))
+        .filter(p => !isNaN(p.dateObj.getTime()) && p.amount > 0)
+    : [];
+
+  // Parse Yahoo Finance chart dividend events (full 15+ year split-adjusted history since 2010)
+  const yfEvents: NormalizedPayout[] = chartEventsDividends
+    ? (Array.isArray(chartEventsDividends) ? chartEventsDividends : Object.values(chartEventsDividends))
+        .filter(e => e && typeof e.amount === 'number' && Number.isFinite(e.amount) && e.amount > 0 && e.date)
+        .map(e => {
+          const iso = toIsoDateStr(e.date);
+          const scaledAmt = isPenceQuote && e.amount > currentPrice * 5 ? e.amount / 100 : e.amount;
+          return iso
+            ? {
+                isoDate: iso,
+                dateObj: new Date(`${iso}T12:00:00Z`),
+                amount: parseFloat(scaledAmt.toFixed(4)),
+                recordDateIso: null,
+                payDateIso: null,
+              }
+            : null;
+        })
+        .filter((x): x is NormalizedPayout => x !== null && !isNaN(x.dateObj.getTime()))
+    : [];
+
+  if (saEvents.length > 0) {
+    sourceLabel = yfEvents.length > saEvents.length ? 'StockAnalysis + Yahoo Finance' : 'StockAnalysis';
+    // Start with StockAnalysis (preserves exact Record Date & Pay Date)
+    normalizedEvents = [...saEvents];
+    // Backfill older historical payouts from Yahoo Finance (prior to StockAnalysis window) so full-year sums, 1Y growth, and consecutive growth years are 100% exact (especially for monthly payers like O!)
+    const saDateMsList = saEvents.map(e => e.dateObj.getTime());
+    for (const ye of yfEvents) {
+      const yMs = ye.dateObj.getTime();
+      // Skip if StockAnalysis already has this payout within ±5 days
+      const overlapsSa = saDateMsList.some(sMs => Math.abs(sMs - yMs) <= 5 * 86400_000);
+      if (!overlapsSa) {
+        normalizedEvents.push(ye);
+      }
+    }
+  } else {
+    normalizedEvents = [...yfEvents];
   }
+
+  normalizedEvents.sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
 
   // Deduplicate identical ex-dates (keep first)
   const seenDates = new Set<string>();
@@ -534,13 +552,13 @@ export function buildDividendsData(params: {
     annualHistory.push({ year: yr, amount: amt, growth });
   }
 
-  // Filter to completed full calendar years for accurate 1Y growth & consecutive growth years
+  // Filter to completed full calendar years (having full expected payout count) for accurate 1Y growth & consecutive growth years
   const currentYearNum = new Date().getUTCFullYear();
   const completedYears = annualHistory.filter(rec => {
     const yNum = Number(rec.year);
-    if (yNum < currentYearNum) return true;
-    // Include current year only if it already reached the full expected payout count
-    return (yearBuckets[rec.year]?.count || 0) >= expectedPerYear;
+    const cnt = yearBuckets[rec.year]?.count || 0;
+    if (yNum > currentYearNum) return false;
+    return cnt >= expectedPerYear;
   });
 
   // Consecutive years of dividend growth (strictly computed from real completed years)
