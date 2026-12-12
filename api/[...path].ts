@@ -10,7 +10,7 @@ import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProf
 import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '../src/utils/stockStatisticsFetcher.js';
 import { fetchStockMetricsData } from '../src/utils/stockMetricsFetcher.js';
 import { fetchInflationCpiHistory } from '../src/utils/inflationCpiFetcher.js';
-import { buildDividendsData } from '../src/utils/dividendHelper.js';
+import { buildDividendsData, fetchStockAnalysisDividends } from '../src/utils/dividendHelper.js';
 import {
   SHARED_EXCHANGE_MAP,
   SHARED_PLAIN_EUROPEAN_MAP,
@@ -5335,6 +5335,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let yfQuote: any = null;
       let saProfile: any = null;
       let saHistRatios: any = null;
+      let saDividends: any = null;
+      let chartEventsDividends: any = null;
       let histPricesRaw: Array<{ dateMs: number; close: number }> = [];
       const shouldQueryFinnhub = Boolean(finnhubKey && !parsed.isEuropean && !parsed.isBulgarian);
       const yahooTargetSym = parsed.yahooSym || cleanTicker;
@@ -5354,14 +5356,20 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           saHistRatios = await fetchStockAnalysisHistoricalRatios(rawTicker || yahooTargetSym).catch(() => null);
         })(),
         (async () => {
+          saDividends = await fetchStockAnalysisDividends(rawTicker || yahooTargetSym).catch(() => null);
+        })(),
+        (async () => {
           try {
-            const chartData: any = await getCachedOrFetch(`hist_weekly_11y_${yahooTargetSym}`, 60 * 60_000, () =>
-              yahooFinance.chart(yahooTargetSym, { period1: '2015-01-01', interval: '1wk' }).catch(() => null)
+            const chartData: any = await getCachedOrFetch(`hist_weekly_16y_div_${yahooTargetSym}`, 60 * 60_000, () =>
+              yahooFinance.chart(yahooTargetSym, { period1: '2010-01-01', interval: '1wk', events: 'div' }).catch(() => null)
             );
             const qArr = Array.isArray(chartData?.quotes) ? chartData.quotes : [];
             histPricesRaw = qArr
               .filter((q: any) => q?.date && typeof q?.close === 'number' && Number.isFinite(q.close) && q.close > 0)
               .map((q: any) => ({ dateMs: new Date(q.date).getTime(), close: Number(q.close) }));
+            if (chartData?.events?.dividends) {
+              chartEventsDividends = chartData.events.dividends;
+            }
           } catch {}
         })(),
         (async () => {
@@ -5979,6 +5987,32 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       const realWeek52Low = scale52w(yfSD?.fiftyTwoWeekLow) ?? scale52w(yfQuote?.fiftyTwoWeekLow) ?? scale52w(tv?.low52) ?? roundOrNull(fhMetrics?.['52WeekLow']);
       const realWeek52High = scale52w(yfSD?.fiftyTwoWeekHigh) ?? scale52w(yfQuote?.fiftyTwoWeekHigh) ?? scale52w(tv?.high52) ?? roundOrNull(fhMetrics?.['52WeekHigh']);
 
+      // Real share repurchases (buybacks) strictly from Cash Flow statement (trailing or latest annual) — NEVER fabricated!
+      const latestTrailingCf = Array.isArray(yfTrailing) && yfTrailing.length > 0 ? yfTrailing[yfTrailing.length - 1] : null;
+      const latestAnnualCf = Array.isArray(yfAnnual) && yfAnnual.length > 0 ? yfAnnual[yfAnnual.length - 1] : null;
+      const rawBuybacksVal =
+        (typeof latestTrailingCf?.repurchaseOfCapitalStock === 'number' ? latestTrailingCf.repurchaseOfCapitalStock : null) ??
+        (typeof latestTrailingCf?.commonStockPayments === 'number' ? latestTrailingCf.commonStockPayments : null) ??
+        (typeof latestAnnualCf?.repurchaseOfCapitalStock === 'number' ? latestAnnualCf.repurchaseOfCapitalStock : null) ??
+        (typeof latestAnnualCf?.commonStockPayments === 'number' ? latestAnnualCf.commonStockPayments : null);
+      const realBuybacks = rawBuybacksVal != null ? rawBuybacksVal * finToTradeFx : null;
+
+      // Build 100% real Dividends section (StockAnalysis + Yahoo chart events + real Cash Flow buybacks)
+      const dividendsData = buildDividendsData({
+        ticker: rawTicker,
+        companyName: tv?.description || yfQuote?.longName || yfQuote?.shortName || fhProfile?.name || cleanTicker,
+        currentPrice,
+        marketCap: realMarketCap || mCap,
+        yfSummary,
+        yfQuote,
+        chartEventsDividends,
+        saDividends,
+        realBuybacks,
+        currency: finalCurrency,
+        currencySymbol: finalCurrencySymbol,
+        isPenceQuote: isPenceCurrency,
+      });
+
       const data = {
         ticker: cleanTicker,
         companyName: tv?.description || yfQuote?.longName || yfQuote?.shortName || fhProfile?.name || cleanTicker,
@@ -6030,9 +6064,9 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           beta: realBeta,
           week52Low: realWeek52Low ?? roundOrNull(yfQuote?.fiftyTwoWeekLow != null ? yfQuote.fiftyTwoWeekLow / penceDivisor : null),
           week52High: realWeek52High ?? roundOrNull(yfQuote?.fiftyTwoWeekHigh != null ? yfQuote.fiftyTwoWeekHigh / penceDivisor : null),
-          dividendYield: divYield ? parseFloat(divYield.toFixed(2)) : null,
-          dividendAmount: divRate ? parseFloat(Number(divRate).toFixed(2)) : (divYield && currentPrice ? parseFloat((currentPrice * (divYield / 100)).toFixed(2)) : null),
-          exDividendDate: formatShortDateEn(yfSD?.exDividendDate ?? yfKS?.lastDividendDate ?? yfQuote?.dividendDate) || '—',
+          dividendYield: dividendsData.dividendYield != null && dividendsData.dividendYield > 0 ? dividendsData.dividendYield : null,
+          dividendAmount: dividendsData.dividendRate != null && dividendsData.dividendRate > 0 ? parseFloat(dividendsData.dividendRate.toFixed(2)) : null,
+          exDividendDate: dividendsData.exDividendDate !== '—' ? dividendsData.exDividendDate : (formatShortDateEn(yfSD?.exDividendDate ?? yfKS?.lastDividendDate ?? yfQuote?.dividendDate) || '—'),
           nextEarningsDate: formatShortDateEn(yfQuote?.earningsTimestampStart ?? yfQuote?.earningsTimestamp ?? tv?.earningsDate) || '—',
           analystsRecommendation: recKey,
           priceTarget: parseFloat(Number(targetMean).toFixed(2)),
@@ -6140,18 +6174,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           cashPerShare: cashPerShare ? parseFloat(cashPerShare.toFixed(2)) : null,
           fcfPerShare: fcfPerShare ? parseFloat(fcfPerShare.toFixed(2)) : null
         },
-        dividends: buildDividendsData({
-          ticker: rawTicker,
-          companyName: tv?.description || fhProfile?.name || cleanTicker,
-          currentPrice,
-          marketCap: mCap,
-          yfSummary: { summaryDetail: { dividendRate: divRate, dividendYield: divYield ? divYield / 100 : null, payoutRatio: payoutRatio ? payoutRatio / 100 : null } },
-          fallbackBuybacks: cleanTicker === 'NVDA' ? -32000000000 : (cleanTicker === 'AAPL' ? -98500000000 : -fcf * 0.5),
-          isBulgarian: parsed.isBulgarian,
-          bgDividendStr: '',
-          currency: finalCurrency,
-          currencySymbol: finalCurrencySymbol
-        }),
+        dividends: dividendsData,
         history: {
           month1Return: tv?.perf1M != null ? parseFloat(tv.perf1M.toFixed(1)) : -2.5,
           month3Return: tv?.perf3M != null ? parseFloat(tv.perf3M.toFixed(1)) : 8.5,

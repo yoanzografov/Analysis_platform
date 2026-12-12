@@ -11,7 +11,7 @@ import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildF
 import { fetchStockStatisticsData } from './src/utils/stockStatisticsFetcher';
 import { fetchStockMetricsData } from './src/utils/stockMetricsFetcher';
 import { fetchInflationCpiHistory } from './src/utils/inflationCpiFetcher';
-import { buildDividendsData } from './src/utils/dividendHelper';
+import { buildDividendsData, fetchStockAnalysisDividends } from './src/utils/dividendHelper';
 
 const YahooFinance = (yfModule as any).default?.default || (yfModule as any).default || yfModule;
 const yahooFinance = new YahooFinance({
@@ -3874,11 +3874,11 @@ app.get("/api/stock-analysis-details", async (req, res) => {
         marketCap: mCap,
         yfSummary,
         chartEventsDividends: yfChart?.events?.dividends,
-        fallbackBuybacks: cleanTicker === 'NVDA' ? -32000000000 : (cleanTicker === 'AAPL' ? -98500000000 : -fcf * 0.5),
-        isBulgarian: parsed.isBulgarian,
-        bgDividendStr: '',
+        saDividends: await fetchStockAnalysisDividends(rawTicker).catch(() => null),
+        realBuybacks: null,
         currency: finalCurrency,
-        currencySymbol: finalCurrencySymbol
+        currencySymbol: finalCurrencySymbol,
+        isPenceQuote: yfSummary?.price?.currency === 'GBp' || yfSummary?.price?.currency === 'GBX'
       }),
       history: {
         month1Return: tv?.perf1M != null ? parseFloat(tv.perf1M.toFixed(1)) : -2.5,

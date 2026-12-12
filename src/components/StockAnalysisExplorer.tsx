@@ -3178,7 +3178,9 @@ export default function StockAnalysisExplorer({
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-accent text-ink-faint font-semibold">DPS</span>
                           </div>
                           <span className="text-lg font-black text-ink block mt-1">
-                            {data.dividends.dividendRate ? `${currencySymbol}${data.dividends.dividendRate.toFixed(2)}` : (stock.dividend || `${currencySymbol}0.00`)}
+                            {data.dividends.dividendRate != null && data.dividends.dividendRate > 0
+                              ? `${currencySymbol}${(data.dividends.dividendRate * fxMultiplier).toFixed(2)}`
+                              : `${currencySymbol}0.00`}
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
@@ -3210,11 +3212,11 @@ export default function StockAnalysisExplorer({
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-accent text-ink-faint font-semibold">График</span>
                           </div>
                           <span className="text-base font-black text-ink block mt-1">
-                            {data.dividends.payoutFrequency || data.dividends.frequency || 'Тримесечно'}
+                            {data.dividends.payoutFrequency || data.dividends.frequency || '—'}
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1 truncate">
-                          {data.dividends.dividendDate ? `Плащане: ${data.dividends.dividendDate}` : 'Редовно плащане'}
+                          {data.dividends.dividendDate && data.dividends.dividendDate !== '—' ? `Плащане: ${data.dividends.dividendDate}` : '—'}
                         </span>
                       </div>
 
@@ -3230,7 +3232,7 @@ export default function StockAnalysisExplorer({
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
-                          {(data.dividends.payoutRatio || 0) < 60 ? 'Устойчив (<60%)' : 'Висок дял от печалбата'}
+                          {data.dividends.payoutRatio == null ? 'Няма данни' : (data.dividends.payoutRatio < 60 ? 'Устойчив (<60%)' : 'Висок дял от печалбата')}
                         </span>
                       </div>
 
@@ -3337,7 +3339,7 @@ export default function StockAnalysisExplorer({
                               <YAxis 
                                 stroke="#88888860" 
                                 tick={{ fill: '#888888', fontSize: 11 }}
-                                tickFormatter={(val) => `$${Number(val).toFixed(2)}`}
+                                tickFormatter={(val) => `${currencySymbol}${Number(val).toFixed(2)}`}
                               />
                               <RechartsTooltip
                                 content={({ active, payload, label }) => {
@@ -3352,7 +3354,7 @@ export default function StockAnalysisExplorer({
                                       </span>
                                       <div className="flex items-center justify-between gap-3 text-xs">
                                         <span className="text-ink-muted">Дивидент на акция:</span>
-                                        <span className="font-bold text-emerald-500 font-mono">${amt.toFixed(4)}</span>
+                                        <span className="font-bold text-emerald-500 font-mono">{currencySymbol}{amt.toFixed(4)}</span>
                                       </div>
                                       {growth != null && (
                                         <div className="flex items-center justify-between gap-3 text-xs">
