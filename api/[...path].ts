@@ -1674,10 +1674,11 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
             }),
             checkSource("tv_calendar", "TradingView Calendar", "Икономически календар (Actual / Forecast)", async () => {
               const now = new Date();
-              const from = new Date(now.getTime() - 86400_000).toISOString();
-              const to = new Date(now.getTime() + 86400_000).toISOString();
+              // Use a 7-day window (-3d to +4d) so weekends & holidays never false-alarm with 0 US events
+              const from = new Date(now.getTime() - 3 * 86400_000).toISOString();
+              const to = new Date(now.getTime() + 4 * 86400_000).toISOString();
               const r = await fetch(
-                `https://economic-calendar.tradingview.com/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&countries=US`,
+                `https://economic-calendar.tradingview.com/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&countries=US,EU,DE,GB,JP`,
                 {
                   headers: { Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/", "User-Agent": "Mozilla/5.0" },
                   signal: AbortSignal.timeout(4500),
@@ -1685,8 +1686,9 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
               );
               if (!r.ok) return { ok: false, detail: `HTTP ${r.status}` };
               const j: any = await r.json().catch(() => null);
-              const count = Array.isArray(j?.result) ? j.result.length : 0;
-              return { ok: count > 0, detail: `${count} събития` };
+              if (!Array.isArray(j?.result)) return { ok: false, detail: "Невалиден отговор" };
+              const count = j.result.length;
+              return { ok: count > 0, detail: `${count} събития (7д)` };
             }),
             checkSource("sec_edgar", "SEC EDGAR", "10-K / 10-Q финансови отчети", async () => {
               const r = await fetch("https://data.sec.gov/submissions/CIK0000320193.json", {
