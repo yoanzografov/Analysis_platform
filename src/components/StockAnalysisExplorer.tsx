@@ -208,6 +208,18 @@ interface Props {
   onChangeDisplayCurrency?: (curr: DisplayCurrency) => void;
   eurUsdRate?: number;
   fxRates?: FxRates;
+  onLiveQuoteSynced?: (synced: {
+    ticker: string;
+    currentPrice: number;
+    dailyChangePct: number;
+    marketCap?: number | null;
+    peRatio?: number | null;
+    eps?: number | null;
+    low52?: number | null;
+    high52?: number | null;
+    currency?: string;
+    companyName?: string;
+  }) => void;
 }
 
 export default function StockAnalysisExplorer({ 
@@ -217,7 +229,8 @@ export default function StockAnalysisExplorer({
   displayCurrency = 'AUTO',
   onChangeDisplayCurrency,
   eurUsdRate = 1.08,
-  fxRates
+  fxRates,
+  onLiveQuoteSynced
 }: Props) {
   const [activeTab, setActiveTab] = useState<StockAnalysisTabId>('overview');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'income' | 'balance' | 'cashflow' | 'ratios' | 'kpis'>('overview');
@@ -358,122 +371,102 @@ export default function StockAnalysisExplorer({
         clientAnalysisCache.set(tickerToFetch, { data: json, timestamp: Date.now() });
         clientAnalysisCache.set(cleanTicker, { data: json, timestamp: Date.now() });
         setData(json);
+        setError(null);
         setIsLoading(false);
+        if (onLiveQuoteSynced && json?.overview?.currentPrice > 0) {
+          onLiveQuoteSynced({
+            ticker: stock.ticker || cleanTicker,
+            currentPrice: json.overview.currentPrice,
+            dailyChangePct: json.overview.dailyChangePct,
+            marketCap: json.overview.marketCap && json.overview.marketCap > 0 ? json.overview.marketCap : null,
+            peRatio: json.overview.peRatio ?? null,
+            eps: json.metrics?.epsTrailing ?? null,
+            low52: json.overview.week52Low ?? null,
+            high52: json.overview.week52High ?? null,
+            currency: json.currency,
+            companyName: json.companyName
+          });
+        }
       })
       .catch(err => {
         if (!isMounted) return;
         console.warn(`Could not load full analysis for ${tickerToFetch}:`, err);
-        const fallbackParams = {
-          ticker: cleanTicker,
-          companyName: stock.companyName || cleanTicker,
-          currentPrice: stock.currentPrice,
-          marketCap: stock.marketCap || (stock.currentPrice * 500000000),
-          totalRevenue: stock.marketCap ? stock.marketCap * 0.35 : null,
-          grossProfit: stock.marketCap ? stock.marketCap * 0.22 : null,
-          operatingIncome: stock.marketCap ? stock.marketCap * 0.12 : null,
-          netIncome: stock.marketCap ? stock.marketCap * 0.10 : null,
-          freeCashFlow: stock.marketCap ? stock.marketCap * 0.09 : null,
-          sharesOut: stock.marketCap && stock.currentPrice ? Math.round(stock.marketCap / stock.currentPrice) : 500000000,
-          peRatio: stock.peRatio,
-          dividendYield: stock.dividendYield
-        };
+        setError('Неуспешно зареждане на актуалните данни от сървъра. Показват се само наличните реални данни без приближения.');
 
-        // Build fallback data from stock prop
+        // Strictly factual fallback: ZERO fabricated estimates, ratings, or multiples
         const fallback: StockAnalysisData = {
           ticker: cleanTicker,
           companyName: stock.companyName || cleanTicker,
-          currency: 'USD',
+          currency: getStockNativeCurrency(stock),
           overview: {
             currentPrice: stock.currentPrice,
             dailyChangePct: stock.dailyChangePct,
             marketCap: stock.marketCap || 0,
             peRatio: stock.peRatio ?? null,
-            forwardPE: stock.peRatio ? parseFloat((stock.peRatio * 0.88).toFixed(1)) : null,
+            forwardPE: null,
             pegRatio: null,
             priceToSales: null,
             priceToBook: null,
             evToEbitda: null,
-            beta: 1.15,
+            beta: null,
             week52Low: stock.low52 ?? null,
             week52High: stock.high52 ?? null,
             dividendYield: stock.dividendYield ?? null,
-            nextEarningsDate: 'Предстои',
+            nextEarningsDate: '—',
             sector: stock.sector || getSectorForStock(stock.ticker, stock.profileLink, stock.companyName),
-            industry: 'Водещ сектор',
-            description: `${stock.companyName} (${stock.ticker}) е публично търгувана компания на глобалния пазар.`,
-            website: `https://${cleanTicker.toLowerCase()}.com`,
+            industry: '—',
+            description: `${stock.companyName || cleanTicker} (${stock.ticker}).`,
+            website: '',
             employees: null,
-            country: 'САЩ'
+            country: '—'
           },
           financials: {
-            revenue: stock.marketCap ? stock.marketCap * 0.35 : null,
-            grossProfit: stock.marketCap ? stock.marketCap * 0.22 : null,
-            operatingIncome: stock.marketCap ? stock.marketCap * 0.12 : null,
-            netIncome: stock.marketCap ? stock.marketCap * 0.10 : null,
-            operatingCashFlow: stock.marketCap ? stock.marketCap * 0.11 : null,
-            freeCashFlow: stock.marketCap ? stock.marketCap * 0.09 : null,
-            totalCash: stock.marketCap ? stock.marketCap * 0.08 : null,
-            totalDebt: stock.marketCap ? stock.marketCap * 0.20 : null,
-            grossMargin: 65,
-            operatingMargin: 35,
-            profitMargin: 25,
-            statementRows: [
-              { metric: 'Приходи (Revenue)', ttm: `$${((stock.marketCap || 1e10) * 0.35 / 1e9).toFixed(1)}B`, prevYear: `$${((stock.marketCap || 1e10) * 0.30 / 1e9).toFixed(1)}B`, prev2Year: `$${((stock.marketCap || 1e10) * 0.25 / 1e9).toFixed(1)}B`, prev3Year: `$${((stock.marketCap || 1e10) * 0.20 / 1e9).toFixed(1)}B` },
-              { metric: 'Нетна печалба (Net Income)', ttm: `$${((stock.marketCap || 1e10) * 0.10 / 1e9).toFixed(1)}B`, prevYear: `$${((stock.marketCap || 1e10) * 0.08 / 1e9).toFixed(1)}B`, prev2Year: `$${((stock.marketCap || 1e10) * 0.06 / 1e9).toFixed(1)}B`, prev3Year: `$${((stock.marketCap || 1e10) * 0.05 / 1e9).toFixed(1)}B` },
-              { metric: 'Свободен паричен поток (FCF)', ttm: `$${((stock.marketCap || 1e10) * 0.09 / 1e9).toFixed(1)}B`, prevYear: `$${((stock.marketCap || 1e10) * 0.07 / 1e9).toFixed(1)}B`, prev2Year: `$${((stock.marketCap || 1e10) * 0.05 / 1e9).toFixed(1)}B`, prev3Year: `$${((stock.marketCap || 1e10) * 0.04 / 1e9).toFixed(1)}B` }
-            ],
-            incomeStatement: buildIncomeStatement(fallbackParams, false),
-            balanceSheet: buildBalanceSheet(fallbackParams, false),
-            cashFlow: buildCashFlowStatement(fallbackParams, false),
-            quarterlyIncomeStatement: buildIncomeStatement(fallbackParams, true),
-            quarterlyBalanceSheet: buildBalanceSheet(fallbackParams, true),
-            quarterlyCashFlow: buildCashFlowStatement(fallbackParams, true)
+            revenue: null,
+            grossProfit: null,
+            operatingIncome: null,
+            netIncome: null,
+            operatingCashFlow: null,
+            freeCashFlow: null,
+            totalCash: null,
+            totalDebt: null,
+            grossMargin: null,
+            operatingMargin: null,
+            profitMargin: null,
+            statementRows: []
           },
           forecast: {
-            targetLow: cleanTicker === 'AAPL' ? 250.00 : stock.currentPrice * 0.85,
-            targetMean: cleanTicker === 'AAPL' ? 345.63 : stock.currentPrice * 1.15,
-            targetHigh: cleanTicker === 'AAPL' ? 425.00 : stock.currentPrice * 1.35,
-            targetMedian: cleanTicker === 'AAPL' ? 355.00 : stock.currentPrice * 1.12,
+            targetLow: null,
+            targetMean: null,
+            targetHigh: null,
+            targetMedian: null,
             currentPrice: stock.currentPrice,
-            recommendationKey: 'BUY',
-            recommendationMean: 2.18,
-            numberOfAnalysts: 39,
-            upsidePercent: cleanTicker === 'AAPL' ? -2.99 : 15.0,
-            ratings: { strongBuy: 6, buy: 20, hold: 13, underperform: 0, sell: 3, strongSell: 3 },
-            revenueEstimates: [
-              { period: 'FY 2027', year: '2027', avg: 528250000000, low: 479840000000, high: 557880000000, growth: 10.3, numberOfAnalysts: 34 },
-              { period: 'FY 2028', year: '2028', avg: 571040000000, low: 492190000000, high: 637910000000, growth: 8.1, numberOfAnalysts: 35 }
-            ],
-            epsEstimates: [
-              { period: 'FY 2027', year: '2027', avg: 9.43, low: 8.16, high: 10.28, growth: 5.0, forwardPE: 37.8, numberOfAnalysts: 40 },
-              { period: 'FY 2028', year: '2028', avg: 10.60, low: 8.36, high: 12.20, growth: 12.4, forwardPE: 33.6, numberOfAnalysts: 35 }
-            ],
-            recentRatings: [
-              { date: '11 ноем. 2026', firm: 'China Renaissance', toGrade: 'Buy', fromGrade: 'Hold', action: 'Повишава (Upgrade)', currentPriceTarget: 425, priorPriceTarget: 375 },
-              { date: '4 ноем. 2026', firm: 'Bernstein', toGrade: 'Buy', fromGrade: 'Buy', action: 'Потвърждава (Maintains)', currentPriceTarget: 380, priorPriceTarget: 370 },
-              { date: '3 ноем. 2026', firm: 'JP Morgan', toGrade: 'Overweight', fromGrade: 'Overweight', action: 'Потвърждава (Maintains)', currentPriceTarget: 355, priorPriceTarget: 360 },
-              { date: '28 окт. 2026', firm: 'Morgan Stanley', toGrade: 'Overweight', fromGrade: 'Overweight', action: 'Потвърждава (Maintains)', currentPriceTarget: 375, priorPriceTarget: 365 },
-              { date: '15 окт. 2026', firm: 'Wedbush', toGrade: 'Outperform', fromGrade: 'Outperform', action: 'Потвърждава (Maintains)', currentPriceTarget: 400, priorPriceTarget: 375 }
-            ]
+            recommendationKey: 'N/A',
+            recommendationMean: null,
+            numberOfAnalysts: 0,
+            upsidePercent: null,
+            ratings: { strongBuy: 0, buy: 0, hold: 0, underperform: 0, sell: 0, strongSell: 0 },
+            revenueEstimates: [],
+            epsEstimates: [],
+            recentRatings: []
           },
           statistics: {
             peRatio: stock.peRatio ?? null,
-            forwardPE: stock.peRatio ? parseFloat((stock.peRatio * 0.88).toFixed(1)) : null,
-            pegRatio: 1.2,
-            priceToSales: 6.5,
-            priceToBook: 4.8,
-            evToEbitda: 18.5,
-            returnOnEquity: 24.5,
-            returnOnAssets: 12.0,
-            profitMargin: 25.0,
-            operatingMargin: 35.0,
-            currentRatio: 2.1,
-            quickRatio: 1.8,
-            debtToEquity: 0.45
+            forwardPE: null,
+            pegRatio: null,
+            priceToSales: null,
+            priceToBook: null,
+            evToEbitda: null,
+            returnOnEquity: null,
+            returnOnAssets: null,
+            profitMargin: null,
+            operatingMargin: null,
+            currentRatio: null,
+            quickRatio: null,
+            debtToEquity: null
           },
           metrics: {
             epsTrailing: stock.eps ?? null,
-            epsForward: stock.eps ? parseFloat((stock.eps * 1.15).toFixed(2)) : null,
+            epsForward: null,
             revenuePerShare: null,
             bookValuePerShare: null,
             cashPerShare: null,
@@ -482,55 +475,39 @@ export default function StockAnalysisExplorer({
           dividends: {
             dividendYield: stock.dividendYield ?? null,
             dividendRate: stock.dividend ? parseFloat(stock.dividend.replace(/[^0-9.]/g, '')) || null : null,
-            payoutRatio: 25.0,
-            fiveYearAvgYield: stock.dividendYield ? parseFloat((stock.dividendYield * 0.95).toFixed(2)) : null,
-            exDividendDate: 'Сеп 2026',
-            dividendDate: 'Окт 2026',
-            frequency: 'Тримесечно',
-            payoutFrequency: 'Тримесечно',
-            dividendGrowth1Y: 4.5,
-            growthYears: 3,
-            buybackYield: 1.5,
-            shareholderYield: (stock.dividendYield || 0) + 1.5,
-            payouts: [
-              { date: '10 Сеп 2026', rawDate: '2026-09-10', amount: stock.dividend || `${currencySymbol}0.25`, recordDate: '11 Сеп 2026', payDate: '03 Окт 2026', type: 'Редовен' },
-              { date: '04 Юни 2026', rawDate: '2026-06-04', amount: stock.dividend || `${currencySymbol}0.25`, recordDate: '05 Юни 2026', payDate: '26 Юни 2026', type: 'Редовен' },
-              { date: '12 Мар 2026', rawDate: '2026-03-12', amount: stock.dividend || `${currencySymbol}0.25`, recordDate: '13 Мар 2026', payDate: '02 Апр 2026', type: 'Редовен' },
-              { date: '11 Дек 2025', rawDate: '2025-12-11', amount: stock.dividend || `${currencySymbol}0.24`, recordDate: '12 Дек 2025', payDate: '03 Яну 2026', type: 'Редовен' }
-            ],
-            annualHistory: [
-              { year: '2023', amount: 0.88, growth: 5.0 },
-              { year: '2024', amount: 0.92, growth: 4.5 },
-              { year: '2025', amount: 0.96, growth: 4.3 },
-              { year: '2026', amount: 1.00, growth: 4.2 }
-            ]
+            payoutRatio: null,
+            fiveYearAvgYield: null,
+            exDividendDate: '—',
+            dividendDate: '—',
+            frequency: '—',
+            payoutFrequency: '—',
+            dividendGrowth1Y: null,
+            growthYears: null,
+            buybackYield: null,
+            shareholderYield: null,
+            payouts: [],
+            annualHistory: []
           },
           history: {
-            month1Return: 3.4,
-            month3Return: 8.9,
-            month6Return: 18.5,
-            year1Return: 34.2,
-            yearToDateReturn: 21.0,
-            recentPrices: [
-              { date: 'Днес', open: stock.currentPrice * 0.99, high: stock.currentPrice * 1.01, low: stock.currentPrice * 0.985, close: stock.currentPrice, volume: 25000000, changePct: stock.dailyChangePct },
-              { date: 'Вчера', open: stock.currentPrice * 0.98, high: stock.currentPrice * 0.995, low: stock.currentPrice * 0.975, close: stock.currentPrice * 0.99, volume: 22000000, changePct: 1.0 }
-            ]
+            month1Return: null,
+            month3Return: null,
+            month6Return: null,
+            year1Return: null,
+            yearToDateReturn: null,
+            recentPrices: []
           },
           profile: {
             companyName: stock.companyName || cleanTicker,
             sector: stock.sector || getSectorForStock(stock.ticker, stock.profileLink, stock.companyName),
-            industry: 'Глобален лидер',
-            ceo: 'Изпълнително ръководство',
-            employees: 25000,
-            city: 'САЩ',
+            industry: '—',
+            ceo: '—',
+            employees: null,
+            city: '—',
             state: '',
-            country: 'САЩ',
-            website: `https://${cleanTicker.toLowerCase()}.com`,
-            description: `${stock.companyName} (${stock.ticker}) е динамично развиваща се компания в сектора ${stock.sector || 'Технологии'}.`,
-            officers: [
-              { name: 'Изпълнителен директор (CEO)', title: 'President & CEO' },
-              { name: 'Финансов директор (CFO)', title: 'Chief Financial Officer' }
-            ]
+            country: '—',
+            website: '',
+            description: `${stock.companyName || cleanTicker} (${stock.ticker}).`,
+            officers: []
           }
         };
         setData(fallback);
@@ -1360,8 +1337,28 @@ export default function StockAnalysisExplorer({
                   </span>
                 </div>
                 {data?.overview?.regularMarketTimeFormatted && (
-                  <div className="text-xs text-ink-faint mt-1 font-medium">
-                    {regularQuoteLabel}: {data.overview.regularMarketTimeFormatted}
+                  <div className="text-xs text-ink-faint mt-1 font-medium flex flex-wrap items-center gap-2">
+                    <span>{regularQuoteLabel}: {data.overview.regularMarketTimeFormatted}</span>
+                    {data.priceVerified && (
+                      <span
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[10px] font-bold"
+                        title="Цената е кръстосано проверена между Yahoo Finance и TradingView"
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        Проверено
+                      </span>
+                    )}
+                    {data.dataSources && data.dataSources.length > 0 && (
+                      <span className="text-[10px] text-ink-faint/80 font-mono">
+                        Източници: {data.dataSources.join(' · ')}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {error && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-medium">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{error}</span>
                   </div>
                 )}
               </div>

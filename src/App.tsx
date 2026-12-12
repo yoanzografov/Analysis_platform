@@ -112,6 +112,9 @@ export default function App() {
  // Real-time Live Quotes Auto-Update Engine
  const [isFetchingLivePrices, setIsFetchingLivePrices] = useState(false);
  const [isAutoLiveRefresh, setIsAutoLiveRefresh] = useState(true);
+ const [lastQuotesUpdatedAt, setLastQuotesUpdatedAt] = useState<Date | null>(null);
+ const [quotesVerifiedCount, setQuotesVerifiedCount] = useState<number>(0);
+ const [quotesSyncError, setQuotesSyncError] = useState<string | null>(null);
  const [isSettingsMenuOpen, setIsSettingsMenuOpen] = useState(false);
  const [isUsefulLinksMenuOpen, setIsUsefulLinksMenuOpen] = useState(false);
  const settingsMenuRef = useRef<HTMLDivElement>(null);
@@ -923,10 +926,13 @@ export default function App() {
           });
         }
         setLogs(prev => [...logsToAdd, ...prev]);
+        setLastQuotesUpdatedAt(new Date());
+        if (typeof data.verifiedCount === 'number') setQuotesVerifiedCount(data.verifiedCount);
+        setQuotesSyncError(null);
       }
     } catch (err: any) {
       console.error(err);
-      // Track whether the logged in user's document has completed its initial load from Firestore
+      setQuotesSyncError('Временен проблем при обновяване на котировките.');
     } finally {
       setIsFetchingLivePrices(false);
     }
@@ -3046,6 +3052,41 @@ export default function App() {
               onChangeDisplayCurrency={setStockDisplayCurrency}
               eurUsdRate={eurUsdRate}
               fxRates={fxRates}
+              onLiveQuoteSynced={(synced) => {
+                const symUp = synced.ticker.trim().toUpperCase();
+                if (!symUp || !(synced.currentPrice > 0)) return;
+                setPortfolioPrices(prev => ({
+                  ...prev,
+                  [symUp]: {
+                    currentPrice: synced.currentPrice,
+                    dailyChangePct: synced.dailyChangePct,
+                    companyName: synced.companyName || prev[symUp]?.companyName,
+                    currency: synced.currency || prev[symUp]?.currency
+                  }
+                }));
+                setStocks(prev => prev.map(st => {
+                  if (st.ticker.trim().toUpperCase() !== symUp) return st;
+                  const nextPrice = synced.currentPrice;
+                  const nextDiff = st.fairPrice !== null ? calculateDifference(nextPrice, st.fairPrice) : st.difference;
+                  const nextL52 = (typeof synced.low52 === 'number' && synced.low52 > 0) ? synced.low52 : st.low52;
+                  const nextH52 = (typeof synced.high52 === 'number' && synced.high52 > 0) ? synced.high52 : st.high52;
+                  return {
+                    ...st,
+                    currentPrice: nextPrice,
+                    dailyChangePct: synced.dailyChangePct,
+                    currency: synced.currency || st.currency,
+                    marketCap: (typeof synced.marketCap === 'number' && synced.marketCap > 0) ? synced.marketCap : st.marketCap,
+                    peRatio: (typeof synced.peRatio === 'number' && synced.peRatio > 0) ? synced.peRatio : st.peRatio,
+                    eps: typeof synced.eps === 'number' ? synced.eps : st.eps,
+                    low52: nextL52,
+                    high52: nextH52,
+                    difference: nextDiff,
+                    buySell: calculateBuySellStatus(nextPrice, st.fairPrice, buyThresholdRef.current, sellThresholdRef.current),
+                    signal: calculateSignalStatus(nextPrice, nextL52, nextH52, signalThresholdRef.current)
+                  };
+                }));
+                setLastQuotesUpdatedAt(new Date());
+              }}
             />
           );
         })()}
@@ -3340,7 +3381,7 @@ export default function App() {
           difference: stockData.difference ?? null,
           buySell: stockData.buySell || 'ДРУГИ',
           sector: stockData.sector || 'Technology',
-          peRatio: stockData.peRatio ?? 15,
+          peRatio: stockData.peRatio ?? null,
           eps: stockData.eps ?? null,
           profileLink: stockData.profileLink || `https://finance.yahoo.com/quote/${cleanSym}`,
           dividend: stockData.dividend || '-',
@@ -3348,7 +3389,7 @@ export default function App() {
           low52: stockData.low52 ?? null,
           high52: stockData.high52 ?? null,
           dividendYield: stockData.dividendYield || 0,
-          marketCap: stockData.marketCap || 1000000000,
+          marketCap: stockData.marketCap ?? null,
           currency: cleanSym.startsWith('KRX:') ? 'KRW' : 'USD',
           ...stockData
         };
@@ -3504,6 +3545,42 @@ export default function App() {
       </div>
     </div>
   )}
+  {/* Global Data Freshness, Verification & Transparency Footer */}
+  <footer className="mt-8 pt-4 pb-6 border-t border-border/50 text-[11px] text-ink-faint flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div className="flex flex-wrap items-center gap-2.5">
+      {quotesSyncError ? (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-400 font-semibold">
+          <span>⚠ {quotesSyncError}</span>
+          <button
+            type="button"
+            onClick={() => fetchRealStockPricesDirect()}
+            className="underline hover:text-amber-300 cursor-pointer ml-1"
+          >
+            Опресни
+          </button>
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1.5 font-mono">
+          <span className={`w-2 h-2 rounded-full ${isFetchingLivePrices ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500'}`} />
+          <span>
+            {isFetchingLivePrices
+              ? 'Обновяване на котировките...'
+              : lastQuotesUpdatedAt
+                ? `Последно обновяване: ${lastQuotesUpdatedAt.toLocaleTimeString('bg-BG')}`
+                : 'Свързване с борсови данни...'}
+          </span>
+        </span>
+      )}
+      {quotesVerifiedCount > 0 && !quotesSyncError && (
+        <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
+          ✓ {quotesVerifiedCount} кръстосано проверени котировки
+        </span>
+      )}
+    </div>
+    <div className="text-[11px] text-ink-faint/80">
+      Източници: Yahoo Finance · SEC EDGAR · TradingView · justETF · Само с информативна цел, не е инвестиционен съвет.
+    </div>
+  </footer>
  </main>
 
 

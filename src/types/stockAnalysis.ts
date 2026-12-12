@@ -19,6 +19,9 @@ export interface StockAnalysisData {
   companyName: string;
   currency: string;
   currencySymbol?: string;
+  fetchedAt?: string;
+  dataSources?: string[];
+  priceVerified?: boolean;
   overview: {
     currentPrice: number;
     dailyChangePct: number;

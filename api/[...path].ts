@@ -11,6 +11,14 @@ import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '..
 import { fetchStockMetricsData } from '../src/utils/stockMetricsFetcher.js';
 import { fetchInflationCpiHistory } from '../src/utils/inflationCpiFetcher.js';
 import { buildDividendsData } from '../src/utils/dividendHelper.js';
+import {
+  SHARED_EXCHANGE_MAP,
+  SHARED_PLAIN_EUROPEAN_MAP,
+  cleanTickerSymbol,
+  resolveYahooSymbol,
+  isEtpTrackerName,
+  crossValidateQuote
+} from '../src/utils/quoteValidator.js';
 import { PLATFORM_KNOWLEDGE } from '../src/data/platformKnowledge.js';
 import {
   TERMINAL_TOOL_DECLARATIONS,
@@ -27,87 +35,10 @@ const yahooFinance = new YahooFinance({
 const yahooTsCache = new Map<string, { annual: any[]; quarterly: any[]; trailing: any[]; ts: number }>();
 const yahooProfileCache = new Map<string, { profile: any; summary?: any; ts: number }>();
 
-// Google Finance exchange prefix → Yahoo Finance suffix
-const EXCHANGE_MAP: Record<string, string> = {
-  "EPA": ".PA", "ETR": ".DE", "FRA": ".F", "LON": ".L", "AMS": ".AS",
-  "EBR": ".BR", "BIT": ".MI", "BME": ".MC", "VIE": ".VI", "CPH": ".CO",
-  "HEL": ".HE", "STO": ".ST", "SWX": ".SW", "OSL": ".OL", "LIS": ".LS",
-  "ATH": ".AT", "IST": ".IS", "WSE": ".WA", "PRG": ".PR", "TSE": ".T",
-  "HKG": ".HK", "BSE": ".BO", "NSE": ".NS", "TPE": ".TW", "ASX": ".AX",
-  "NZZE": ".NZ", "TSX": ".TO", "CVE": ".V", "BMFBOVESPA": ".SA", "JSE": ".JO",
-  "KRX": ".KS", "KOSDAQ": ".KQ", "SHA": ".SS", "SHE": ".SZ", "SGX": ".SI"
-};
-
-// Known plain European/International ticker to Yahoo Finance symbol mapping
-const PLAIN_EUROPEAN_MAP: Record<string, string> = {
-  "BRK.B": "BRK-B",
-  "BRK B": "BRK-B",
-  "BF.B": "BF-B",
-  "BF B": "BF-B",
-  "HEI.A": "HEI-A",
-  "STMPA": "STMPA.PA",
-  "XNAS": "XNAS.DE",
-  "XNAS.DE": "XNAS.DE",
-  "VHYL": "VHYL.AS",
-  "VHYL.DE": "VHYL.AS",
-  "VGWD": "VGWD.DE",
-  "VGWD.DE": "VGWD.DE",
-  "JGPI": "JGPI.DE",
-  "JGPI.DE": "JGPI.DE",
-  "SXR8": "SXR8.DE",
-  "SXR8.DE": "SXR8.DE",
-  "EUNL": "EUNL.DE",
-  "VWCE": "VWCE.DE",
-  "QDVE": "QDVE.DE",
-  "IS3N": "IS3N.DE",
-  "CSPX": "CSPX.L",
-  "CSSPX": "CSSPX.MI",
-  "VUSA": "VUSA.DE",
-  "MEUD": "MEUD.PA",
-  "4GLD": "4GLD.DE",
-  "IWDA": "IWDA.AS",
-  "EMIM": "EMIM.L",
-  "INRG": "INRG.L",
-  "RBOT": "RBOT.L",
-  "IUIT": "IUIT.L",
-  "SX8P": "SX8P.DE",
-  "DHL": "DHL.DE",
-  "BRBY": "BRBY.L",
-  "VU": "VU.PA"
-};
-
-const US_EXCHANGES = new Set(["NASDAQ", "NYSE", "BATS", "AMEX", "ARCA", "OTCMKTS"]);
-
-function cleanTickerInput(raw: string): string {
-  const trimmed = raw.trim();
-  const parenMatch = trimmed.match(/\(([A-Za-z0-9_.:\-]+)\)\s*$/);
-  const token = (parenMatch ? parenMatch[1] : trimmed).trim().toUpperCase().replace(/\s+/g, '');
-  if (/^\d{6}$/.test(token)) return `KRX:${token}`;
-  return token;
-}
-
-function toYahooSymbol(ticker: string): string {
-  const upper = cleanTickerInput(ticker);
-  if (PLAIN_EUROPEAN_MAP[upper]) {
-    return PLAIN_EUROPEAN_MAP[upper];
-  }
-  if (!upper.includes(":")) {
-    if (/\.[A-Z]{2,4}$/.test(upper) || /\.(L|F|T|V)$/.test(upper)) {
-      return upper;
-    }
-    return upper.replace(/\./g, "-");
-  }
-  const colonIdx = upper.indexOf(":");
-  const prefix = upper.slice(0, colonIdx);
-  let raw = upper.slice(colonIdx + 1);
-  if (US_EXCHANGES.has(prefix)) {
-    return raw.replace(/\./g, "-");
-  }
-  if (prefix === "ETR" && (raw === "DHL" || raw === "DPW")) return "DHL.DE";
-  if (prefix === "SWX" && raw === "ROG") return "RO.SW";
-  if (EXCHANGE_MAP[prefix]) return raw + EXCHANGE_MAP[prefix];
-  return raw.replace(/\./g, "-");
-}
+const EXCHANGE_MAP: Record<string, string> = SHARED_EXCHANGE_MAP;
+const PLAIN_EUROPEAN_MAP: Record<string, string> = SHARED_PLAIN_EUROPEAN_MAP;
+const cleanTickerInput = cleanTickerSymbol;
+const toYahooSymbol = resolveYahooSymbol;
 
 const YAHOO_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -6050,9 +5981,20 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
       const data = {
         ticker: cleanTicker,
-        companyName: tv?.description || fhProfile?.name || cleanTicker,
+        companyName: tv?.description || yfQuote?.longName || yfQuote?.shortName || fhProfile?.name || cleanTicker,
         currency: finalCurrency,
         currencySymbol: finalCurrencySymbol,
+        fetchedAt: new Date().toISOString(),
+        dataSources: [
+          yfQuote ? 'Yahoo Finance' : null,
+          tv ? 'TradingView' : null,
+          (yfAnnual.length > 0 && !parsed.isEuropean) ? 'SEC EDGAR' : null
+        ].filter(Boolean),
+        priceVerified: Boolean(
+          yfQuote?.regularMarketPrice > 0 &&
+          tv?.close > 0 &&
+          Math.abs(currentPrice - (isPenceCurrency && tv.close > currentPrice * 20 ? tv.close / 100 : tv.close)) / Math.max(currentPrice, 0.01) <= 0.03
+        ),
         overview: {
           currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
           dailyChangePct: parseFloat(Number(dailyChangePct).toFixed(2)),
@@ -6334,7 +6276,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
             if (q && q.regularMarketPrice != null && q.regularMarketPrice > 0) {
               const nameStr = String(q.longName || '');
               // Guard: never substitute a Leverage Shares / 1x Tracker ETP for a plain US stock
-              if (!isExplicitEuro && /Leverage Shares|LS 1x|Tracker ETP/i.test(nameStr)) {
+              if (!isExplicitEuro && isEtpTrackerName(nameStr)) {
                 continue;
               }
               const built = buildResult({ ...q, symbol: candidate });
@@ -6369,51 +6311,19 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       }));
     }
 
-    // --- Step 4: TradingView Scanner for live P/E (TTM), EPS (TTM), and Market Cap ---
+    // --- Step 4: Cross-validate & enrich with TradingView Scanner (live P/E, EPS, Market Cap, price verification) ---
     try {
       const tvData = await fetchTradingViewScanner(tickers);
       for (const t of tickers) {
         const upper = cleanTickerInput(t);
         const plain = upper.split('.')[0].split(':')[1] || upper.split('.')[0];
         const tv = tvData[upper] || tvData[t] || tvData[plain];
-        if (tv) {
-          if (!results[t]) {
-            results[t] = {
-              currentPrice: tv.currentPrice ?? 0,
-              dailyChangePct: tv.dailyChangePct ?? 0,
-              companyName: tv.companyName || t
-            };
-          }
-          if (tv.companyName && (!results[t].companyName || results[t].companyName === t)) {
-            results[t].companyName = tv.companyName;
-          }
-          if (tv.dailyChangePct !== undefined && !results[t].dailyChangePct) {
-            results[t].dailyChangePct = tv.dailyChangePct;
-          }
-          if (tv.low52 !== undefined && (!results[t].low52 || results[t].low52 <= 0)) {
-            results[t].low52 = tv.low52;
-          }
-          if (tv.high52 !== undefined && (!results[t].high52 || results[t].high52 <= 0)) {
-            results[t].high52 = tv.high52;
-          }
-          if (tv.peRatio !== undefined && results[t].peRatio == null) results[t].peRatio = tv.peRatio;
-          if (tv.eps !== undefined && results[t].eps == null) results[t].eps = tv.eps;
-          if (tv.marketCap !== undefined && !results[t].marketCap) results[t].marketCap = tv.marketCap;
-          if (tv.dividend !== undefined && results[t].dividend == null) results[t].dividend = tv.dividend;
-          if (tv.dividendYield !== undefined && results[t].dividendYield == null) results[t].dividendYield = tv.dividendYield;
-          if (tv.currentPrice !== undefined && tv.currentPrice > 0 && (!results[t].currentPrice || results[t].currentPrice <= 0)) {
-            results[t].currentPrice = tv.currentPrice;
-          }
+        const validated = crossValidateQuote(results[t], tv, t);
+        if (validated) {
+          results[t] = validated;
           const baseSym = t.split('.')[0].split(':')[1] || t.split('.')[0];
-          if (results[baseSym] && !t.includes(':')) {
-            if (tv.peRatio !== undefined && results[baseSym].peRatio == null) results[baseSym].peRatio = tv.peRatio;
-            if (tv.eps !== undefined && results[baseSym].eps == null) results[baseSym].eps = tv.eps;
-            if (tv.marketCap !== undefined && !results[baseSym].marketCap) results[baseSym].marketCap = tv.marketCap;
-            if (tv.dividend !== undefined && results[baseSym].dividend == null) results[baseSym].dividend = tv.dividend;
-            if (tv.dividendYield !== undefined && results[baseSym].dividendYield == null) results[baseSym].dividendYield = tv.dividendYield;
-            if (tv.currentPrice !== undefined && tv.currentPrice > 0 && (!results[baseSym].currentPrice || results[baseSym].currentPrice <= 0)) {
-              results[baseSym].currentPrice = tv.currentPrice;
-            }
+          if (!t.includes(':') && baseSym !== t && (!results[baseSym] || results[baseSym].currentPrice === validated.currentPrice)) {
+            results[baseSym] = validated;
           }
         }
       }
@@ -6421,8 +6331,15 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       console.warn("TradingView scanner merge failed:", e?.message);
     }
 
+    const verifiedCount = Object.values(results).filter((q: any) => q?.verified === true).length;
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-    return res.json({ quotes: results, source: "vercel-yahoo2+tv-scanner+finnhub", count: Object.keys(results).length });
+    return res.json({
+      quotes: results,
+      source: "vercel-yahoo2+tv-scanner+finnhub",
+      count: Object.keys(results).length,
+      verifiedCount,
+      fetchedAt: new Date().toISOString()
+    });
 
   } catch (err: any) {
     console.error("API handler error:", err.message);

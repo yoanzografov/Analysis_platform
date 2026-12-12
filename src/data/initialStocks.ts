@@ -390,7 +390,8 @@ export function parseCSVData(csvText: string): { stocks: Stock[]; indices: Marke
       }
     }
 
-    const marketCap = cleanNum(cells[11]);
+    // Never seed legacy 2024 CSV marketCap values (stored in thousands / mixed units); live quotes populate real Market Cap
+    const marketCap: number | null = null;
     const peRatio = cleanNum(cells[12]);
     const eps = cleanNum(cells[13]);
     const profileLink = cells[14] || '';
