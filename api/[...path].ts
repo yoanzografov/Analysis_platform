@@ -44,6 +44,8 @@ const PLAIN_EUROPEAN_MAP: Record<string, string> = {
   "BRK B": "BRK-B",
   "BF.B": "BF-B",
   "BF B": "BF-B",
+  "HEI.A": "HEI-A",
+  "STMPA": "STMPA.PA",
   "XNAS": "XNAS.DE",
   "XNAS.DE": "XNAS.DE",
   "VHYL": "VHYL.AS",
@@ -114,26 +116,61 @@ const YAHOO_HEADERS = {
   "Referer": "https://finance.yahoo.com/",
 };
 
-// Yahoo Finance v7 quote API (no auth required)
-async function fetchYahooV7(symbols: string[]): Promise<any[]> {
-  const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols.join(","))}&fields=regularMarketPrice,regularMarketChangePercent,regularMarketPreviousClose,fiftyTwoWeekLow,fiftyTwoWeekHigh,trailingPE,forwardPE,epsTrailingTwelveMonths,epsForward,marketCap,dividendRate,trailingAnnualDividendRate,dividendYield,trailingAnnualDividendYield,longName,shortName,sector,industry,earningsTimestamp,currency`;
-  const res = await fetch(url, { headers: YAHOO_HEADERS });
-  if (!res.ok) throw new Error(`Yahoo v7 HTTP ${res.status}`);
-  const json = await res.json();
-  return json?.quoteResponse?.result ?? [];
+// Yahoo Finance authenticated batch quote via yahoo-finance2 (chunked so 1 invalid ticker never breaks the batch)
+async function fetchYahooBatchQuotes(symbols: string[]): Promise<any[]> {
+  const CHUNK_SIZE = 55;
+  const chunks: string[][] = [];
+  for (let i = 0; i < symbols.length; i += CHUNK_SIZE) {
+    chunks.push(symbols.slice(i, i + CHUNK_SIZE));
+  }
+
+  const allResults: any[] = [];
+  await Promise.allSettled(chunks.map(async (chunk) => {
+    try {
+      const res: any = await yahooFinance.quote(chunk);
+      if (Array.isArray(res)) {
+        for (const item of res) {
+          if (item && item.symbol) allResults.push(item);
+        }
+      } else if (res && res.symbol) {
+        allResults.push(res);
+      }
+    } catch {
+      // Fallback: fetch this chunk individually in parallel so 1 bad symbol doesn't drop 54 good ones
+      await Promise.allSettled(chunk.map(async (sym) => {
+        try {
+          const single: any = await yahooFinance.quote(sym);
+          if (single && single.symbol) allResults.push(single);
+        } catch {}
+      }));
+    }
+  }));
+
+  return allResults;
 }
 
-// Yahoo Finance v8 chart API fallback for a single symbol
+// Yahoo Finance v8 chart API fallback for a single symbol (accurate 1-day previousClose from 5d daily closes)
 async function fetchYahooV8Single(symbol: string): Promise<any | null> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=2d`;
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
   const res = await fetch(url, { headers: YAHOO_HEADERS });
   if (!res.ok) return null;
   const json = await res.json();
-  const meta = json?.chart?.result?.[0]?.meta;
+  const chartResult = json?.chart?.result?.[0];
+  const meta = chartResult?.meta;
   if (!meta) return null;
 
   const price = meta.regularMarketPrice;
-  const prevClose = meta.previousClose ?? meta.chartPreviousClose;
+  // Derive TRUE 1-day previous close: prefer meta.previousClose; otherwise second-to-last daily close (NEVER chartPreviousClose of a multi-day range!)
+  let prevClose: number | undefined = typeof meta.previousClose === "number" && meta.previousClose > 0 ? meta.previousClose : undefined;
+  if (prevClose == null) {
+    const rawCloses: any[] = chartResult?.indicators?.quote?.[0]?.close || [];
+    const validCloses = rawCloses.filter((c): c is number => typeof c === "number" && Number.isFinite(c) && c > 0);
+    if (validCloses.length >= 2) {
+      prevClose = validCloses[validCloses.length - 2];
+    } else if (typeof meta.chartPreviousClose === "number" && meta.chartPreviousClose > 0) {
+      prevClose = meta.chartPreviousClose;
+    }
+  }
   const changeVal = (price != null && prevClose != null) ? price - prevClose : 0;
   const changePct = (price != null && prevClose != null && prevClose > 0) ? ((price - prevClose) / prevClose) * 100 : 0;
 
@@ -153,7 +190,7 @@ async function fetchYahooV8Single(symbol: string): Promise<any | null> {
 // TradingView Scanner for live P/E (TTM), EPS (TTM), Price and Market Cap
 async function fetchTradingViewScanner(tickers: string[]): Promise<Record<string, { companyName?: string; dailyChangePct?: number; low52?: number; high52?: number; peRatio?: number; eps?: number; marketCap?: number; currentPrice?: number; dividend?: number; dividendYield?: number }>> {
   const result: Record<string, { companyName?: string; dailyChangePct?: number; low52?: number; high52?: number; peRatio?: number; eps?: number; marketCap?: number; currentPrice?: number; dividend?: number; dividendYield?: number }> = {};
-  
+
   const usTickers: string[] = [];
   const franceTickers: string[] = [];
   const germanyTickers: string[] = [];
@@ -161,28 +198,55 @@ async function fetchTradingViewScanner(tickers: string[]): Promise<Record<string
   const swissTickers: string[] = [];
   const ukTickers: string[] = [];
   const koreaTickers: string[] = [];
+  const netherlandsTickers: string[] = [];
+  const italyTickers: string[] = [];
+  const spainTickers: string[] = [];
+  const denmarkTickers: string[] = [];
+  const canadaTickers: string[] = [];
 
   for (const t of tickers) {
     const upper = cleanTickerInput(t);
-    if (upper.startsWith('EPA:')) franceTickers.push(upper.slice(4));
-    else if (upper.startsWith('ETR:') || upper.endsWith('.DE')) germanyTickers.push(upper.replace('ETR:', '').replace('.DE', ''));
-    else if (upper.startsWith('STO:')) swedenTickers.push(upper.slice(4));
-    else if (upper.startsWith('SWX:')) swissTickers.push(upper.slice(4));
-    else if (upper.startsWith('LON:') || upper === 'BRBY' || upper.endsWith('.L')) ukTickers.push(upper.replace('LON:', '').replace('.L', ''));
-    else if (upper.startsWith('KRX:') || upper.startsWith('KOSDAQ:') || upper.endsWith('.KS') || upper.endsWith('.KQ')) {
+    if (upper.startsWith('EPA:') || upper.endsWith('.PA') || upper === 'STMPA' || upper === 'VU') {
+      franceTickers.push(upper.replace('EPA:', '').replace('.PA', ''));
+    } else if (upper.startsWith('ETR:') || upper.endsWith('.DE')) {
+      germanyTickers.push(upper.replace('ETR:', '').replace('.DE', ''));
+    } else if (upper.startsWith('STO:') || upper.endsWith('.ST')) {
+      swedenTickers.push(upper.replace('STO:', '').replace('.ST', ''));
+    } else if (upper.startsWith('SWX:') || upper.endsWith('.SW')) {
+      swissTickers.push(upper.replace('SWX:', '').replace('.SW', ''));
+    } else if (upper.startsWith('LON:') || upper === 'BRBY' || upper.endsWith('.L')) {
+      ukTickers.push(upper.replace('LON:', '').replace('.L', ''));
+    } else if (upper.startsWith('AMS:') || upper.endsWith('.AS')) {
+      netherlandsTickers.push(upper.replace('AMS:', '').replace('.AS', ''));
+    } else if (upper.startsWith('BIT:') || upper.endsWith('.MI')) {
+      italyTickers.push(upper.replace('BIT:', '').replace('.MI', ''));
+    } else if (upper.startsWith('BME:') || upper.endsWith('.MC')) {
+      spainTickers.push(upper.replace('BME:', '').replace('.MC', ''));
+    } else if (upper.startsWith('CPH:') || upper.endsWith('.CO')) {
+      denmarkTickers.push(upper.replace('CPH:', '').replace('.CO', ''));
+    } else if (upper.startsWith('TSX:') || upper.endsWith('.TO')) {
+      canadaTickers.push(upper.replace('TSX:', '').replace('.TO', ''));
+    } else if (upper.startsWith('KRX:') || upper.startsWith('KOSDAQ:') || upper.endsWith('.KS') || upper.endsWith('.KQ')) {
       koreaTickers.push(upper.replace('KRX:', '').replace('KOSDAQ:', '').replace('.KS', '').replace('.KQ', ''));
+    } else if (!upper.includes(':') && !upper.startsWith('^') && !upper.includes('=') && !upper.endsWith('-USD')) {
+      // Include both plain US tickers (AAPL) and dotted US share classes (BRK.B, HEI.A, BF.B)
+      usTickers.push(upper);
     }
-    else if (!upper.includes(':') && !upper.includes('.')) usTickers.push(upper);
   }
 
   const marketScanners: { market: string; list: string[]; prefix: string }[] = [
-    { market: 'america', list: usTickers, prefix: '' },
-    { market: 'france', list: franceTickers, prefix: 'EPA:' },
-    { market: 'germany', list: germanyTickers, prefix: 'ETR:' },
-    { market: 'sweden', list: swedenTickers, prefix: 'STO:' },
-    { market: 'switzerland', list: swissTickers, prefix: 'SWX:' },
-    { market: 'uk', list: ukTickers, prefix: '' },
-    { market: 'korea', list: koreaTickers, prefix: 'KRX:' }
+    { market: 'america', list: [...new Set(usTickers)], prefix: '' },
+    { market: 'france', list: [...new Set(franceTickers)], prefix: 'EPA:' },
+    { market: 'germany', list: [...new Set(germanyTickers)], prefix: 'ETR:' },
+    { market: 'sweden', list: [...new Set(swedenTickers)], prefix: 'STO:' },
+    { market: 'switzerland', list: [...new Set(swissTickers)], prefix: 'SWX:' },
+    { market: 'uk', list: [...new Set(ukTickers)], prefix: '' },
+    { market: 'netherlands', list: [...new Set(netherlandsTickers)], prefix: 'AMS:' },
+    { market: 'italy', list: [...new Set(italyTickers)], prefix: 'BIT:' },
+    { market: 'spain', list: [...new Set(spainTickers)], prefix: 'BME:' },
+    { market: 'denmark', list: [...new Set(denmarkTickers)], prefix: 'CPH:' },
+    { market: 'canada', list: [...new Set(canadaTickers)], prefix: 'TSX:' },
+    { market: 'korea', list: [...new Set(koreaTickers)], prefix: 'KRX:' }
   ];
 
   await Promise.allSettled(marketScanners.map(async ({ market, list, prefix }) => {
@@ -193,6 +257,8 @@ async function fetchTradingViewScanner(tickers: string[]): Promise<Record<string
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           filter: [{ left: 'name', operation: 'in_range', right: list }],
+          sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' },
+          range: [0, Math.max(500, list.length * 4)],
           columns: [
             'name',
             'close',
@@ -225,7 +291,14 @@ async function fetchTradingViewScanner(tickers: string[]): Promise<Record<string
           const low52 = row.d?.[10];
           const high52 = row.d?.[11];
           if (name) {
-            const divRate = (typeof divFq === 'number' && divFq > 0) ? divFq : ((typeof divFy === 'number' && divFy > 0) ? (divFy / 4) : undefined);
+            const fullKey = prefix ? prefix + name : name;
+            // Because rows are sorted by market_cap_basic desc, preserve primary listing (highest market cap) and never overwrite it with OTC/secondary rows
+            if (result[fullKey]?.marketCap && (!mcap || mcap <= result[fullKey].marketCap!)) {
+              continue;
+            }
+            const divRate = (typeof divFy === 'number' && divFy > 0)
+              ? divFy
+              : ((typeof divFq === 'number' && divFq > 0) ? (divFq * 4) : undefined);
             const item = {
               companyName: typeof desc === 'string' && desc.trim() ? desc.trim() : undefined,
               currentPrice: typeof close === 'number' && close > 0 ? parseFloat(close.toFixed(2)) : undefined,
@@ -238,10 +311,19 @@ async function fetchTradingViewScanner(tickers: string[]): Promise<Record<string
               dividend: divRate !== undefined ? parseFloat(divRate.toFixed(2)) : undefined,
               dividendYield: typeof divYield === 'number' && divYield > 0 ? parseFloat(divYield.toFixed(2)) : undefined
             };
-            const fullKey = prefix ? prefix + name : name;
             result[fullKey] = item;
             if (prefix === 'ETR:') {
               result[`${name}.DE`] = item;
+            }
+            if (prefix === 'EPA:') {
+              result[`${name}.PA`] = item;
+              if (!result[name]) result[name] = item;
+            }
+            if (prefix === 'SWX:') {
+              result[`${name}.SW`] = item;
+            }
+            if (prefix === 'AMS:') {
+              result[`${name}.AS`] = item;
             }
             if (prefix === 'KRX:') {
               result[`KOSDAQ:${name}`] = item;
@@ -291,7 +373,7 @@ function buildResult(q: any) {
     high52: q.fiftyTwoWeekHigh != null ? parseFloat((q.fiftyTwoWeekHigh / div).toFixed(2)) : undefined,
     peRatio: pe != null ? parseFloat(pe.toFixed(2)) : undefined,
     eps: eps != null ? parseFloat(eps.toFixed(2)) : undefined,
-    marketCap: q.marketCap || undefined,
+    marketCap: q.marketCap || q.netAssets || undefined,
     sector: q.sector || q.industry || undefined,
     dividend: q.dividendRate ?? q.trailingAnnualDividendRate,
     dividendYield: q.dividendYield ?? q.trailingAnnualDividendYield,
@@ -6184,12 +6266,12 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
     }
     const yahooTickers = [...new Set(Object.values(originalToYahoo))];
 
-    // --- Step 1: Yahoo Finance v7 batch fetch ---
+    // --- Step 1: Authenticated Yahoo Finance batch fetch via yahoo-finance2 (exact price, 1D change, marketCap, P/E, EPS) ---
     let rawQuotes: any[] = [];
     try {
-      rawQuotes = await fetchYahooV7(yahooTickers);
+      rawQuotes = await fetchYahooBatchQuotes(yahooTickers);
     } catch (e: any) {
-      console.warn("Yahoo v7 batch failed:", e.message);
+      console.warn("Yahoo batch fetch failed:", e?.message);
     }
 
     const results: Record<string, any> = {};
@@ -6209,39 +6291,45 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       }
     }
 
-    // --- Step 2: v8 fallback for any still-missing tickers (like SXR8.DE, VHYL, XNAS) ---
+    // --- Step 2: Deterministic sequential v8 fallback ONLY for still-missing tickers (NEVER race US stocks against .DE/.AS ETP trackers!) ---
     const missing = tickers.filter(t => !results[t] || !results[t].currentPrice);
     if (missing.length > 0) {
       await Promise.allSettled(missing.map(async (t) => {
         const baseSym = t.split('.')[0].split(':')[1] || t.split('.')[0];
-        const candidates = [
-          originalToYahoo[t],
-          t,
-          `${baseSym}.DE`,
-          `${baseSym}.AS`,
-          t === 'VHYL' || t === 'VHYL.DE' ? 'VGWD.DE' : null
-        ].filter((c): c is string => Boolean(c));
+        const mapped = originalToYahoo[t];
+        const isExplicitEuro = Boolean(PLAIN_EUROPEAN_MAP[t]) || t.includes(':') || /\.(DE|AS|PA|L|MI|SW|ST|CO|MC|BR)$/i.test(t);
+        const candidates = isExplicitEuro
+          ? [
+              mapped,
+              t,
+              `${baseSym}.DE`,
+              `${baseSym}.AS`,
+              `${baseSym}.PA`,
+              t === 'VHYL' || t === 'VHYL.DE' ? 'VGWD.DE' : null
+            ].filter((c): c is string => Boolean(c))
+          : [mapped, t].filter((c): c is string => Boolean(c));
 
         const uniqueCandidates = [...new Set(candidates)];
-        const fetchCandidate = async (candidate: string) => {
-          const q = await fetchYahooV8Single(candidate);
-          if (q && q.regularMarketPrice != null) {
-            const built = buildResult({ ...q, symbol: candidate });
-            if (built) return { built, candidate };
-          }
-          throw new Error("Invalid candidate");
-        };
-
-        try {
-          const success = await Promise.any(uniqueCandidates.map(c => fetchCandidate(c)));
-          if (success) {
-            const { built } = success;
-            results[t] = built;
-            if (!results[baseSym]) {
-              results[baseSym] = built;
+        for (const candidate of uniqueCandidates) {
+          try {
+            const q = await fetchYahooV8Single(candidate);
+            if (q && q.regularMarketPrice != null && q.regularMarketPrice > 0) {
+              const nameStr = String(q.longName || '');
+              // Guard: never substitute a Leverage Shares / 1x Tracker ETP for a plain US stock
+              if (!isExplicitEuro && /Leverage Shares|LS 1x|Tracker ETP/i.test(nameStr)) {
+                continue;
+              }
+              const built = buildResult({ ...q, symbol: candidate });
+              if (built) {
+                results[t] = built;
+                if (!results[baseSym]) {
+                  results[baseSym] = built;
+                }
+                break;
+              }
             }
-          }
-        } catch {}
+          } catch {}
+        }
       }));
     }
 
@@ -6302,6 +6390,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           if (results[baseSym] && !t.includes(':')) {
             if (tv.peRatio !== undefined && results[baseSym].peRatio == null) results[baseSym].peRatio = tv.peRatio;
             if (tv.eps !== undefined && results[baseSym].eps == null) results[baseSym].eps = tv.eps;
+            if (tv.marketCap !== undefined && !results[baseSym].marketCap) results[baseSym].marketCap = tv.marketCap;
             if (tv.dividend !== undefined && results[baseSym].dividend == null) results[baseSym].dividend = tv.dividend;
             if (tv.dividendYield !== undefined && results[baseSym].dividendYield == null) results[baseSym].dividendYield = tv.dividendYield;
             if (tv.currentPrice !== undefined && tv.currentPrice > 0 && (!results[baseSym].currentPrice || results[baseSym].currentPrice <= 0)) {
@@ -6314,7 +6403,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       console.warn("TradingView scanner merge failed:", e?.message);
     }
 
-    return res.json({ quotes: results, source: "vercel-yahoo+tv-scanner+finnhub", count: Object.keys(results).length });
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+    return res.json({ quotes: results, source: "vercel-yahoo2+tv-scanner+finnhub", count: Object.keys(results).length });
 
   } catch (err: any) {
     console.error("API handler error:", err.message);

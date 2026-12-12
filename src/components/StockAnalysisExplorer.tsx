@@ -348,7 +348,7 @@ export default function StockAnalysisExplorer({
     setIsLoading(true);
     setError(null);
 
-    fetch(`/api/stock-analysis-details?symbol=${encodeURIComponent(tickerToFetch)}`)
+    fetch(`/api/stock-analysis-details?symbol=${encodeURIComponent(tickerToFetch)}`, { cache: 'no-store' })
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();

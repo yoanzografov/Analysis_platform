@@ -697,6 +697,11 @@ export default function App() {
     'BRK A': 'BRK-A',
     'BF.B': 'BF-B',
     'BF.A': 'BF-A',
+    'HEI.A': 'HEI-A',
+    'STMPA': 'STMPA.PA',
+    'SWX:ROG': 'ROG.SW',
+    'BRBY': 'BRBY.L',
+    'VU': 'VU.PA',
     'XNAS': 'XNAS.DE',
     'XNAS.DE': 'XNAS.DE',
     'VHYL': 'VHYL.AS',
@@ -751,13 +756,17 @@ export default function App() {
 
       const data = await response.json();
       if (data && data.quotes) {
-        // Also update portfolioPrices for all fetched quotes
-        const newPrices: Record<string, { currentPrice: number; dailyChangePct: number; companyName?: string }> = {};
+        // Also update portfolioPrices for all fetched quotes (preserve currency and reject ETP substitutions)
+        const newPrices: Record<string, { currentPrice: number; dailyChangePct: number; companyName?: string; currency?: string }> = {};
         for (const [sym, quote] of Object.entries(data.quotes) as [string, any][]) {
+          if (!quote || typeof quote.currentPrice !== 'number' || quote.currentPrice <= 0) continue;
+          const qName = String(quote.companyName || '');
+          if (/Leverage Shares|LS 1x|Tracker ETP/i.test(qName)) continue;
           newPrices[sym.trim().toUpperCase()] = {
             currentPrice: quote.currentPrice,
             dailyChangePct: quote.dailyChangePct || 0,
-            companyName: quote.companyName
+            companyName: quote.companyName,
+            currency: quote.currency
           };
         }
         setPortfolioPrices(prev => ({ ...prev, ...newPrices }));
@@ -770,15 +779,17 @@ export default function App() {
             const sym = stock.ticker.trim().toUpperCase();
             const mappedSym = TICKER_YAHOO_MAP[sym] || (sym.startsWith('KRX:') ? `${sym.slice(4)}.KS` : sym.startsWith('KOSDAQ:') ? `${sym.slice(7)}.KQ` : sym);
             const baseSym = sym.split('.')[0].split(':')[1] || sym.split('.')[0];
-            const quote = data.quotes[sym] || data.quotes[mappedSym] || (data.quotes[baseSym] && !data.quotes[baseSym]?.companyName?.includes('ETP') ? data.quotes[baseSym] : undefined);
-            if (quote) {
+            const rawQuote = data.quotes[sym] || data.quotes[mappedSym] || (data.quotes[baseSym] && !data.quotes[baseSym]?.companyName?.includes('ETP') ? data.quotes[baseSym] : undefined);
+            const isEtpSub = rawQuote?.companyName && /Leverage Shares|LS 1x|Tracker ETP/i.test(rawQuote.companyName) && !(stock.companyName && /ETP|Tracker/i.test(stock.companyName));
+            const quote = isEtpSub ? undefined : rawQuote;
+            if (quote && typeof quote.currentPrice === 'number' && quote.currentPrice > 0) {
               const nextPrice = quote.currentPrice;
               let difference = stock.difference;
               if (stock.fairPrice !== null && nextPrice > 0) {
                 difference = calculateDifference(nextPrice, stock.fairPrice);
               }
-              const l52 = quote ? (quote.low52 !== undefined ? quote.low52 : stock.low52) : stock.low52;
-              const h52 = quote ? (quote.high52 !== undefined ? quote.high52 : stock.high52) : stock.high52;
+              const l52 = (typeof quote.low52 === 'number' && quote.low52 > 0) ? quote.low52 : stock.low52;
+              const h52 = (typeof quote.high52 === 'number' && quote.high52 > 0) ? quote.high52 : stock.high52;
               
               const buySell = calculateBuySellStatus(nextPrice, stock.fairPrice, buyThresholdRef.current, sellThresholdRef.current);
               const signal = calculateSignalStatus(nextPrice, l52, h52, signalThresholdRef.current);
@@ -801,15 +812,16 @@ export default function App() {
                 ...stock,
                 currentPrice: nextPrice,
                 companyName: finalCompanyName,
-                dailyChangePct: quote.dailyChangePct,
-                low52: quote.low52 !== undefined ? quote.low52 : stock.low52,
-                high52: quote.high52 !== undefined ? quote.high52 : stock.high52,
-                peRatio: quote.peRatio !== undefined ? quote.peRatio : stock.peRatio,
-                eps: quote.eps !== undefined ? quote.eps : stock.eps,
-                marketCap: quote.marketCap !== undefined ? quote.marketCap : stock.marketCap,
-                dividend: quote.dividend !== undefined 
-                  ? quote.dividend.toString() 
+                dailyChangePct: typeof quote.dailyChangePct === 'number' ? quote.dailyChangePct : stock.dailyChangePct,
+                low52: l52,
+                high52: h52,
+                peRatio: (typeof quote.peRatio === 'number' && quote.peRatio > 0) ? quote.peRatio : stock.peRatio,
+                eps: typeof quote.eps === 'number' ? quote.eps : stock.eps,
+                marketCap: (typeof quote.marketCap === 'number' && quote.marketCap > 0) ? quote.marketCap : stock.marketCap,
+                dividend: quote.dividend !== undefined && quote.dividend !== null
+                  ? quote.dividend.toString()
                   : stock.dividend,
+                dividendYield: typeof quote.dividendYield === 'number' ? quote.dividendYield : stock.dividendYield,
                 difference,
                 buySell,
                 signal,
