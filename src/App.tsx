@@ -505,13 +505,29 @@ export default function App() {
     } catch (e) {}
   }, [cashBalance]);
 
-  const [baseCurrency, setBaseCurrency] = useState<DisplayCurrency>(() => {
+  const [baseCurrency, setBaseCurrency] = useState<'EUR' | 'USD'>(() => {
     try {
-      const saved = localStorage.getItem('user_portfolio_base_currency') as DisplayCurrency;
+      const saved = localStorage.getItem('user_portfolio_base_currency');
+      if (saved === 'EUR' || saved === 'USD') return saved;
+    } catch (e) {}
+    return 'EUR';
+  });
+
+  // Independent display currency for MarketSummaryWidgets, Interactive Table & Stocks
+  // Default 'AUTO' = native currency (US stocks in USD $, European stocks in EUR €, UK in GBP £, Swiss in CHF, Swedish in SEK)
+  const [stockDisplayCurrency, setStockDisplayCurrency] = useState<DisplayCurrency>(() => {
+    try {
+      const saved = localStorage.getItem('stock_display_currency') as DisplayCurrency;
       if (['AUTO', 'EUR', 'USD', 'CNY', 'GBP'].includes(saved)) return saved;
     } catch (e) {}
     return 'AUTO';
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('stock_display_currency', stockDisplayCurrency);
+    } catch (e) {}
+  }, [stockDisplayCurrency]);
 
   const [fxRates, setFxRates] = useState<FxRates>(DEFAULT_FX_RATES);
 
@@ -1218,8 +1234,7 @@ export default function App() {
           setCashBalance(incomingCash);
         }
 
-        const validCurrencies: DisplayCurrency[] = ['AUTO', 'EUR', 'USD', 'CNY', 'GBP'];
-        const incomingBaseCurr: DisplayCurrency = validCurrencies.includes(data.baseCurrency) ? data.baseCurrency : 'EUR';
+        const incomingBaseCurr: 'EUR' | 'USD' = (data.baseCurrency === 'EUR' || data.baseCurrency === 'USD') ? data.baseCurrency : 'EUR';
         const currStr = JSON.stringify(incomingBaseCurr);
         if (isFirstLoad || lastSyncedFieldsRef.current.baseCurrency !== currStr) {
           lastSyncedFieldsRef.current.baseCurrency = currStr;
@@ -1260,7 +1275,7 @@ export default function App() {
         const emptyDividends: PortfolioDividendRecord[] = [];
         const emptyAlerts: PriceAlert[] = [];
         const initialCash = 0;
-        const initialBaseCurr: DisplayCurrency = 'EUR';
+        const initialBaseCurr: 'EUR' | 'USD' = 'EUR';
         const initialDeleted: string[] = [];
         const initialSettings = { buyThreshold: 10, sellThreshold: 10 };
 
@@ -2786,7 +2801,7 @@ export default function App() {
             stocks={stocks}
             activeFilter={activeFilter}
             onSetActiveFilter={setActiveFilter}
-            displayCurrency={baseCurrency}
+            displayCurrency={stockDisplayCurrency}
             fxRates={fxRates}
           />
 
@@ -2849,7 +2864,7 @@ export default function App() {
           buyThreshold={buyThreshold}
           sellThreshold={sellThreshold}
           signalThreshold={signalThreshold}
-          displayCurrency={baseCurrency}
+          displayCurrency={stockDisplayCurrency}
           fxRates={fxRates}
           onAddStock={(newStock) => {
             // Smart extraction in case someone passed "Samsung Electronics Co., Ltd. (KRX:005930)"
@@ -3027,8 +3042,8 @@ export default function App() {
               key={currentTargetStock.ticker}
               stock={currentTargetStock}
               className=""
-              displayCurrency={baseCurrency}
-              onChangeDisplayCurrency={setBaseCurrency}
+              displayCurrency={stockDisplayCurrency}
+              onChangeDisplayCurrency={setStockDisplayCurrency}
               eurUsdRate={eurUsdRate}
               fxRates={fxRates}
             />

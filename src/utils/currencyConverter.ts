@@ -10,6 +10,8 @@ export interface FxRates {
   GBP_USD: number; // 1 GBP = X USD (e.g. 1.27)
   USD_HKD: number; // 1 USD = X HKD (e.g. 7.78)
   USD_JPY: number; // 1 USD = X JPY (e.g. 154.5)
+  USD_CHF?: number; // 1 USD = X CHF (e.g. 0.88)
+  USD_SEK?: number; // 1 USD = X SEK (e.g. 10.6)
 }
 
 export const DEFAULT_FX_RATES: FxRates = {
@@ -18,6 +20,8 @@ export const DEFAULT_FX_RATES: FxRates = {
   GBP_USD: 1.27,
   USD_HKD: 7.78,
   USD_JPY: 154.5,
+  USD_CHF: 0.88,
+  USD_SEK: 10.6,
 };
 
 let cachedLiveFxRates: FxRates = { ...DEFAULT_FX_RATES };
@@ -27,7 +31,7 @@ let cachedLiveFxRates: FxRates = { ...DEFAULT_FX_RATES };
  */
 export async function fetchLiveFxRates(): Promise<FxRates> {
   try {
-    const res = await fetch('/api/stock-quotes?symbols=EURUSD=X,USDCNY=X,GBPUSD=X,USDHKD=X,USDJPY=X');
+    const res = await fetch('/api/stock-quotes?symbols=EURUSD=X,USDCNY=X,GBPUSD=X,USDHKD=X,USDJPY=X,USDCHF=X,USDSEK=X', { cache: 'no-store' });
     if (!res.ok) return cachedLiveFxRates;
     const data = await res.json();
     const q = data?.quotes || {};
@@ -37,6 +41,8 @@ export async function fetchLiveFxRates(): Promise<FxRates> {
     const gbpUsd = q['GBPUSD=X']?.currentPrice;
     const usdHkd = q['USDHKD=X']?.currentPrice;
     const usdJpy = q['USDJPY=X']?.currentPrice;
+    const usdChf = q['USDCHF=X']?.currentPrice;
+    const usdSek = q['USDSEK=X']?.currentPrice;
 
     cachedLiveFxRates = {
       EUR_USD: typeof eurUsd === 'number' && eurUsd > 0.5 ? eurUsd : cachedLiveFxRates.EUR_USD,
@@ -44,6 +50,8 @@ export async function fetchLiveFxRates(): Promise<FxRates> {
       GBP_USD: typeof gbpUsd === 'number' && gbpUsd > 0.7 ? gbpUsd : cachedLiveFxRates.GBP_USD,
       USD_HKD: typeof usdHkd === 'number' && usdHkd > 5.0 ? usdHkd : cachedLiveFxRates.USD_HKD,
       USD_JPY: typeof usdJpy === 'number' && usdJpy > 80.0 ? usdJpy : cachedLiveFxRates.USD_JPY,
+      USD_CHF: typeof usdChf === 'number' && usdChf > 0.5 ? usdChf : cachedLiveFxRates.USD_CHF,
+      USD_SEK: typeof usdSek === 'number' && usdSek > 5.0 ? usdSek : cachedLiveFxRates.USD_SEK,
     };
   } catch (e) {
     console.warn('Using fallback FX rates:', e);
@@ -76,6 +84,9 @@ export function getStockNativeCurrency(stock?: { ticker?: string; currency?: str
     if (c === 'HKD') return 'HKD';
     if (c === 'JPY') return 'JPY';
     if (c === 'CHF') return 'CHF';
+    if (c === 'SEK') return 'SEK';
+    if (c === 'DKK') return 'DKK';
+    if (c === 'NOK') return 'NOK';
   }
 
   const ticker = (stock.ticker || '').trim().toUpperCase();
@@ -94,20 +105,36 @@ export function getStockNativeCurrency(stock?: { ticker?: string; currency?: str
     return 'HKD';
   }
 
-  // 4. European exchanges (Germany, France, Netherlands, Spain, Italy, Austria, Belgium, Finland, Portugal, Bulgaria)
+  // 4a. Swiss & Nordic non-EUR European exchanges
+  if (ticker.endsWith('.SW') || ticker.startsWith('SWX:')) {
+    return 'CHF';
+  }
+  if (ticker.endsWith('.ST') || ticker.startsWith('STO:')) {
+    return 'SEK';
+  }
+  if (ticker.endsWith('.CO') || ticker.startsWith('CPH:')) {
+    return 'DKK';
+  }
+  if (ticker.endsWith('.OL') || ticker.startsWith('OSL:')) {
+    return 'NOK';
+  }
+
+  // 4b. Eurozone exchanges & EUR-denominated plain tickers/ETFs
   if (
-    ticker.endsWith('.DE') || ticker.endsWith('.F') || ticker.endsWith('.PA') || 
-    ticker.endsWith('.AS') || ticker.endsWith('.MC') || ticker.endsWith('.MI') || 
-    ticker.endsWith('.VI') || ticker.endsWith('.BR') || ticker.endsWith('.HE') || 
-    ticker.endsWith('.LS') || ticker.endsWith('.SO') || ticker.endsWith('.ST') ||
-    ticker.endsWith('.CO') || ticker.startsWith('ETR:') || ticker.startsWith('EPA:') ||
-    ticker.startsWith('AMS:') || ticker.startsWith('BME:') || ticker.startsWith('BIT:')
+    ticker.endsWith('.DE') || ticker.endsWith('.F') || ticker.endsWith('.PA') ||
+    ticker.endsWith('.AS') || ticker.endsWith('.MC') || ticker.endsWith('.MI') ||
+    ticker.endsWith('.VI') || ticker.endsWith('.BR') || ticker.endsWith('.HE') ||
+    ticker.endsWith('.LS') || ticker.endsWith('.SO') ||
+    ticker.startsWith('ETR:') || ticker.startsWith('EPA:') ||
+    ticker.startsWith('AMS:') || ticker.startsWith('BME:') || ticker.startsWith('BIT:') ||
+    ticker.startsWith('EBR:') ||
+    ['STMPA', 'VU', 'SXR8', 'JGPI', 'VHYL', 'XNAS', 'EUNL', 'VWCE', 'QDVE', 'IS3N', 'VGWD', '4GLD', 'MEUD'].includes(ticker)
   ) {
     return 'EUR';
   }
 
   // 5. UK exchanges (London)
-  if (ticker.endsWith('.L') || ticker.endsWith('.LON') || ticker.startsWith('LON:')) {
+  if (ticker.endsWith('.L') || ticker.endsWith('.LON') || ticker.startsWith('LON:') || ticker === 'BRBY') {
     return 'GBP';
   }
 
@@ -139,7 +166,8 @@ export function getCurrencySymbol(curr: DisplayCurrency | string = 'EUR'): strin
   if (c === 'GBP' || c === 'GBX') return '£';
   if (c === 'HKD') return 'HK$';
   if (c === 'JPY') return '¥';
-  if (c === 'CHF') return 'CHF';
+  if (c === 'CHF') return 'CHF ';
+  if (c === 'SEK' || c === 'DKK' || c === 'NOK') return 'kr ';
   if (c === 'AUTO') return '🌐';
   return '$';
 }
@@ -181,6 +209,10 @@ export function convertCurrency(
     valInUsd = val / rates.USD_HKD;
   } else if (from === 'JPY') {
     valInUsd = val / rates.USD_JPY;
+  } else if (from === 'CHF') {
+    valInUsd = val / (rates.USD_CHF || 0.88);
+  } else if (from === 'SEK') {
+    valInUsd = val / (rates.USD_SEK || 10.6);
   }
 
   // 2. Convert USD to target currency
