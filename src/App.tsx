@@ -699,7 +699,7 @@ export default function App() {
     'BF.A': 'BF-A',
     'HEI.A': 'HEI-A',
     'STMPA': 'STMPA.PA',
-    'SWX:ROG': 'ROG.SW',
+    'SWX:ROG': 'RO.SW',
     'BRBY': 'BRBY.L',
     'VU': 'VU.PA',
     'XNAS': 'XNAS.DE',
@@ -812,6 +812,7 @@ export default function App() {
                 ...stock,
                 currentPrice: nextPrice,
                 companyName: finalCompanyName,
+                currency: quote.currency || stock.currency,
                 dailyChangePct: typeof quote.dailyChangePct === 'number' ? quote.dailyChangePct : stock.dailyChangePct,
                 low52: l52,
                 high52: h52,
@@ -3084,6 +3085,7 @@ export default function App() {
         onUpdateCash={(newCash) => setCashBalance(newCash)}
         onSetBaseCurrency={(newCurr) => setBaseCurrency(newCurr)}
         portfolioPrices={portfolioPrices}
+        fxRates={fxRates}
       />
     </div>
 

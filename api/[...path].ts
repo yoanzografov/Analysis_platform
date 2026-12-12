@@ -104,6 +104,7 @@ function toYahooSymbol(ticker: string): string {
     return raw.replace(/\./g, "-");
   }
   if (prefix === "ETR" && (raw === "DHL" || raw === "DPW")) return "DHL.DE";
+  if (prefix === "SWX" && raw === "ROG") return "RO.SW";
   if (EXCHANGE_MAP[prefix]) return raw + EXCHANGE_MAP[prefix];
   return raw.replace(/\./g, "-");
 }
@@ -5285,6 +5286,9 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
   if (prefix === 'ETR' && baseSymbol === 'DHL') {
     yahooSym = 'DPW.DE';
   }
+  if (prefix === 'SWX' && baseSymbol === 'ROG') {
+    yahooSym = 'RO.SW';
+  }
 
   if (rawTicker.endsWith('.SO') || rawTicker.includes(':SO') || prefix === 'BUL' || prefix === 'BSE' || market === 'bulgaria') {
     isBulgarian = true;
@@ -5343,9 +5347,9 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         parsed.baseSymbol,
         rawTicker
       ])).filter(Boolean);
-      const marketsToTry = parsed.isEuropean 
+      const marketsToTry = parsed.isEuropean
         ? [parsed.market, 'germany', 'france', 'netherlands', 'spain', 'italy', 'uk']
-        : (parsed.market === 'america' ? ['america', 'germany', 'uk'] : [parsed.market, 'america']);
+        : (parsed.market === 'america' ? ['america'] : [parsed.market, 'america']);
 
       for (const m of marketsToTry) {
         try {
@@ -5360,6 +5364,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
             signal: AbortSignal.timeout(3500),
             body: JSON.stringify({
               filter: [{ left: "name", operation: "in_range", right: searchNames }],
+              sort: { sortBy: "market_cap_basic", sortOrder: "desc" },
+              range: [0, 10],
               columns: tvColumns
             })
           });
@@ -5523,27 +5529,29 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
       let currentPrice = (fhQuote?.c && fhQuote.c > 0)
         ? fhQuote.c
-        : (yfQPrice ?? tv?.close ?? (fhMetrics?.['52WeekHigh'] && fhMetrics?.['52WeekLow'] ? (fhMetrics['52WeekHigh'] + fhMetrics['52WeekLow']) / 2 : 100));
+        : (yfQPrice ?? tv?.close ?? (fhMetrics?.['52WeekHigh'] && fhMetrics?.['52WeekLow'] ? (fhMetrics['52WeekHigh'] + fhMetrics['52WeekLow']) / 2 : 0));
 
       let prevClose = (fhQuote?.pc && fhQuote.pc > 0)
         ? fhQuote.pc
-        : (yfQPrev ?? (tv?.change != null ? (currentPrice / (1 + (tv.change / 100))) : currentPrice));
+        : (yfQPrev ?? (tv?.change != null && currentPrice > 0 ? (currentPrice / (1 + (tv.change / 100))) : currentPrice));
 
       let dailyChangePct = fhQuote?.dp != null
         ? fhQuote.dp
-        : (yfQChangePct ?? tv?.change ?? (prevClose > 0 ? ((currentPrice - prevClose) / prevClose) * 100 : 0));
+        : (yfQChangePct ?? tv?.change ?? (prevClose > 0 && currentPrice > 0 ? ((currentPrice - prevClose) / prevClose) * 100 : 0));
 
       let dailyChangeAmount = fhQuote?.d != null
         ? fhQuote.d
         : ((tv?.change != null || yfQChangePct != null) ? (currentPrice - prevClose) : 0);
 
       let dayOpen = (fhQuote?.o && fhQuote.o > 0) ? fhQuote.o : (tv?.open ?? yfQuote?.regularMarketOpen ?? prevClose);
-      let dayHigh = (fhQuote?.h && fhQuote.h > 0) ? fhQuote.h : (tv?.high ?? yfQuote?.regularMarketDayHigh ?? (currentPrice * 1.015));
-      let dayLow = (fhQuote?.l && fhQuote.l > 0) ? fhQuote.l : (tv?.low ?? yfQuote?.regularMarketDayLow ?? (currentPrice * 0.985));
+      let dayHigh = (fhQuote?.h && fhQuote.h > 0) ? fhQuote.h : (tv?.high ?? yfQuote?.regularMarketDayHigh ?? currentPrice);
+      let dayLow = (fhQuote?.l && fhQuote.l > 0) ? fhQuote.l : (tv?.low ?? yfQuote?.regularMarketDayLow ?? currentPrice);
 
-      const rawQuoteCurrency = (tv?.currency && tv.currency !== 'USD')
-        ? tv.currency
-        : (yfQuote?.currency || parsed.currency || fhProfile?.currency || 'USD');
+      const rawQuoteCurrency = yfQuote?.currency
+        || ((tv?.currency && tv.currency !== 'USD') ? tv.currency : undefined)
+        || parsed.currency
+        || fhProfile?.currency
+        || 'USD';
       let finalCurrency = rawQuoteCurrency;
       if (parsed.isBulgarian) {
         finalCurrency = 'EUR';
@@ -5678,7 +5686,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           ? yfSummary.summaryDetail.marketCap
           : (tv?.marketCap && tv.marketCap > 0
             ? tv.marketCap
-            : (fhProfile?.marketCapitalization ? fhProfile.marketCapitalization * 1e6 : (currentPrice * (tv?.sharesOut || 500000000)))));
+            : (fhProfile?.marketCapitalization ? fhProfile.marketCapitalization * 1e6 : 0)));
 
       const yfFD0 = yfSummary?.financialData;
       const yfSD0 = yfSummary?.summaryDetail;
@@ -5740,11 +5748,15 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let divRate = tv?.dps ?? fhMetrics?.dividendPerShareTTM ?? (typeof yfSD0?.dividendRate === 'number' ? yfSD0.dividendRate : (divYield && currentPrice ? (currentPrice * (divYield / 100)) : null));
       const payoutRatio: number | null = (typeof yfSD0?.payoutRatio === 'number' ? yfSD0.payoutRatio * 100 : null) ?? fhMetrics?.payoutRatioTTM ?? (peVal && divYield ? peVal * divYield : null);
 
-      // Target prices & ratings (strictly from real Yahoo Finance / Finnhub / TradingView, zero fabricated estimates)
-      let targetMean: number | null = (typeof yfFD0?.targetMeanPrice === 'number' ? yfFD0.targetMeanPrice : null) ?? tv?.targetMean ?? null;
-      let targetLow: number | null = (typeof yfFD0?.targetLowPrice === 'number' ? yfFD0.targetLowPrice : null) ?? tv?.targetLow ?? null;
-      let targetHigh: number | null = (typeof yfFD0?.targetHighPrice === 'number' ? yfFD0.targetHighPrice : null) ?? tv?.targetHigh ?? null;
-      let targetMedian: number | null = (typeof yfFD0?.targetMedianPrice === 'number' ? yfFD0.targetMedianPrice : null) ?? tv?.targetMedian ?? targetMean;
+      // Target prices & ratings (strictly from real Yahoo Finance / Finnhub / TradingView, properly scaled for GBp pence)
+      const scaleQuotePrice = (v: any): number | null => {
+        if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return null;
+        return parseFloat((v / penceDivisor).toFixed(2));
+      };
+      let targetMean: number | null = scaleQuotePrice(yfFD0?.targetMeanPrice) ?? scaleQuotePrice(tv?.targetMean) ?? null;
+      let targetLow: number | null = scaleQuotePrice(yfFD0?.targetLowPrice) ?? scaleQuotePrice(tv?.targetLow) ?? null;
+      let targetHigh: number | null = scaleQuotePrice(yfFD0?.targetHighPrice) ?? scaleQuotePrice(tv?.targetHigh) ?? null;
+      let targetMedian: number | null = scaleQuotePrice(yfFD0?.targetMedianPrice) ?? scaleQuotePrice(tv?.targetMedian) ?? targetMean;
       let upsidePercent: number | null = (targetMean != null && currentPrice > 0) ? parseFloat((((targetMean - currentPrice) / currentPrice) * 100).toFixed(2)) : null;
 
       const yfRecTrend = Array.isArray(yfSummary?.recommendationTrend?.trend) ? yfSummary.recommendationTrend.trend[0] : null;
@@ -6027,8 +6039,12 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         1
       );
       const realBeta = roundOrNull(yfSD?.beta ?? yfKS?.beta ?? tv?.beta ?? fhMetrics?.beta);
-      const realWeek52Low = roundOrNull(yfSD?.fiftyTwoWeekLow ?? tv?.low52 ?? fhMetrics?.['52WeekLow']);
-      const realWeek52High = roundOrNull(yfSD?.fiftyTwoWeekHigh ?? tv?.high52 ?? fhMetrics?.['52WeekHigh']);
+      const scale52w = (v: any): number | null => {
+        if (v == null || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return null;
+        return parseFloat((v / penceDivisor).toFixed(2));
+      };
+      const realWeek52Low = scale52w(yfSD?.fiftyTwoWeekLow) ?? scale52w(yfQuote?.fiftyTwoWeekLow) ?? scale52w(tv?.low52) ?? roundOrNull(fhMetrics?.['52WeekLow']);
+      const realWeek52High = scale52w(yfSD?.fiftyTwoWeekHigh) ?? scale52w(yfQuote?.fiftyTwoWeekHigh) ?? scale52w(tv?.high52) ?? roundOrNull(fhMetrics?.['52WeekHigh']);
 
       const data = {
         ticker: cleanTicker,
@@ -6167,8 +6183,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
             yfKS?.['52WeekChange'] != null ? yfKS['52WeekChange'] * 100 : tv?.perf1Y,
             1
           ),
-          movingAvg50: roundOrNull(yfSD?.fiftyDayAverage),
-          movingAvg200: roundOrNull(yfSD?.twoHundredDayAverage),
+          movingAvg50: scale52w(yfSD?.fiftyDayAverage),
+          movingAvg200: scale52w(yfSD?.twoHundredDayAverage),
           avgVolume10D: yfSD?.averageDailyVolume10Day ?? (fhMetrics?.['10DayAverageTradingVolume'] ? Math.round(fhMetrics['10DayAverageTradingVolume'] * 1e6) : null),
           avgVolume3M: yfSD?.averageVolume ?? (fhMetrics?.['3MonthAverageTradingVolume'] ? Math.round(fhMetrics['3MonthAverageTradingVolume'] * 1e6) : null)
         },
@@ -6238,7 +6254,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         }
       };
 
-      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
       return res.json(data);
     } catch (err: any) {
       console.error("Serverless stock-analysis-details error:", err?.message);
@@ -6285,7 +6301,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         results[orig] = built;
         results[qSym] = built;
         const baseSym = orig.split('.')[0].split(':')[1] || orig.split('.')[0];
-        if (!results[baseSym]) {
+        if (!orig.includes(':') && !results[baseSym]) {
           results[baseSym] = built;
         }
       }

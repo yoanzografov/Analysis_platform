@@ -7,7 +7,7 @@ import { AuthModal } from './AuthModal';
 import BrokerImportModal from './BrokerImportModal';
 import GoogleFinanceChart from './GoogleFinanceChart';
 import { getSectorForStock } from '../utils/sectorHelper';
-import { convertCurrency } from '../utils/currencyConverter';
+import { convertCurrency, FxRates } from '../utils/currencyConverter';
 import { 
   Briefcase, 
   PlusCircle, 
@@ -127,6 +127,7 @@ interface Props {
   onSetDividends?: (dividends: PortfolioDividendRecord[]) => void;
   onSetBaseCurrency?: (baseCurrency: 'USD' | 'EUR') => void;
   portfolioPrices?: Record<string, { currentPrice: number; dailyChangePct: number; companyName?: string; currency?: string }>;
+  fxRates?: FxRates;
 }
 
 const StockLogo = ({ ticker }: { ticker: string }) => {
@@ -166,7 +167,8 @@ export default function PortfolioTracker({
   onSetTransactions,
   onSetDividends,
   onSetBaseCurrency,
-  portfolioPrices = {}
+  portfolioPrices = {},
+  fxRates
 }: Props) {
   // Firebase Auth User & Account Sync
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(propCurrentUser ?? null);
@@ -928,13 +930,14 @@ export default function PortfolioTracker({
   // Active holdings (ensure shares > 0)
   const activeHoldings = positions.filter(pos => pos.shares > 0);
 
-  // Live EUR/USD exchange rate
+  // Live EUR/USD & multi-currency exchange rates (from App live FX feed or EURUSD=X quote)
   const eurUsdStock = stocks.find(s => s.ticker === 'EURUSD=X' || s.ticker === 'EURUSD');
-  const eurUsdRate = eurUsdStock?.currentPrice || eurUsdStock?.priceOfCalc || 1.08;
+  const liveEurUsdQuote = portfolioPrices['EURUSD=X']?.currentPrice || eurUsdStock?.currentPrice || eurUsdStock?.priceOfCalc;
+  const eurUsdRate = fxRates?.EUR_USD || liveEurUsdQuote || 1.08;
 
   // Currency Converter helper to Portfolio Base Currency
   const convertToBase = (val: number, fromCurr: string = 'USD') => {
-    return convertCurrency(val, fromCurr, baseCurrency, eurUsdRate);
+    return convertCurrency(val, fromCurr, baseCurrency, fxRates || eurUsdRate);
   };
 
   // Portfolio Dashboard Calculations in Base Currency
@@ -961,8 +964,9 @@ export default function PortfolioTracker({
         ? quote.currentPrice
         : ((matching?.priceOfCalc && matching.priceOfCalc > 0) ? matching.priceOfCalc : pos.buyPrice);
 
-    const isEurTicker = cleanTicker.endsWith('.DE') || cleanTicker.endsWith('.PA') || cleanTicker.endsWith('.AS') || cleanTicker.includes('ETR:') || cleanTicker.includes('EPA:') || cleanTicker.includes('AMS:') || ['SXR8', 'VWCE', 'QDVE', 'IS3N', 'EUNL', '4GLD', 'MEUD', 'JGPI', 'VHYL', 'XNAS'].includes(cleanTicker);
-    const posCurrency: 'USD' | 'EUR' | 'GBP' = pos.currency || (isEurTicker ? 'EUR' : (cleanTicker.endsWith('.L') ? 'GBP' : 'USD'));
+    const isEurTicker = cleanTicker.endsWith('.DE') || cleanTicker.endsWith('.PA') || cleanTicker.endsWith('.AS') || cleanTicker.includes('ETR:') || cleanTicker.includes('EPA:') || cleanTicker.includes('AMS:') || ['SXR8', 'VWCE', 'QDVE', 'IS3N', 'EUNL', '4GLD', 'MEUD', 'JGPI', 'VHYL', 'XNAS', 'STMPA', 'VU'].includes(cleanTicker);
+    const quoteCurr = (quote?.currency === 'EUR' || quote?.currency === 'USD' || quote?.currency === 'GBP') ? quote.currency : undefined;
+    const posCurrency: 'USD' | 'EUR' | 'GBP' = pos.currency || quoteCurr || (isEurTicker ? 'EUR' : (cleanTicker.endsWith('.L') ? 'GBP' : 'USD'));
     const posSymbol = posCurrency === 'EUR' ? '€' : (posCurrency === 'GBP' ? '£' : '$');
 
     // Native position accounting (matches broker statements)

@@ -4001,6 +4001,9 @@ app.get("/api/stock-quotes", async (req, res) => {
         if (prefix === "ETR" && raw === "DHL") {
           raw = "DPW";
         }
+        if (prefix === "SWX" && raw === "ROG") {
+          raw = "RO";
+        }
         
         if (googleToYahooMap[prefix]) {
           ySym = raw + googleToYahooMap[prefix];
@@ -4082,7 +4085,7 @@ app.get("/api/stock-quotes", async (req, res) => {
           results[originalTicker] = quoteObj;
           results[qSymbol] = quoteObj;
           const baseSym = originalTicker.split('.')[0].split(':')[1] || originalTicker.split('.')[0];
-          if (!results[baseSym]) results[baseSym] = quoteObj;
+          if (!originalTicker.includes(':') && !results[baseSym]) results[baseSym] = quoteObj;
           serverPriceCache[originalTicker] = currentPrice;
         }
       }

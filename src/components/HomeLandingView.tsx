@@ -15,6 +15,7 @@ import {
 import { Stock, MarketIndex } from '../types';
 import StockAnalysisSearchCombobox from './StockAnalysisSearchCombobox';
 import EtfProfileView, { SelectedEtfInput } from './EtfProfileView';
+import { getCurrencySymbol, getStockNativeCurrency } from '../utils/currencyConverter';
 
 interface Props {
   stocks: Stock[];
@@ -142,7 +143,7 @@ export default function HomeLandingView({
   useEffect(() => {
     let active = true;
     setLoadingSp500(true);
-    fetch('/api/sp500-movers')
+    fetch('/api/sp500-movers', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (!active || !data) return;
@@ -468,6 +469,7 @@ export default function HomeLandingView({
             {displayedFairValue.map(({ stock: s, upsidePct }) => {
               const isUnder = upsidePct >= 0;
               const dayPos = s.dailyChangePct >= 0;
+              const nativeSym = getCurrencySymbol(getStockNativeCurrency(s));
               return (
                 <button
                   key={s.ticker}
@@ -486,7 +488,7 @@ export default function HomeLandingView({
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-xs font-mono font-bold text-ink">
-                      ${s.currentPrice.toFixed(2)} <span className="text-[10px] text-ink-faint font-normal">→ ${s.fairPrice?.toFixed(2)}</span>
+                      {nativeSym}{s.currentPrice.toFixed(2)} <span className="text-[10px] text-ink-faint font-normal">→ {nativeSym}{s.fairPrice?.toFixed(2)}</span>
                     </div>
                     <div className={`text-[11px] font-mono font-bold ${isUnder ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {isUnder ? '+' : ''}{upsidePct.toFixed(1)}% {isUnder ? 'подценена' : 'надценена'}
