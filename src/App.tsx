@@ -1411,13 +1411,16 @@ export default function App() {
  // Stable stringified representation of stocks list to safely prevent redundant renders and infinite loops
  const tickersString = stocks.map(s => s.ticker).join(',');
 
-  // Automatic live update interval background runner (runs loop every 90s)
+  // Smart live update background runner (every 3 min — pauses when tab is hidden or on weekends when markets are closed)
   useEffect(() => {
     if (!isAutoLiveRefresh) return;
 
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const utcDay = new Date().getUTCDay();
+      if (utcDay === 0 || utcDay === 6) return;
       fetchRealStockPricesDirect();
-    }, 90000);
+    }, 180000);
 
     return () => clearInterval(interval);
   }, [isAutoLiveRefresh, tickersString]);

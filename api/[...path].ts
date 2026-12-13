@@ -34,6 +34,8 @@ const yahooFinance = new YahooFinance({
 });
 const yahooTsCache = new Map<string, { annual: any[]; quarterly: any[]; trailing: any[]; ts: number }>();
 const yahooProfileCache = new Map<string, { profile: any; summary?: any; ts: number }>();
+const quotesRamCache = new Map<string, { payload: any; ts: number }>();
+const detailsRamCache = new Map<string, { payload: any; ts: number }>();
 
 const EXCHANGE_MAP: Record<string, string> = SHARED_EXCHANGE_MAP;
 const PLAIN_EUROPEAN_MAP: Record<string, string> = SHARED_PLAIN_EUROPEAN_MAP;
@@ -5249,6 +5251,14 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       return res.status(400).json({ error: "Липсва тикер символ (symbol)" });
     }
 
+    const forceDetails = req.query.force === '1';
+    const cachedDetail = detailsRamCache.get(rawTicker);
+    if (!forceDetails && cachedDetail && Date.now() - cachedDetail.ts < 60_000) {
+      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cachedDetail.payload);
+    }
+
     const parsed = parseStockExchangeAndMarket(rawTicker);
     let cleanTicker = parsed.cleanTicker;
     let market = parsed.market;
@@ -6221,7 +6231,13 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         }
       };
 
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+      if (detailsRamCache.size > 150) {
+        const oldestKey = detailsRamCache.keys().next().value;
+        if (oldestKey) detailsRamCache.delete(oldestKey);
+      }
+      detailsRamCache.set(rawTicker, { payload: data, ts: Date.now() });
+      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
+      res.setHeader('X-Cache', 'MISS');
       return res.json(data);
     } catch (err: any) {
       console.error("Serverless stock-analysis-details error:", err?.message);
@@ -6238,6 +6254,14 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
   try {
     const tickers = symbolsQuery.split(",").map(t => t.trim().toUpperCase()).filter(Boolean);
+    const forceQuotes = req.query.force === "1";
+    const quotesCacheKey = [...new Set(tickers)].sort().join(",");
+    const cachedQuotes = quotesRamCache.get(quotesCacheKey);
+    if (!forceQuotes && cachedQuotes && Date.now() - cachedQuotes.ts < 45_000) {
+      res.setHeader("Cache-Control", "public, max-age=30, s-maxage=45, stale-while-revalidate=60");
+      res.setHeader("X-Cache", "HIT");
+      return res.json(cachedQuotes.payload);
+    }
 
     // Build bidirectional symbol map
     const originalToYahoo: Record<string, string> = {};
@@ -6355,14 +6379,21 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
     }
 
     const verifiedCount = Object.values(results).filter((q: any) => q?.verified === true).length;
-    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-    return res.json({
+    const responsePayload = {
       quotes: results,
-      source: "vercel-yahoo2+tv-scanner+finnhub",
+      source: "yahoo2+tv-scanner+finnhub",
       count: Object.keys(results).length,
       verifiedCount,
       fetchedAt: new Date().toISOString()
-    });
+    };
+    if (quotesRamCache.size > 60) {
+      const oldestKey = quotesRamCache.keys().next().value;
+      if (oldestKey) quotesRamCache.delete(oldestKey);
+    }
+    quotesRamCache.set(quotesCacheKey, { payload: responsePayload, ts: Date.now() });
+    res.setHeader("Cache-Control", "public, max-age=30, s-maxage=45, stale-while-revalidate=60");
+    res.setHeader("X-Cache", "MISS");
+    return res.json(responsePayload);
 
   } catch (err: any) {
     console.error("API handler error:", err.message);
