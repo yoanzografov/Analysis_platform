@@ -4,8 +4,7 @@ services:
     runtime: node
     plan: starter
     region: frankfurt
-    branch: main
-    autoDeploy: true
+    autoDeployTrigger: commit
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
