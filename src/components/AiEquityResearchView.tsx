@@ -190,13 +190,12 @@ export default function AiEquityResearchView({ stocks }: Props) {
   const [asOfDate, setAsOfDate] = useState(todayIso);
 
   const [models, setModels] = useState<GeminiModelOption[]>([
-    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep Thinking)', supportsThinking: true },
-    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast Thinking)', supportsThinking: true },
-    { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Ultra Fast)', supportsThinking: true },
-    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', supportsThinking: false },
-    { id: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash-Lite', supportsThinking: false },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Препоръчан)', supportsThinking: true },
+    { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (Deep Thinking)', supportsThinking: true },
+    { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (Ultra Fast)', supportsThinking: true },
+    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', supportsThinking: true },
   ]);
-  const [selectedModel, setSelectedModel] = useState('gemini-2.5-pro');
+  const [selectedModel, setSelectedModel] = useState('gemini-3.8-flash');
   const [thinkingBudget, setThinkingBudget] = useState<string>('auto');
   const [enableGoogleSearch, setEnableGoogleSearch] = useState(true);
 
@@ -232,6 +231,9 @@ export default function AiEquityResearchView({ stocks }: Props) {
       .then(data => {
         if (Array.isArray(data?.models) && data.models.length > 0) {
           setModels(data.models);
+          setSelectedModel(prev =>
+            data.models.some((m: GeminiModelOption) => m.id === prev) ? prev : data.models[0].id
+          );
         }
         if (typeof data?.serverHasKey === 'boolean') {
           setServerHasKey(data.serverHasKey);

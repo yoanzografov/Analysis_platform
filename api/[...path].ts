@@ -1276,9 +1276,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const { GoogleGenAI } = await import('@google/genai');
       const testClient = new GoogleGenAI({ apiKey: cleanKey });
-      await testClient.models.generateContent({ model: "gemini-2.5-flash", contents: "ping" });
+      let verifiedModel = "gemini-3.8-flash";
+      try {
+        await testClient.models.generateContent({ model: verifiedModel, contents: "ping" });
+      } catch (pingErr: any) {
+        const msg = String(pingErr?.message || "");
+        if (msg.includes("NOT_FOUND") || msg.includes("404") || msg.includes("no longer available")) {
+          verifiedModel = "gemini-2.5-flash";
+          await testClient.models.generateContent({ model: verifiedModel, contents: "ping" });
+        } else {
+          throw pingErr;
+        }
+      }
       process.env.GEMINI_API_KEY = cleanKey;
-      return res.json({ success: true, message: "Gemini 2.5 Flash е активен!" });
+      return res.json({ success: true, message: `Gemini (${verifiedModel}) е активен!` });
     } catch (e: any) {
       let errorMsg = "Грешка при валидиране на Gemini ключ";
       const rawMsg = String(e?.message || '');
@@ -1363,14 +1374,31 @@ ${PLATFORM_KNOWLEDGE}
       let finalReply = '';
 
       for (let round = 0; round < 4; round++) {
-        const result: any = await aiClient.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents,
-          config: {
-            systemInstruction,
-            tools: [{ functionDeclarations: TERMINAL_TOOL_DECLARATIONS }],
-          },
-        });
+        let result: any;
+        try {
+          result = await aiClient.models.generateContent({
+            model: 'gemini-3.8-flash',
+            contents,
+            config: {
+              systemInstruction,
+              tools: [{ functionDeclarations: TERMINAL_TOOL_DECLARATIONS }],
+            },
+          });
+        } catch (aiErr: any) {
+          const msg = String(aiErr?.message || '');
+          if (msg.includes('NOT_FOUND') || msg.includes('404') || msg.includes('no longer available')) {
+            result = await aiClient.models.generateContent({
+              model: 'gemini-2.5-flash',
+              contents,
+              config: {
+                systemInstruction,
+                tools: [{ functionDeclarations: TERMINAL_TOOL_DECLARATIONS }],
+              },
+            });
+          } else {
+            throw aiErr;
+          }
+        }
 
         const calls = result?.functionCalls;
         if (calls && Array.isArray(calls) && calls.length > 0) {
@@ -1454,10 +1482,18 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
 
 РЕАЛНИ ДАННИ: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMarketNews.slice(0, 6), earnings: { bmo: earningsData.beforeMarketOpen_BMO.slice(0, 6), amc: earningsData.afterMarketClose_AMC.slice(0, 6) } })}`;
 
-            const resAi = await aiClient.models.generateContent({
-              model: 'gemini-2.5-flash',
-              contents: prompt,
-            });
+            let resAi: any;
+            try {
+              resAi = await aiClient.models.generateContent({
+                model: 'gemini-3.8-flash',
+                contents: prompt,
+              });
+            } catch {
+              resAi = await aiClient.models.generateContent({
+                model: 'gemini-2.5-flash',
+                contents: prompt,
+              });
+            }
             markdown = resAi.text || '';
           } catch {}
         }
@@ -2828,11 +2864,10 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
 
   if (url.includes("ai-models")) {
     const curatedModels = [
-      { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Deep Thinking)", supportsThinking: true },
-      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Fast Thinking)", supportsThinking: true },
-      { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Ultra Fast)", supportsThinking: true },
-      { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash", supportsThinking: false },
-      { id: "gemini-2.0-flash-lite", label: "Gemini 2.0 Flash-Lite", supportsThinking: false },
+      { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Препоръчан)", supportsThinking: true },
+      { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (Deep Thinking)", supportsThinking: true },
+      { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite (Ultra Fast)", supportsThinking: true },
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", supportsThinking: true },
     ];
     try {
       const headerKey = typeof req.headers["x-gemini-api-key"] === "string" ? req.headers["x-gemini-api-key"] : "";
@@ -2843,7 +2878,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
       if (!apiKey) {
         return res.json({ models: curatedModels, serverHasKey });
       }
-      const cacheKey = `gemini_models_list_v1_${apiKey.slice(-6)}`;
+      const cacheKey = `gemini_models_list_v2_${apiKey.slice(-6)}`;
       const models = await getCachedOrFetch(cacheKey, 60 * 60_000, async () => {
         const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
           signal: AbortSignal.timeout(4000),
@@ -2851,24 +2886,42 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         if (!listRes || !listRes.ok) return curatedModels;
         const json = await listRes.json();
         const apiModels = Array.isArray(json?.models) ? json.models : [];
-        const byId = new Map<string, { id: string; label: string; supportsThinking: boolean }>();
-        for (const m of curatedModels) byId.set(m.id, m);
+        const liveList: Array<{ id: string; label: string; supportsThinking: boolean; score: number }> = [];
+        const seen = new Set<string>();
 
         for (const m of apiModels) {
           const rawName = String(m?.name || "");
           const id = rawName.replace(/^models\//, "");
           const methods: string[] = Array.isArray(m?.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
           if (!id.startsWith("gemini-") || !methods.includes("generateContent")) continue;
-          if (/embedding|aqa|imagen|veo|tts|robotics|computer-use|audio/i.test(id)) continue;
-          if (!byId.has(id)) {
-            byId.set(id, {
-              id,
-              label: m?.displayName ? `${m.displayName} (${id})` : id,
-              supportsThinking: id.includes("2.5") || id.includes("thinking") || id.includes("3"),
-            });
-          }
+          if (/embedding|aqa|imagen|veo|tts|robotics|computer-use|audio|image|live|exp|1\.5|2\.0|2\.5-pro/i.test(id)) continue;
+          if (seen.has(id)) continue;
+          seen.add(id);
+
+          // Rank newer stable models highest, prioritizing gemini-3.8-flash and Gemini 3.x Pro/Flash
+          const verMatch = id.match(/^gemini-(\d+)(?:\.(\d+))?/);
+          const major = verMatch ? Number(verMatch[1]) : 0;
+          const minor = verMatch && verMatch[2] ? Number(verMatch[2]) : 0;
+          let score = major * 1000 + minor * 100;
+          if (id === "gemini-3.8-flash") score += 500;
+          if (id.includes("pro")) score += 40;
+          else if (id.includes("flash") && !id.includes("lite")) score += 30;
+          else if (id.includes("lite")) score += 10;
+          if (id.includes("preview")) score -= 15;
+          if (id.includes("latest")) score -= 5;
+
+          const baseLabel = m?.displayName ? `${m.displayName} (${id})` : id;
+          liveList.push({
+            id,
+            label: id === "gemini-3.8-flash" ? "Gemini 3.8 Flash (Препоръчан)" : baseLabel,
+            supportsThinking: major >= 3 || id.includes("2.5") || id.includes("thinking"),
+            score,
+          });
         }
-        return Array.from(byId.values());
+
+        if (liveList.length === 0) return curatedModels;
+        liveList.sort((a, b) => b.score - a.score);
+        return liveList.slice(0, 12).map(({ id, label, supportsThinking }) => ({ id, label, supportsThinking }));
       }, false);
       return res.json({ models, serverHasKey });
     } catch {
@@ -2883,7 +2936,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         ticker = "",
         exchange = "",
         asOfDate = "",
-        model = "gemini-2.5-pro",
+        model = "gemini-3.8-flash",
         thinkingBudget,
         enableGoogleSearch = true,
         history = [],
@@ -4080,40 +4133,91 @@ ${JSON.stringify(verifiedData)}
         contents.push({ role: "user", parts: [{ text: String(followUpQuestion) }] });
       }
 
-      const selectedModel = String(model || "gemini-2.5-pro").trim();
-      const baseConfig: any = {
-        systemInstruction: MASTER_PROMPT_5_0_SYSTEM,
-        temperature: 0.25,
-        maxOutputTokens: 16384,
+      let selectedModel = String(model || "gemini-3.8-flash").trim();
+      const buildModelConfig = (modelId: string, stripOptional: boolean) => {
+        const cfg: any = {
+          systemInstruction: MASTER_PROMPT_5_0_SYSTEM,
+          temperature: 0.25,
+          maxOutputTokens: 16384,
+        };
+        if (!stripOptional && enableGoogleSearch && !isHistorical) {
+          cfg.tools = [{ googleSearch: {} }];
+        }
+        if (
+          !stripOptional &&
+          typeof thinkingBudget === "number" &&
+          Number.isFinite(thinkingBudget) &&
+          (modelId.includes("2.5") || modelId.includes("thinking") || modelId.includes("3"))
+        ) {
+          cfg.thinkingConfig = { thinkingBudget };
+        }
+        return cfg;
       };
-      if (enableGoogleSearch && !isHistorical) {
-        baseConfig.tools = [{ googleSearch: {} }];
-      }
-      if (
-        typeof thinkingBudget === "number" &&
-        Number.isFinite(thinkingBudget) &&
-        (selectedModel.includes("2.5") || selectedModel.includes("thinking") || selectedModel.includes("3"))
-      ) {
-        baseConfig.thinkingConfig = { thinkingBudget };
-      }
+
+      const callWithOptionalFallback = async (modelId: string) => {
+        try {
+          return await aiClient.models.generateContent({
+            model: modelId,
+            contents,
+            config: buildModelConfig(modelId, false),
+          });
+        } catch (firstErr: any) {
+          const firstMsg = String(firstErr?.message || "");
+          if (
+            firstMsg.includes("API_KEY_INVALID") ||
+            firstMsg.includes("API key not valid") ||
+            firstMsg.includes("PERMISSION_DENIED") ||
+            firstMsg.includes("NOT_FOUND") ||
+            firstMsg.includes("no longer available") ||
+            firstMsg.includes("404")
+          ) {
+            throw firstErr;
+          }
+          return await aiClient.models.generateContent({
+            model: modelId,
+            contents,
+            config: buildModelConfig(modelId, true),
+          });
+        }
+      };
 
       let response: any;
       try {
-        response = await aiClient.models.generateContent({
-          model: selectedModel,
-          contents,
-          config: baseConfig,
-        });
-      } catch (firstErr: any) {
-        // Fallback if selected model rejects googleSearch or thinkingConfig
-        const retryConfig = { ...baseConfig };
-        delete retryConfig.tools;
-        delete retryConfig.thinkingConfig;
-        response = await aiClient.models.generateContent({
-          model: selectedModel,
-          contents,
-          config: retryConfig,
-        });
+        response = await callWithOptionalFallback(selectedModel);
+      } catch (modelErr: any) {
+        const errMsg = String(modelErr?.message || "");
+        const isModelUnavailable =
+          errMsg.includes("NOT_FOUND") ||
+          errMsg.includes("no longer available") ||
+          errMsg.includes("404");
+        if (!isModelUnavailable) throw modelErr;
+
+        // Parse any recommended replacement model from Google's error message (e.g., models/gemini-3.8-flash)
+        const suggestedMatches = Array.from(errMsg.matchAll(/models\/(gemini-[a-zA-Z0-9._-]+)/g))
+          .map(m => m[1])
+          .filter(id => id !== selectedModel);
+        const candidates = Array.from(
+          new Set([
+            ...suggestedMatches,
+            "gemini-3.8-flash",
+            "gemini-3.1-pro-preview",
+            "gemini-3.1-flash-lite",
+            "gemini-2.5-flash",
+          ])
+        ).filter(id => id !== selectedModel);
+
+        let lastErr = modelErr;
+        for (const fallbackModel of candidates) {
+          try {
+            response = await callWithOptionalFallback(fallbackModel);
+            selectedModel = fallbackModel;
+            lastErr = null;
+            break;
+          } catch (fbErr: any) {
+            lastErr = fbErr;
+          }
+        }
+        if (lastErr) throw lastErr;
       }
 
       const markdown = response?.text || "Не беше генериран отговор.";
