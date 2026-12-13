@@ -176,12 +176,12 @@ export default function App() {
  useEffect(() => {
    if (!standaloneTool) return;
    const titles: Record<StandaloneToolId, string> = {
-     percent: 'Percent Calculator — RayVes.com',
-     profit: 'Stock Profit Calculator — RayVes.com',
-     roi: 'CAGR Calculator (ROI) — RayVes.com',
-     investment: 'Сложна Лихва — Инвестиционен Калкулатор — RayVes.com',
-     dividend: 'Dividend Calculator — RayVes.com',
-     inflation: 'Inflation Calculator — Калкулатор за Инфлация — RayVes.com',
+     percent: 'Percent Calculator — RayVes Capital',
+     profit: 'Stock Profit Calculator — RayVes Capital',
+     roi: 'CAGR Calculator (ROI) — RayVes Capital',
+     investment: 'Сложна Лихва — Инвестиционен Калкулатор — RayVes Capital',
+     dividend: 'Dividend Calculator — RayVes Capital',
+     inflation: 'Inflation Calculator — Калкулатор за Инфлация — RayVes Capital',
    };
    const prev = document.title;
    document.title = titles[standaloneTool];
@@ -1913,11 +1913,11 @@ export default function App() {
             <div className="flex items-center gap-2.5">
               <img
                 src="/rayves-logo.jpg"
-                alt="RayVes.com"
+                alt="RayVes Capital"
                 className="w-7 h-7 rounded-lg object-cover border border-amber-500/40 shrink-0"
               />
               <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-black tracking-tight text-ink">RAYVES</span>
+                <span className="text-xs sm:text-sm font-black tracking-tight text-ink">RAYVES CAPITAL</span>
                 <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                   Tools
                 </span>
@@ -2125,7 +2125,7 @@ export default function App() {
           href="/"
           onClick={handleGoHome}
           className="flex items-center gap-3 max-w-full cursor-pointer group select-none no-underline"
-          title="Към началната страница на платформата (RAYVES.COM)"
+          title="Към началната страница на платформата (RAYVES CAPITAL)"
         >
           <img 
             src="/rayves-logo.jpg" 
@@ -2139,7 +2139,7 @@ export default function App() {
           />
           <div>
             <h1 className="text-lg sm:text-2xl font-black text-indigo-400 font-sans tracking-tight uppercase leading-none group-hover:text-indigo-300 transition-colors">
-              RAYVES.COM
+              RAYVES CAPITAL
             </h1>
             <span className="text-[11px] font-bold text-ink-muted tracking-wide block">Investing Today. Building Tomorrow. For Our Children. For Their Future.</span>
           </div>
@@ -3541,7 +3541,7 @@ export default function App() {
         />
 
         <div className="text-center space-y-1 py-1">
-          <h3 className="text-xl font-black text-stone-900 tracking-tight">RAYVES.COM</h3>
+          <h3 className="text-xl font-black text-stone-900 tracking-tight">RAYVES CAPITAL</h3>
           <p className="text-xs font-bold text-amber-600 uppercase tracking-wider">Investing Today. Building Tomorrow.</p>
           <p className="text-[11px] font-semibold text-stone-500">For Our Children. For Their Future.</p>
         </div>
