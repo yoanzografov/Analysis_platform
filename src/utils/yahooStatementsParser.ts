@@ -241,7 +241,33 @@ export function buildStatementsFromYahoo(
   }
 
   // Strict component-based calculation helpers (consistent across all statements & ratios)
+  const fx = marketCtx.finToTradeFx && marketCtx.finToTradeFx > 0 ? marketCtx.finToTradeFx : 1;
+  const scaleMoney = (v: number | null, decimals?: number): number | null => {
+    if (v === null || !Number.isFinite(v)) return null;
+    const scaled = v * fx;
+    return decimals !== undefined ? parseFloat(scaled.toFixed(decimals)) : scaled;
+  };
+  const perShareKeys = new Set(['eps_basic', 'eps_diluted', 'fcf_per_share', 'rev_per_share', 'bvps']);
+  const scaleCurrencyTable = (table: FinancialStatementTable): FinancialStatementTable => {
+    if (fx === 1) return table;
+    return {
+      ...table,
+      rows: table.rows.map(row => {
+        if (row.format !== 'currency') return row;
+        const isPerShare = perShareKeys.has(row.key);
+        const scaled: Record<string, number | null> = {};
+        for (const [k, v] of Object.entries(row.values)) {
+          scaled[k] = typeof v === 'number' && Number.isFinite(v)
+            ? (isPerShare ? parseFloat((v * fx).toFixed(2)) : v * fx)
+            : v;
+        }
+        return { ...row, values: scaled };
+      }),
+    };
+  };
   const calcRevenue = (r: YahooTsRecord | undefined) => num(r, 'totalRevenue', 'operatingRevenue');
+  const calcNetIncome = (r: YahooTsRecord | undefined) =>
+    num(r, 'netIncome', 'netIncomeCommonStockholders', 'netIncomeContinuousOperations', 'netIncomeFromContinuingOperations');
   const calcCostOfRev = (r: YahooTsRecord | undefined) => num(r, 'costOfRevenue', 'reconciledCostOfRevenue');
   const calcGrossProfit = (r: YahooTsRecord | undefined) => {
     const rev = calcRevenue(r);
@@ -291,7 +317,7 @@ export function buildStatementsFromYahoo(
     const intRow = extractRow(periods, map, 'Interest Expense / (Income)', 'interest_exp', { indent: 1, format: 'currency' }, r => num(r, 'interestExpense', 'interestExpenseNonOperating', 'netInterestIncome'));
     const ebtRow = extractRow(periods, map, 'Pretax Income (EBT)', 'ebt', { isBold: true, format: 'currency' }, r => num(r, 'pretaxIncome'));
     const taxRow = extractRow(periods, map, 'Income Tax', 'income_tax', { indent: 1, format: 'currency' }, r => num(r, 'taxProvision'));
-    const niRow = extractRow(periods, map, 'Net Income', 'net_income', { isBold: true, format: 'currency' }, r => num(r, 'netIncome', 'netIncomeCommonStockholders', 'netIncomeContinuousOperations'));
+    const niRow = extractRow(periods, map, 'Net Income', 'net_income', { isBold: true, format: 'currency' }, calcNetIncome);
     const sharesBasicRow = extractRow(periods, map, 'Shares Outstanding (Basic)', 'shares_basic', { indent: 1, format: 'number' }, r => num(r, 'basicAverageShares'));
     const sharesRow = extractRow(periods, map, 'Shares Outstanding (Diluted)', 'shares_diluted', { indent: 1, format: 'number' }, r => num(r, 'dilutedAverageShares', 'basicAverageShares'));
     const epsBasicRow = extractRow(periods, map, 'EPS (Basic)', 'eps_basic', { indent: 1, format: 'currency' }, r => num(r, 'basicEPS'));
@@ -463,7 +489,7 @@ export function buildStatementsFromYahoo(
 
   // Helper to build Cash Flow Statement
   const makeCashFlow = (periods: string[], endDates: Record<string, string>, map: Record<string, YahooTsRecord>): FinancialStatementTable => {
-    const niRow = extractRow(periods, map, 'Net Income', 'net_income', { isBold: true, format: 'currency' }, r => num(r, 'netIncomeFromContinuingOperations', 'netIncome', 'netIncomeContinuousOperations'));
+    const niRow = extractRow(periods, map, 'Net Income', 'net_income', { isBold: true, format: 'currency' }, calcNetIncome);
     const daRow = extractRow(periods, map, 'Depreciation & Amortization', 'da', { indent: 1, format: 'currency' }, calcDa);
     const sbcRow = extractRow(periods, map, 'Stock-Based Compensation', 'sbc', { indent: 1, format: 'currency' }, r => num(r, 'stockBasedCompensation'));
     const wcRow = extractRow(periods, map, 'Change in Working Capital', 'working_capital', { indent: 1, format: 'currency' }, r => num(r, 'changeInWorkingCapital'));
@@ -575,7 +601,7 @@ export function buildStatementsFromYahoo(
     const gpValues = Object.fromEntries(periods.map(p => [p, calcGrossProfit(map[p])]));
     const ebitValues = Object.fromEntries(periods.map(p => [p, calcEbit(map[p])]));
     const ebitdaValues = Object.fromEntries(periods.map(p => [p, calcEbitda(map[p])]));
-    const niValues = Object.fromEntries(periods.map(p => [p, num(map[p], 'netIncome', 'netIncomeCommonStockholders')]));
+    const niValues = Object.fromEntries(periods.map(p => [p, calcNetIncome(map[p])]));
     const fcfValues = Object.fromEntries(periods.map(p => [p, calcFcf(map[p])]));
     const ocfValues = Object.fromEntries(periods.map(p => [p, calcOcf(map[p])]));
 
@@ -634,7 +660,7 @@ export function buildStatementsFromYahoo(
         const sa = saVal(p, 'pe');
         if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const mc = mCapByPeriod[p];
-        const ni = getAnnualizedFlow(idx, r => num(r, 'netIncome', 'netIncomeCommonStockholders'));
+        const ni = getAnnualizedFlow(idx, calcNetIncome);
         if (mc !== null && mc > 0 && ni !== null && ni > 0) return [p, parseFloat((mc / ni).toFixed(2))];
         const px = histPriceByPeriod[p];
         const eps = !isQuarterlyMode ? num(map[p], 'dilutedEPS', 'basicEPS') : null;
@@ -865,7 +891,7 @@ export function buildStatementsFromYahoo(
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saPct(p, 'roe', 2);
         if (sa !== null) return [p, sa];
-        const ni = getAnnualizedFlow(idx, r => num(r, 'netIncome', 'netIncomeCommonStockholders'));
+        const ni = getAnnualizedFlow(idx, calcNetIncome);
         const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
         return [p, ni !== null && eq !== null && eq > 0 ? parseFloat(((ni / eq) * 100).toFixed(2)) : null];
       })),
@@ -878,7 +904,7 @@ export function buildStatementsFromYahoo(
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saPct(p, 'roa', 2);
         if (sa !== null) return [p, sa];
-        const ni = getAnnualizedFlow(idx, r => num(r, 'netIncome', 'netIncomeCommonStockholders'));
+        const ni = getAnnualizedFlow(idx, calcNetIncome);
         const ta = num(map[p], 'totalAssets');
         return [p, ni !== null && ta !== null && ta > 0 ? parseFloat(((ni / ta) * 100).toFixed(2)) : null];
       })),
@@ -1136,31 +1162,31 @@ export function buildStatementsFromYahoo(
   const bsRef = latestBsSnap || annualSorted[0];
 
   return {
-    incomeStatement,
-    balanceSheet,
-    cashFlow,
-    ratios,
-    kpis,
-    quarterlyIncomeStatement,
-    quarterlyBalanceSheet,
-    quarterlyCashFlow,
-    quarterlyRatios,
-    trailingIncomeStatement,
-    trailingCashFlow,
-    trailingRatios,
+    incomeStatement: scaleCurrencyTable(incomeStatement),
+    balanceSheet: scaleCurrencyTable(balanceSheet),
+    cashFlow: scaleCurrencyTable(cashFlow),
+    ratios: scaleCurrencyTable(ratios),
+    kpis: scaleCurrencyTable(kpis),
+    quarterlyIncomeStatement: scaleCurrencyTable(quarterlyIncomeStatement),
+    quarterlyBalanceSheet: scaleCurrencyTable(quarterlyBalanceSheet),
+    quarterlyCashFlow: scaleCurrencyTable(quarterlyCashFlow),
+    quarterlyRatios: scaleCurrencyTable(quarterlyRatios),
+    trailingIncomeStatement: scaleCurrencyTable(trailingIncomeStatement),
+    trailingCashFlow: scaleCurrencyTable(trailingCashFlow),
+    trailingRatios: scaleCurrencyTable(trailingRatios),
     latestTtm: {
-      revenue: calcRevenue(refRec),
-      grossProfit: calcGrossProfit(refRec),
-      operatingIncome: calcEbit(refRec),
-      netIncome: num(refRec, 'netIncome', 'netIncomeCommonStockholders', 'netIncomeContinuousOperations'),
-      operatingCashFlow: calcOcf(refRec),
-      freeCashFlow: calcFcf(refRec),
-      totalCash: num(bsRef, 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents'),
-      totalDebt: calcTotalDebt(bsRef),
-      totalAssets: num(bsRef, 'totalAssets'),
-      stockholdersEquity: num(bsRef, 'stockholdersEquity', 'commonStockEquity'),
+      revenue: scaleMoney(calcRevenue(refRec)),
+      grossProfit: scaleMoney(calcGrossProfit(refRec)),
+      operatingIncome: scaleMoney(calcEbit(refRec)),
+      netIncome: scaleMoney(calcNetIncome(refRec)),
+      operatingCashFlow: scaleMoney(calcOcf(refRec)),
+      freeCashFlow: scaleMoney(calcFcf(refRec)),
+      totalCash: scaleMoney(num(bsRef, 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents')),
+      totalDebt: scaleMoney(calcTotalDebt(bsRef)),
+      totalAssets: scaleMoney(num(bsRef, 'totalAssets')),
+      stockholdersEquity: scaleMoney(num(bsRef, 'stockholdersEquity', 'commonStockEquity')),
       sharesDiluted: num(refRec, 'dilutedAverageShares', 'basicAverageShares'),
-      epsDiluted: num(refRec, 'dilutedEPS', 'basicEPS'),
+      epsDiluted: scaleMoney(num(refRec, 'dilutedEPS', 'basicEPS'), 2),
     },
   };
 }

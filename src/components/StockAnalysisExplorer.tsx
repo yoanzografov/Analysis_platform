@@ -1142,7 +1142,7 @@ export default function StockAnalysisExplorer({
       const m = r > 0 ? parseFloat(((n / r) * 100).toFixed(1)) : 20.0;
       return { period: p, revenue: r, netIncome: n, margin: m };
     });
-  }, [financialStatementsBundle.income]);
+  }, [financialStatementsBundle.income, fxMultiplier]);
 
   // Dynamic 1:1 Dividend Chart Data
   const dividendChartData = useMemo(() => {
@@ -1587,40 +1587,48 @@ export default function StockAnalysisExplorer({
                           <div className="py-2 flex items-center justify-between">
                             <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Market Cap</span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
-                              {formatLargeNum(data.overview.marketCap || (activeStockPrice * (data.overview.sharesOut || 500000000)))}
-                              <span className={`ml-1.5 text-[11px] font-bold ${(data.overview.marketCapGrowth && data.overview.marketCapGrowth < 0) ? 'text-rose-500' : 'text-emerald-500'}`}>
-                                {data.overview.marketCapGrowth != null ? `${data.overview.marketCapGrowth > 0 ? '+' : ''}${data.overview.marketCapGrowth}%` : '+5.0%'}
-                              </span>
+                              {data.overview.marketCap ? formatLargeNum(data.overview.marketCap) : '—'}
+                              {data.overview.marketCapGrowth != null && (
+                                <span className={`ml-1.5 text-[11px] font-bold ${data.overview.marketCapGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                                  {`${data.overview.marketCapGrowth > 0 ? '+' : ''}${data.overview.marketCapGrowth}%`}
+                                </span>
+                              )}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
                             <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Revenue (ttm)</span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
-                              {formatLargeNum(data.financials?.revenue || (data.overview.marketCap * 0.32))}
-                              <span className="ml-1.5 text-[11px] font-bold text-emerald-500">
-                                +{data.overview.revenueGrowth || '15.4'}%
-                              </span>
+                              {data.financials?.revenue != null ? formatLargeNum(data.financials.revenue) : '—'}
+                              {data.overview.revenueGrowth != null && (
+                                <span className={`ml-1.5 text-[11px] font-bold ${data.overview.revenueGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                                  {`${data.overview.revenueGrowth > 0 ? '+' : ''}${data.overview.revenueGrowth}%`}
+                                </span>
+                              )}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
                             <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Net Income</span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
-                              {formatLargeNum(data.financials?.netIncome || (data.overview.marketCap * 0.12))}
-                              <span className="ml-1.5 text-[11px] font-bold text-emerald-500">
-                                +{data.overview.netIncomeGrowth || '20.1'}%
-                              </span>
+                              {data.financials?.netIncome != null ? formatLargeNum(data.financials.netIncome) : '—'}
+                              {data.overview.netIncomeGrowth != null && (
+                                <span className={`ml-1.5 text-[11px] font-bold ${data.overview.netIncomeGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                                  {`${data.overview.netIncomeGrowth > 0 ? '+' : ''}${data.overview.netIncomeGrowth}%`}
+                                </span>
+                              )}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
                             <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">EPS</span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
-                              {data.metrics?.epsTrailing ? data.metrics.epsTrailing.toFixed(2) : (data.overview.peRatio ? (activeStockPrice / data.overview.peRatio).toFixed(2) : '—')}
-                              <span className="ml-1.5 text-[11px] font-bold text-emerald-500">
-                                +{data.overview.epsGrowth || '18.5'}%
-                              </span>
+                              {data.metrics?.epsTrailing != null ? data.metrics.epsTrailing.toFixed(2) : (data.overview.peRatio ? (activeStockPrice / data.overview.peRatio).toFixed(2) : '—')}
+                              {data.overview.epsGrowth != null && (
+                                <span className={`ml-1.5 text-[11px] font-bold ${data.overview.epsGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                                  {`${data.overview.epsGrowth > 0 ? '+' : ''}${data.overview.epsGrowth}%`}
+                                </span>
+                              )}
                             </span>
                           </div>
 
@@ -1629,7 +1637,7 @@ export default function StockAnalysisExplorer({
                               Shares Out <span className="text-[10px] text-ink-faint opacity-70">ⓘ</span>
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
-                              {data.overview.sharesOut ? formatStatCount(data.overview.sharesOut) : `${((data.overview.marketCap || 1e10) / activeStockPrice / 1e9).toFixed(2)}B`}
+                              {data.overview.sharesOut ? formatStatCount(data.overview.sharesOut) : '—'}
                             </span>
                           </div>
 

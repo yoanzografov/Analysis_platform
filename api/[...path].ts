@@ -5927,29 +5927,56 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       };
       const finalCurrencySymbol = currencySymMap[finalCurrency] || parsed.currencySymbol || '$';
 
-      const fmtLarge = (val: number) => {
-        if (!val || isNaN(val)) return `${finalCurrencySymbol}0`;
-        if (Math.abs(val) >= 1e12) return `${finalCurrencySymbol}${(val / 1e12).toFixed(1)}T`;
-        if (Math.abs(val) >= 1e9) return `${finalCurrencySymbol}${(val / 1e9).toFixed(1)}B`;
-        if (Math.abs(val) >= 1e6) return `${finalCurrencySymbol}${(val / 1e6).toFixed(1)}M`;
+      const fmtLarge = (val: number | null | undefined) => {
+        if (val == null || isNaN(val)) return '—';
+        if (Math.abs(val) >= 1e12) return `${finalCurrencySymbol}${(val / 1e12).toFixed(2)}T`;
+        if (Math.abs(val) >= 1e9) return `${finalCurrencySymbol}${(val / 1e9).toFixed(2)}B`;
+        if (Math.abs(val) >= 1e6) return `${finalCurrencySymbol}${(val / 1e6).toFixed(2)}M`;
         return `${finalCurrencySymbol}${val.toFixed(0)}`;
       };
 
-      const statementRows = [
-        { metric: 'Приходи (Revenue)', ttm: fmtLarge(totalRev), prevYear: fmtLarge(totalRev * 0.88), prev2Year: fmtLarge(totalRev * 0.74), prev3Year: fmtLarge(totalRev * 0.62) },
-        { metric: 'Брутна печалба (Gross Profit)', ttm: fmtLarge(grossProf), prevYear: fmtLarge(grossProf * 0.88), prev2Year: fmtLarge(grossProf * 0.74), prev3Year: fmtLarge(grossProf * 0.62) },
-        { metric: 'Оперативна печалба (EBIT)', ttm: fmtLarge(operInc), prevYear: fmtLarge(operInc * 0.85), prev2Year: fmtLarge(operInc * 0.71), prev3Year: fmtLarge(operInc * 0.59) },
-        { metric: 'Нетна печалба (Net Income)', ttm: fmtLarge(netInc), prevYear: fmtLarge(netInc * 0.84), prev2Year: fmtLarge(netInc * 0.70), prev3Year: fmtLarge(netInc * 0.57) },
-        { metric: 'Свободен паричен поток (FCF)', ttm: fmtLarge(fcf), prevYear: fmtLarge(fcf * 0.82), prev2Year: fmtLarge(fcf * 0.68), prev3Year: fmtLarge(fcf * 0.54) }
-      ];
+      const isPenceQuote = yfQuote?.currency === 'GBp' || yfQuote?.currency === 'GBX';
+      const historicalPrices = isPenceQuote
+        ? histPricesRaw.map(pt => ({ dateMs: pt.dateMs, close: pt.close / 100 }))
+        : histPricesRaw;
 
-      const revGrowthVal = fhMetrics?.revenueGrowthTTMYoy != null 
-        ? parseFloat(Number(fhMetrics.revenueGrowthTTMYoy).toFixed(1)) 
-        : (cleanTicker === 'NVDA' ? 83.4 : (cleanTicker === 'AAPL' ? 15.06 : (tv?.perf1Y != null ? parseFloat(Number(tv.perf1Y * 0.45).toFixed(1)) : 12.5)));
+      const yahooBundle = buildStatementsFromYahoo(yfAnnual, yfQuarterly, yfTrailing, {
+        currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
+        marketCap: Math.round(mCap),
+        employees: tv?.employees ?? null,
+        finToTradeFx,
+        historicalPrices,
+        stockAnalysisRatios: saHistRatios,
+      });
 
-      const netIncGrowthVal = fhMetrics?.epsGrowthTTMYoy != null 
-        ? parseFloat(Number(fhMetrics.epsGrowthTTMYoy).toFixed(1)) 
-        : (cleanTicker === 'NVDA' ? 122.7 : (cleanTicker === 'AAPL' ? 18.2 : 14.8));
+      // Single Source of Truth: yahooBundle.latestTtm is already scaled to trading currency (finToTradeFx)
+      // and uses canonical GAAP Net Income & GAAP Free Cash Flow (OCF - |CapEx|), NEVER Yahoo's levered FCF.
+      if (yahooBundle?.latestTtm) {
+        if (yahooBundle.latestTtm.revenue != null) totalRev = yahooBundle.latestTtm.revenue;
+        if (yahooBundle.latestTtm.grossProfit != null) grossProf = yahooBundle.latestTtm.grossProfit;
+        if (yahooBundle.latestTtm.operatingIncome != null) operInc = yahooBundle.latestTtm.operatingIncome;
+        if (yahooBundle.latestTtm.netIncome != null) netInc = yahooBundle.latestTtm.netIncome;
+        if (yahooBundle.latestTtm.freeCashFlow != null) fcf = yahooBundle.latestTtm.freeCashFlow;
+      }
+
+      const findStmtVal = (tbl: any, keys: string[], colIdx = 0): number | null => {
+        const periods = Array.isArray(tbl?.periods) ? tbl.periods : [];
+        const col = periods[colIdx];
+        if (!col) return null;
+        const rows = Array.isArray(tbl?.rows) ? tbl.rows : [];
+        const row = rows.find((r: any) => keys.includes(r?.key) || keys.some(k => String(r?.name || '').toLowerCase() === k.toLowerCase()));
+        const v = row?.values?.[col];
+        return typeof v === 'number' && Number.isFinite(v) ? v : null;
+      };
+
+      const stmtRevGrowth = findStmtVal(yahooBundle?.incomeStatement, ['revenue_growth']);
+      const stmtNiGrowth = findStmtVal(yahooBundle?.incomeStatement, ['net_income_growth']);
+      const revGrowthVal: number | null = stmtRevGrowth != null
+        ? parseFloat(Number(stmtRevGrowth).toFixed(1))
+        : (fhMetrics?.revenueGrowthTTMYoy != null ? parseFloat(Number(fhMetrics.revenueGrowthTTMYoy).toFixed(1)) : null);
+      const netIncGrowthVal: number | null = stmtNiGrowth != null
+        ? parseFloat(Number(stmtNiGrowth).toFixed(1))
+        : (fhMetrics?.epsGrowthTTMYoy != null ? parseFloat(Number(fhMetrics.epsGrowthTTMYoy).toFixed(1)) : null);
 
       const buildParams = {
         ticker: yahooTargetSym.includes('.') ? yahooTargetSym : cleanTicker,
@@ -5968,32 +5995,10 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         revenueGrowth: revGrowthVal,
         netIncomeGrowth: netIncGrowthVal,
         perf1Y: tv?.perf1Y ?? null,
-        grossMargin: grossProf && totalRev ? (grossProf / totalRev) * 100 : null,
-        operatingMargin: operMarginVal,
-        netMargin: netMarginVal
+        grossMargin: grossProf != null && totalRev != null && totalRev > 0 ? (grossProf / totalRev) * 100 : null,
+        operatingMargin: operInc != null && totalRev != null && totalRev > 0 ? (operInc / totalRev) * 100 : operMarginVal,
+        netMargin: netInc != null && totalRev != null && totalRev > 0 ? (netInc / totalRev) * 100 : netMarginVal
       };
-
-      const isPenceQuote = yfQuote?.currency === 'GBp' || yfQuote?.currency === 'GBX';
-      const historicalPrices = isPenceQuote
-        ? histPricesRaw.map(pt => ({ dateMs: pt.dateMs, close: pt.close / 100 }))
-        : histPricesRaw;
-
-      const yahooBundle = buildStatementsFromYahoo(yfAnnual, yfQuarterly, yfTrailing, {
-        currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
-        marketCap: Math.round(mCap),
-        employees: tv?.employees ?? null,
-        finToTradeFx,
-        historicalPrices,
-        stockAnalysisRatios: saHistRatios,
-      });
-
-      if (yahooBundle?.latestTtm) {
-        if (yahooBundle.latestTtm.revenue != null) totalRev = yahooBundle.latestTtm.revenue * finToTradeFx;
-        if (yahooBundle.latestTtm.grossProfit != null) grossProf = yahooBundle.latestTtm.grossProfit * finToTradeFx;
-        if (yahooBundle.latestTtm.operatingIncome != null) operInc = yahooBundle.latestTtm.operatingIncome * finToTradeFx;
-        if (yahooBundle.latestTtm.netIncome != null) netInc = yahooBundle.latestTtm.netIncome * finToTradeFx;
-        if (yahooBundle.latestTtm.freeCashFlow != null) fcf = yahooBundle.latestTtm.freeCashFlow * finToTradeFx;
-      }
 
       const incomeStatement = yahooBundle?.incomeStatement ?? buildIncomeStatement(buildParams, false);
       const balanceSheet = yahooBundle?.balanceSheet ?? buildBalanceSheet(buildParams, false);
@@ -6009,23 +6014,74 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       const trailingRatios = yahooBundle?.trailingRatios;
       const companySegments = getCompanySegments(cleanTicker, totalRev);
 
+      // Build summary statementRows directly from the real annual/TTM statement tables (ZERO fake multipliers)
+      const isHasTtm = incomeStatement?.periods?.[0] === 'TTM';
+      const cfHasTtm = cashFlow?.periods?.[0] === 'TTM';
+      const isOffset = isHasTtm ? 1 : 0;
+      const cfOffset = cfHasTtm ? 1 : 0;
+      const statementRows = [
+        {
+          metric: 'Приходи (Revenue)',
+          ttm: fmtLarge(isHasTtm ? findStmtVal(incomeStatement, ['revenue'], 0) : totalRev),
+          prevYear: fmtLarge(findStmtVal(incomeStatement, ['revenue'], isOffset)),
+          prev2Year: fmtLarge(findStmtVal(incomeStatement, ['revenue'], isOffset + 1)),
+          prev3Year: fmtLarge(findStmtVal(incomeStatement, ['revenue'], isOffset + 2)),
+        },
+        {
+          metric: 'Брутна печалба (Gross Profit)',
+          ttm: fmtLarge(isHasTtm ? findStmtVal(incomeStatement, ['gross_profit'], 0) : grossProf),
+          prevYear: fmtLarge(findStmtVal(incomeStatement, ['gross_profit'], isOffset)),
+          prev2Year: fmtLarge(findStmtVal(incomeStatement, ['gross_profit'], isOffset + 1)),
+          prev3Year: fmtLarge(findStmtVal(incomeStatement, ['gross_profit'], isOffset + 2)),
+        },
+        {
+          metric: 'Оперативна печалба (EBIT)',
+          ttm: fmtLarge(isHasTtm ? findStmtVal(incomeStatement, ['operating_income', 'ebit'], 0) : operInc),
+          prevYear: fmtLarge(findStmtVal(incomeStatement, ['operating_income', 'ebit'], isOffset)),
+          prev2Year: fmtLarge(findStmtVal(incomeStatement, ['operating_income', 'ebit'], isOffset + 1)),
+          prev3Year: fmtLarge(findStmtVal(incomeStatement, ['operating_income', 'ebit'], isOffset + 2)),
+        },
+        {
+          metric: 'Нетна печалба (Net Income)',
+          ttm: fmtLarge(isHasTtm ? findStmtVal(incomeStatement, ['net_income'], 0) : netInc),
+          prevYear: fmtLarge(findStmtVal(incomeStatement, ['net_income'], isOffset)),
+          prev2Year: fmtLarge(findStmtVal(incomeStatement, ['net_income'], isOffset + 1)),
+          prev3Year: fmtLarge(findStmtVal(incomeStatement, ['net_income'], isOffset + 2)),
+        },
+        {
+          metric: 'Свободен паричен поток (FCF)',
+          ttm: fmtLarge(cfHasTtm ? findStmtVal(cashFlow, ['fcf'], 0) : fcf),
+          prevYear: fmtLarge(findStmtVal(cashFlow, ['fcf'], cfOffset)),
+          prev2Year: fmtLarge(findStmtVal(cashFlow, ['fcf'], cfOffset + 1)),
+          prev3Year: fmtLarge(findStmtVal(cashFlow, ['fcf'], cfOffset + 2)),
+        },
+      ];
+
       const yfSD = yfSummary?.summaryDetail;
       const yfKS = yfSummary?.defaultKeyStatistics;
       const yfFD = yfSummary?.financialData;
 
-      const rawTotalCash = yfFD?.totalCash ?? yahooBundle?.latestTtm?.totalCash ?? null;
-      const rawTotalDebt = yfFD?.totalDebt ?? yahooBundle?.latestTtm?.totalDebt ?? null;
-      const realTotalCash = rawTotalCash != null ? rawTotalCash * finToTradeFx : null;
-      const realTotalDebt = rawTotalDebt != null ? rawTotalDebt * finToTradeFx : null;
+      const realTotalCash = yfFD?.totalCash != null
+        ? yfFD.totalCash * finToTradeFx
+        : (yahooBundle?.latestTtm?.totalCash ?? null);
+      const realTotalDebt = yfFD?.totalDebt != null
+        ? yfFD.totalDebt * finToTradeFx
+        : (yahooBundle?.latestTtm?.totalDebt ?? null);
       const realMarketCap = yfSD?.marketCap || mCap;
       const realEnterpriseValue = yfKS?.enterpriseValue ?? (
         realMarketCap && realTotalDebt != null && realTotalCash != null
           ? realMarketCap + realTotalDebt - realTotalCash
           : null
       );
-      const realFcf = yfFD?.freeCashflow != null ? yfFD.freeCashflow * finToTradeFx : (fcf || null);
-      const realRev = yfFD?.totalRevenue ?? (totalRev || null);
-      const realEbitda = yfFD?.ebitda ?? null;
+      // Canonical GAAP FCF (OCF - |CapEx|) from statements; only fall back to Yahoo financialData.freeCashflow if statements lack FCF
+      const realFcf = yahooBundle?.latestTtm?.freeCashFlow != null
+        ? yahooBundle.latestTtm.freeCashFlow
+        : (fcf ?? (yfFD?.freeCashflow != null ? yfFD.freeCashflow * finToTradeFx : null));
+      const realOcf = yahooBundle?.latestTtm?.operatingCashFlow != null
+        ? yahooBundle.latestTtm.operatingCashFlow
+        : (yfFD?.operatingCashflow != null ? yfFD.operatingCashflow * finToTradeFx : null);
+      const realRev = totalRev ?? (yfFD?.totalRevenue != null ? yfFD.totalRevenue * finToTradeFx : null);
+      const realEbitda = yfFD?.ebitda != null ? yfFD.ebitda * finToTradeFx : findStmtVal(incomeStatement, ['ebitda'], 0);
       const realSharesOut = yfKS?.sharesOutstanding ?? (sharesOut || null);
 
       const roundOrNull = (val: any, decimals = 2): number | null => {
@@ -6036,10 +6092,14 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       const realPeRatio = roundOrNull(yfSD?.trailingPE ?? peVal);
       const realForwardPe = roundOrNull(yfSD?.forwardPE ?? yfKS?.forwardPE ?? fwdPeVal);
       const realPegRatio = roundOrNull(yfKS?.pegRatio ?? pegVal);
-      const realPriceToSales = roundOrNull(yfSD?.priceToSalesTrailing12Months ?? psVal);
+      const realPriceToSales = roundOrNull(
+        realRev && realRev > 0 && realMarketCap > 0
+          ? realMarketCap / realRev
+          : (yfSD?.priceToSalesTrailing12Months ?? psVal)
+      );
       const realPriceToBook = roundOrNull(yfKS?.priceToBook ?? pbVal);
       const realPriceToFcf = roundOrNull(
-        tv?.pfcf ?? (realFcf && realFcf > 0 && realMarketCap > 0 ? realMarketCap / realFcf : null)
+        realFcf && realFcf > 0 && realMarketCap > 0 ? realMarketCap / realFcf : (tv?.pfcf ?? null)
       );
       const realEvToRevenue = roundOrNull(
         yfKS?.enterpriseToRevenue ?? (realEnterpriseValue && realRev && realRev > 0 ? realEnterpriseValue / realRev : null)
@@ -6051,12 +6111,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
       const realRoe = roundOrNull(yfFD?.returnOnEquity != null ? yfFD.returnOnEquity * 100 : roeVal, 1);
       const realRoa = roundOrNull(yfFD?.returnOnAssets != null ? yfFD.returnOnAssets * 100 : roaVal, 1);
-      const findTableLatestVal = (tbl: any, keys: string[]): number | null => {
-        const rows = Array.isArray(tbl?.rows) ? tbl.rows : [];
-        const row = rows.find((r: any) => keys.includes(r?.id) || keys.some(k => String(r?.label || '').toLowerCase().includes(k.toLowerCase())));
-        const v = Array.isArray(row?.values) ? row.values[0] : null;
-        return typeof v === 'number' && Number.isFinite(v) ? v : null;
-      };
+      const findTableLatestVal = (tbl: any, keys: string[]): number | null => findStmtVal(tbl, keys, 0);
       const realRoic = roundOrNull(
         findTableLatestVal(trailingRatios, ['roic', 'Return on Invested Capital', 'Return on Capital']) ??
         findTableLatestVal(ratios, ['roic', 'Return on Invested Capital', 'Return on Capital']) ??
@@ -6065,15 +6120,21 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         1
       );
       const realGrossMargin = roundOrNull(
-        yfFD?.grossMargins != null ? yfFD.grossMargins * 100 : (totalRev > 0 ? (grossProf / totalRev) * 100 : null),
+        realRev && realRev > 0 && grossProf != null
+          ? (grossProf / realRev) * 100
+          : (yfFD?.grossMargins != null ? yfFD.grossMargins * 100 : null),
         1
       );
       const realProfitMargin = roundOrNull(
-        yfFD?.profitMargins != null ? yfFD.profitMargins * 100 : netMarginVal,
+        realRev && realRev > 0 && netInc != null
+          ? (netInc / realRev) * 100
+          : (yfFD?.profitMargins != null ? yfFD.profitMargins * 100 : netMarginVal),
         1
       );
       const realOperMargin = roundOrNull(
-        yfFD?.operatingMargins != null ? yfFD.operatingMargins * 100 : operMarginVal,
+        realRev && realRev > 0 && operInc != null
+          ? (operInc / realRev) * 100
+          : (yfFD?.operatingMargins != null ? yfFD.operatingMargins * 100 : operMarginVal),
         1
       );
       const realFcfMargin = roundOrNull(
@@ -6086,13 +6147,19 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       const realDebtToEbitda = roundOrNull(
         realTotalDebt != null && realEbitda && realEbitda > 0 ? realTotalDebt / realEbitda : null
       );
-      const ttmIntExp = findTableLatestVal(trailingIncomeStatement, ['interestExpense', 'Interest Expense']) ??
-        findTableLatestVal(incomeStatement, ['interestExpense', 'Interest Expense']) ?? null;
-      const ttmOpInc = findTableLatestVal(trailingIncomeStatement, ['operatingIncome', 'Operating Income']) ?? operInc ?? null;
+      const ttmIntExp = findTableLatestVal(trailingIncomeStatement, ['interest_exp', 'Interest Expense / (Income)']) ??
+        findTableLatestVal(incomeStatement, ['interest_exp', 'Interest Expense / (Income)']) ?? null;
+      const ttmOpInc = findTableLatestVal(trailingIncomeStatement, ['operating_income', 'ebit', 'Operating Income']) ?? operInc ?? null;
       const realInterestCoverage = roundOrNull(
         ttmOpInc != null && ttmIntExp != null && Math.abs(ttmIntExp) > 0 ? ttmOpInc / Math.abs(ttmIntExp) : null,
         1
       );
+      const realFcfPerShare: number | null = (realFcf != null && realSharesOut != null && realSharesOut > 0)
+        ? (realFcf / realSharesOut)
+        : fcfPerShare;
+      const realRevPerShare: number | null = (realRev != null && realSharesOut != null && realSharesOut > 0)
+        ? (realRev / realSharesOut)
+        : revPerShare;
       const realBeta = roundOrNull(yfSD?.beta ?? yfKS?.beta ?? tv?.beta ?? fhMetrics?.beta);
       const scale52w = (v: any): number | null => {
         if (v == null || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return null;
@@ -6197,13 +6264,13 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           grossProfit: grossProf,
           operatingIncome: operInc,
           netIncome: netInc,
-          operatingCashFlow: yahooBundle?.latestTtm?.operatingCashFlow != null ? yahooBundle.latestTtm.operatingCashFlow * finToTradeFx : null,
+          operatingCashFlow: realOcf,
           freeCashFlow: realFcf,
           totalCash: realTotalCash,
           totalDebt: realTotalDebt,
-          grossMargin: (grossProf != null && totalRev != null && totalRev > 0) ? parseFloat(((grossProf / totalRev) * 100).toFixed(1)) : null,
-          operatingMargin: operMarginVal != null ? parseFloat(operMarginVal.toFixed(1)) : null,
-          profitMargin: netMarginVal != null ? parseFloat(netMarginVal.toFixed(1)) : null,
+          grossMargin: realGrossMargin,
+          operatingMargin: realOperMargin,
+          profitMargin: realProfitMargin,
           statementRows,
           incomeStatement,
           balanceSheet,
@@ -6283,10 +6350,10 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         metrics: {
           epsTrailing: epsTrailing ? parseFloat(epsTrailing.toFixed(2)) : null,
           epsForward: epsForward ? parseFloat(epsForward.toFixed(2)) : null,
-          revenuePerShare: revPerShare ? parseFloat(revPerShare.toFixed(2)) : null,
+          revenuePerShare: realRevPerShare != null ? parseFloat(realRevPerShare.toFixed(2)) : null,
           bookValuePerShare: bookPerShare ? parseFloat(bookPerShare.toFixed(2)) : null,
           cashPerShare: cashPerShare ? parseFloat(cashPerShare.toFixed(2)) : null,
-          fcfPerShare: fcfPerShare ? parseFloat(fcfPerShare.toFixed(2)) : null
+          fcfPerShare: realFcfPerShare != null ? parseFloat(realFcfPerShare.toFixed(2)) : null
         },
         dividends: dividendsData,
         history: {

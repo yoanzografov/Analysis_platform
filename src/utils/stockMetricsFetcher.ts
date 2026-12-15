@@ -694,6 +694,20 @@ async function fetchFromYahooFundamentals(
       .catch(() => []),
   ]);
 
+  const rawQuoteCcy = String(quote?.currency || 'USD');
+  const tradeCcy = rawQuoteCcy === 'GBp' || rawQuoteCcy === 'GBX' ? 'GBP' : rawQuoteCcy;
+  const rawFinCcy = String(qs?.financialData?.financialCurrency || tradeCcy);
+  const finCcy = rawFinCcy === 'GBp' || rawFinCcy === 'GBX' ? 'GBP' : rawFinCcy;
+  let finToTradeFx = 1;
+  if (finCcy && tradeCcy && finCcy !== tradeCcy) {
+    try {
+      const fxQ = await yahooFinance.quote(`${finCcy}${tradeCcy}=X`).catch(() => null);
+      if (typeof fxQ?.regularMarketPrice === 'number' && fxQ.regularMarketPrice > 0) {
+        finToTradeFx = fxQ.regularMarketPrice;
+      }
+    } catch {}
+  }
+
   const toDateStr = (d: any): string | null => {
     if (d == null) return null;
     let dt: Date;
@@ -711,7 +725,9 @@ async function fetchFromYahooFundamentals(
   const extractSeries = (
     records: any[],
     keys: string[],
-    isAnnual = false
+    isAnnual = false,
+    scaleFactor = 1,
+    customExtractor?: (r: any) => number | null
   ): MetricDataPoint[] => {
     if (!Array.isArray(records)) return [];
     const pts: MetricDataPoint[] = [];
@@ -719,17 +735,19 @@ async function fetchFromYahooFundamentals(
     for (const r of records) {
       const date = toDateStr(r?.date);
       if (!date || seen.has(date)) continue;
-      let val: number | null = null;
-      for (const k of keys) {
-        const v = toFiniteNumber(r?.[k]);
-        if (v !== null) {
-          val = v;
-          break;
+      let val: number | null = customExtractor ? customExtractor(r) : null;
+      if (val === null) {
+        for (const k of keys) {
+          const v = toFiniteNumber(r?.[k]);
+          if (v !== null) {
+            val = v;
+            break;
+          }
         }
       }
       if (val === null) continue;
       seen.add(date);
-      pts.push({ date, value: val, change: null, growth: null });
+      pts.push({ date, value: val * scaleFactor, change: null, growth: null });
     }
     pts.sort((a, b) => b.date.localeCompare(a.date));
     return enrichYoYChangeAndGrowth(pts, isAnnual);
@@ -748,17 +766,26 @@ async function fetchFromYahooFundamentals(
     return enrichYoYChangeAndGrowth(ttm, false);
   };
 
+  const canonicalFcfExtractor = (r: any): number | null => {
+    const ocf = toFiniteNumber(r?.operatingCashFlow) ?? toFiniteNumber(r?.cashFlowFromContinuingOperatingActivities);
+    const capex = toFiniteNumber(r?.capitalExpenditure) ?? toFiniteNumber(r?.purchaseOfPPE);
+    if (ocf !== null && capex !== null) return ocf - Math.abs(capex);
+    return toFiniteNumber(r?.freeCashFlow);
+  };
+
   const makeRowAndGrowth = (
     name: string,
     category: string,
     keys: string[],
     valueType: 'CURRENCY' | 'PERCENT' | 'NUMBER' = 'CURRENCY',
-    includeGrowth = true
+    includeGrowth = true,
+    customExtractor?: (r: any) => number | null
   ): MetricSeries[] => {
-    const q = extractSeries(tsQuarterly, keys, false);
-    const trRaw = extractSeries(tsTrailing, keys, false);
-    const tr = trRaw.length >= 2 ? trRaw : computeRollingTtm(q);
-    const an = extractSeries(tsAnnual, keys, true);
+    const scale = valueType === 'CURRENCY' ? finToTradeFx : 1;
+    const q = extractSeries(tsQuarterly, keys, false, scale, customExtractor);
+    const trRaw = extractSeries(tsTrailing, keys, false, scale, customExtractor);
+    const tr = trRaw.length >= 1 ? trRaw : computeRollingTtm(q);
+    const an = extractSeries(tsAnnual, keys, true, scale, customExtractor);
 
     if (q.length === 0 && tr.length === 0 && an.length === 0) return [];
 
@@ -827,8 +854,8 @@ async function fetchFromYahooFundamentals(
     ...makeRowAndGrowth('Gross Profit', 'Revenue & Profitability', ['grossProfit']),
     ...makeRowAndGrowth('Operating Income', 'Revenue & Profitability', ['operatingIncome', 'totalOperatingIncomeAsReported']),
     ...makeRowAndGrowth('EBITDA', 'Revenue & Profitability', ['EBITDA', 'normalizedEBITDA']),
-    ...makeRowAndGrowth('Net Income', 'Revenue & Profitability', ['netIncome', 'netIncomeCommonStockholders']),
-    ...makeRowAndGrowth('Free Cash Flow', 'Revenue & Profitability', ['freeCashFlow']),
+    ...makeRowAndGrowth('Net Income', 'Revenue & Profitability', ['netIncome', 'netIncomeCommonStockholders', 'netIncomeContinuousOperations', 'netIncomeFromContinuingOperations']),
+    ...makeRowAndGrowth('Free Cash Flow', 'Revenue & Profitability', ['freeCashFlow'], 'CURRENCY', true, canonicalFcfExtractor),
   ];
   const profDetail = profRows.filter((r) => !r.isGrowthRow);
   if (profDetail.length > 0) {
@@ -893,9 +920,9 @@ async function fetchFromYahooFundamentals(
         rollingTtmMargin.push({ date: slice[0].date, value: (sumNum / sumDen) * 100, change: null, growth: null });
       }
     }
-    const tr = rollingTtmMargin.length >= 2
-      ? enrichYoYChangeAndGrowth(rollingTtmMargin, false)
-      : (trRaw.length >= 2 ? trRaw : (an.length > 0 ? an : trRaw));
+    const tr = trRaw.length >= 1
+      ? trRaw
+      : (rollingTtmMargin.length >= 1 ? enrichYoYChangeAndGrowth(rollingTtmMargin, false) : an);
     return {
       name,
       category: 'Profitability Margins',
@@ -912,7 +939,7 @@ async function fetchFromYahooFundamentals(
     buildMarginSeries('Gross Margin', ['grossProfit']),
     buildMarginSeries('Operating Margin', ['operatingIncome', 'totalOperatingIncomeAsReported']),
     buildMarginSeries('EBITDA Margin', ['EBITDA', 'normalizedEBITDA']),
-    buildMarginSeries('Profit Margin', ['netIncome', 'netIncomeCommonStockholders']),
+    buildMarginSeries('Profit Margin', ['netIncome', 'netIncomeCommonStockholders', 'netIncomeContinuousOperations', 'netIncomeFromContinuingOperations']),
     buildMarginSeries('FCF Margin', ['freeCashFlow']),
   ].filter((s): s is MetricSeries => s !== null);
 
@@ -930,14 +957,11 @@ async function fetchFromYahooFundamentals(
     });
   }
 
-  const rawFinCcy = qs?.financialData?.financialCurrency || quote?.currency || 'USD';
-  const currency = rawFinCcy === 'GBp' || rawFinCcy === 'GBX' ? 'GBP' : rawFinCcy;
-
   return {
     ticker: cleanSym.toUpperCase(),
     companyName: quote?.longName || quote?.shortName || cleanSym.toUpperCase(),
     exchange: quote?.fullExchangeName || quote?.exchange || (rawTicker.includes(':') ? rawTicker.split(':')[0] : ''),
-    currency,
+    currency: tradeCcy,
     source: 'yahoo-fundamentals',
     sourceLabel: 'Yahoo Finance / официални финансови отчети (SEC / IFRS)',
     sourceUrl: null,

@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE_URL = (process.env.BASE_URL || 'https://analysis-platform-pink.vercel.app').replace(/\/$/, '');
+const BASE_URL = (process.env.BASE_URL || 'https://rayves-platform.onrender.com').replace(/\/$/, '');
 
 const CANARY_STOCKS = [
   { ticker: 'AAPL', expectedCurrency: 'USD' },
@@ -34,6 +34,9 @@ const CANARY_STOCKS = [
   { ticker: 'GOOG', expectedCurrency: 'USD' },
   { ticker: 'META', expectedCurrency: 'USD' },
   { ticker: 'BRK.B', expectedCurrency: 'USD' },
+  { ticker: 'TSM', expectedCurrency: 'USD' },
+  { ticker: 'ASML', expectedCurrency: 'USD' },
+  { ticker: 'NVO', expectedCurrency: 'USD' },
   { ticker: 'EPA:MC', expectedCurrency: 'EUR' },
   { ticker: 'ETR:SAP', expectedCurrency: 'EUR' },
   { ticker: 'STMPA', expectedCurrency: 'EUR' },
@@ -144,6 +147,27 @@ async function main() {
     }
     if (o.week52High && o.currentPrice > 0 && o.week52High > o.currentPrice * 10) {
       issues.push(`possible GBp pence leak: price=${o.currentPrice}, 52W High=${o.week52High}`);
+    }
+
+    // TTM Net Income & FCF strict cross-tab parity check (Overview === IS === CF === Trailing)
+    const fin = details?.financials || {};
+    const firstColVal = (stmt, key) => {
+      const col = stmt?.periods?.[0];
+      const row = stmt?.rows?.find(r => r.key === key);
+      return col && row && typeof row.values?.[col] === 'number' ? row.values[col] : null;
+    };
+    const approxEq = (a, b) => a == null || b == null || Math.abs(a - b) <= Math.max(1, Math.abs(a) * 1e-4);
+    const niIs = firstColVal(fin.incomeStatement, 'net_income');
+    const niCf = firstColVal(fin.cashFlow, 'net_income');
+    const niTr = firstColVal(fin.trailingIncomeStatement, 'net_income');
+    if (!approxEq(fin.netIncome, niIs) || !approxEq(niIs, niCf) || !approxEq(niIs, niTr)) {
+      issues.push(`TTM Net Income mismatch (Ov=${fin.netIncome}, IS=${niIs}, CF=${niCf}, Tr=${niTr})`);
+    }
+    const fcfIs = firstColVal(fin.incomeStatement, 'fcf');
+    const fcfCf = firstColVal(fin.cashFlow, 'fcf');
+    const fcfTr = firstColVal(fin.trailingCashFlow, 'fcf');
+    if (!approxEq(fin.freeCashFlow, fcfIs) || !approxEq(fcfIs, fcfCf) || !approxEq(fcfIs, fcfTr)) {
+      issues.push(`TTM FCF mismatch (Ov=${fin.freeCashFlow}, IS=${fcfIs}, CF=${fcfCf}, Tr=${fcfTr})`);
     }
 
     const icon = issues.length === 0 ? '✅' : '❌';

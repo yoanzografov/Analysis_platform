@@ -453,7 +453,7 @@ async function buildYahooFallbackStatistics(
   aaaYieldPct: number | null
 ): Promise<StockStatisticsResponse | null> {
   const period1 = new Date(Date.now() - 45 * 86400_000);
-  const [quote, summary, chartRes] = await Promise.all([
+  const [quote, summary, chartRes, tsTrailing] = await Promise.all([
     yahooFinance.quote(yfSym).catch(() => null),
     yahooFinance
       .quoteSummary(yfSym, {
@@ -472,6 +472,9 @@ async function buildYahooFallbackStatistics(
       })
       .catch(() => null),
     yahooFinance.chart(yfSym, { period1, interval: '1d' }).catch(() => null),
+    yahooFinance
+      .fundamentalsTimeSeries(yfSym, { period1: '2024-01-01', type: 'trailing', module: 'all' }, { validateResult: false })
+      .catch(() => []),
   ]);
 
   if (!quote && !summary) return null;
@@ -485,6 +488,9 @@ async function buildYahooFallbackStatistics(
   const inc = summary?.incomeStatementHistory?.incomeStatementHistory?.[0] || {};
   const bal = summary?.balanceSheetHistory?.balanceSheetStatements?.[0] || {};
   const cf = summary?.cashflowStatementHistory?.cashflowStatements?.[0] || {};
+  const trLatest = Array.isArray(tsTrailing) && tsTrailing.length > 0
+    ? [...tsTrailing].sort((a: any, b: any) => new Date(b?.date || 0).getTime() - new Date(a?.date || 0).getTime())[0]
+    : null;
 
   const rawCcy = String(quote?.currency || pr?.currency || 'USD');
   const isPence = rawCcy === 'GBp' || rawCcy === 'GBX';
@@ -492,33 +498,64 @@ async function buildYahooFallbackStatistics(
   const ccySym = toCurrencySymbol(currency);
   const pxDiv = isPence ? 100 : 1;
 
+  const rawFinCcy = String(fd?.financialCurrency || currency);
+  const finCurrency = rawFinCcy === 'GBp' || rawFinCcy === 'GBX' ? 'GBP' : rawFinCcy;
+  let finToTradeFx = 1;
+  if (finCurrency && currency && finCurrency !== currency) {
+    try {
+      const fxQ = await yahooFinance.quote(`${finCurrency}${currency}=X`).catch(() => null);
+      if (typeof fxQ?.regularMarketPrice === 'number' && fxQ.regularMarketPrice > 0) {
+        finToTradeFx = fxQ.regularMarketPrice;
+      }
+    } catch {}
+  }
+  const scaleFin = (v: number | null): number | null =>
+    v !== null && Number.isFinite(v) ? v * finToTradeFx : null;
+  const numOf = (obj: any, ...keys: string[]): number | null => {
+    if (!obj) return null;
+    for (const k of keys) {
+      const v = obj[k];
+      if (typeof v === 'number' && Number.isFinite(v)) return v;
+    }
+    return null;
+  };
+
   const price = typeof quote?.regularMarketPrice === 'number' ? quote.regularMarketPrice / pxDiv : null;
   const marketCap = typeof quote?.marketCap === 'number' ? quote.marketCap : (typeof pr?.marketCap === 'number' ? pr.marketCap : null);
   const ev = typeof ks?.enterpriseValue === 'number' ? ks.enterpriseValue : null;
   const sharesOut = typeof ks?.sharesOutstanding === 'number' ? ks.sharesOutstanding : (typeof quote?.sharesOutstanding === 'number' ? quote.sharesOutstanding : null);
-  const revenue = typeof fd?.totalRevenue === 'number' ? fd.totalRevenue : (typeof inc?.totalRevenue === 'number' ? inc.totalRevenue : null);
-  const grossProfit = typeof fd?.grossProfits === 'number' ? fd.grossProfits : (typeof inc?.grossProfit === 'number' ? inc.grossProfit : null);
-  const opIncome = typeof inc?.operatingIncome === 'number' ? inc.operatingIncome : (typeof fd?.operatingMargins === 'number' && revenue ? fd.operatingMargins * revenue : null);
-  const pretaxIncome = typeof inc?.incomeBeforeTax === 'number' ? inc.incomeBeforeTax : null;
-  const incomeTax = typeof inc?.incomeTaxExpense === 'number' ? inc.incomeTaxExpense : null;
-  const netIncome = typeof ks?.netIncomeToCommon === 'number' ? ks.netIncomeToCommon : (typeof inc?.netIncome === 'number' ? inc.netIncome : null);
-  const ebitda = typeof fd?.ebitda === 'number' ? fd.ebitda : null;
-  const ebit = typeof inc?.ebit === 'number' ? inc.ebit : opIncome;
+  const revenue = scaleFin(numOf(trLatest, 'totalRevenue', 'operatingRevenue') ?? (typeof fd?.totalRevenue === 'number' ? fd.totalRevenue : (typeof inc?.totalRevenue === 'number' ? inc.totalRevenue : null)));
+  const grossProfit = scaleFin(numOf(trLatest, 'grossProfit') ?? (typeof fd?.grossProfits === 'number' ? fd.grossProfits : (typeof inc?.grossProfit === 'number' ? inc.grossProfit : null)));
+  const opIncome = scaleFin(numOf(trLatest, 'operatingIncome', 'totalOperatingIncomeAsReported') ?? (typeof inc?.operatingIncome === 'number' ? inc.operatingIncome : (typeof fd?.operatingMargins === 'number' && typeof fd?.totalRevenue === 'number' ? fd.operatingMargins * fd.totalRevenue : null)));
+  const pretaxIncome = scaleFin(numOf(trLatest, 'pretaxIncome') ?? (typeof inc?.incomeBeforeTax === 'number' ? inc.incomeBeforeTax : null));
+  const incomeTax = scaleFin(numOf(trLatest, 'taxProvision') ?? (typeof inc?.incomeTaxExpense === 'number' ? inc.incomeTaxExpense : null));
+  const netIncome = scaleFin(
+    numOf(trLatest, 'netIncome', 'netIncomeCommonStockholders', 'netIncomeContinuousOperations', 'netIncomeFromContinuingOperations') ??
+    (typeof ks?.netIncomeToCommon === 'number' ? ks.netIncomeToCommon : (typeof inc?.netIncome === 'number' ? inc.netIncome : null))
+  );
+  const ebitda = scaleFin(numOf(trLatest, 'EBITDA', 'normalizedEBITDA') ?? (typeof fd?.ebitda === 'number' ? fd.ebitda : null));
+  const ebit = scaleFin(numOf(trLatest, 'EBIT') ?? (typeof inc?.ebit === 'number' ? inc.ebit : null)) ?? opIncome;
   const eps = typeof quote?.epsTrailingTwelveMonths === 'number' ? quote.epsTrailingTwelveMonths / pxDiv : (typeof ks?.trailingEps === 'number' ? ks.trailingEps / pxDiv : null);
-  const cash = typeof fd?.totalCash === 'number' ? fd.totalCash : null;
-  const debt = typeof fd?.totalDebt === 'number' ? fd.totalDebt : null;
+  const cash = scaleFin(typeof fd?.totalCash === 'number' ? fd.totalCash : null);
+  const debt = scaleFin(typeof fd?.totalDebt === 'number' ? fd.totalDebt : null);
   const netCash = cash !== null && debt !== null ? cash - debt : null;
-  const bvps = typeof ks?.bookValue === 'number' ? ks.bookValue / pxDiv : null;
-  const equity = typeof bal?.totalStockholderEquity === 'number' ? bal.totalStockholderEquity : (bvps !== null && sharesOut !== null ? bvps * sharesOut : null);
-  const ocf = typeof fd?.operatingCashflow === 'number' ? fd.operatingCashflow : (typeof cf?.totalCashFromOperatingActivities === 'number' ? cf.totalCashFromOperatingActivities : null);
-  const capex = typeof cf?.capitalExpenditures === 'number' ? cf.capitalExpenditures : null;
-  const fcf = typeof fd?.freeCashflow === 'number' ? fd.freeCashflow : (ocf !== null && capex !== null ? ocf + capex : null);
-  const depAmort = typeof cf?.depreciation === 'number' ? cf.depreciation : null;
-  const netBorrowing = typeof cf?.netBorrowings === 'number' ? cf.netBorrowings : null;
-  const workingCapital =
+  const bvps = scaleFin(typeof ks?.bookValue === 'number' ? ks.bookValue / pxDiv : null);
+  const equity = scaleFin(typeof bal?.totalStockholderEquity === 'number' ? bal.totalStockholderEquity : null) ?? (bvps !== null && sharesOut !== null ? bvps * sharesOut : null);
+  const ocfRaw = numOf(trLatest, 'operatingCashFlow', 'cashFlowFromContinuingOperatingActivities') ?? (typeof fd?.operatingCashflow === 'number' ? fd.operatingCashflow : (typeof cf?.totalCashFromOperatingActivities === 'number' ? cf.totalCashFromOperatingActivities : null));
+  const capexRaw = numOf(trLatest, 'capitalExpenditure', 'purchaseOfPPE') ?? (typeof cf?.capitalExpenditures === 'number' ? cf.capitalExpenditures : null);
+  const fcfRaw = (ocfRaw !== null && capexRaw !== null)
+    ? (ocfRaw - Math.abs(capexRaw))
+    : (numOf(trLatest, 'freeCashFlow') ?? (typeof fd?.freeCashflow === 'number' ? fd.freeCashflow : null));
+  const ocf = scaleFin(ocfRaw);
+  const capex = scaleFin(capexRaw);
+  const fcf = scaleFin(fcfRaw);
+  const depAmort = scaleFin(numOf(trLatest, 'depreciationAndAmortization', 'reconciledDepreciation') ?? (typeof cf?.depreciation === 'number' ? cf.depreciation : null));
+  const netBorrowing = scaleFin(typeof cf?.netBorrowings === 'number' ? cf.netBorrowings : null);
+  const workingCapital = scaleFin(
     typeof bal?.totalCurrentAssets === 'number' && typeof bal?.totalCurrentLiabilities === 'number'
       ? bal.totalCurrentAssets - bal.totalCurrentLiabilities
-      : null;
+      : null
+  );
 
   const chartQuotes = Array.isArray(chartRes?.quotes) ? chartRes.quotes : [];
   const closes = chartQuotes.map((q: any) => q?.close).filter((v: any): v is number => typeof v === 'number' && Number.isFinite(v));
