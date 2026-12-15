@@ -247,7 +247,7 @@ export function buildStatementsFromYahoo(
     const scaled = v * fx;
     return decimals !== undefined ? parseFloat(scaled.toFixed(decimals)) : scaled;
   };
-  const perShareKeys = new Set(['eps_basic', 'eps_diluted', 'fcf_per_share', 'rev_per_share', 'bvps']);
+  const perShareKeys = new Set(['eps_basic', 'eps_diluted', 'fcf_per_share', 'rev_per_share', 'bvps', 'bv_per_share']);
   const scaleCurrencyTable = (table: FinancialStatementTable): FinancialStatementTable => {
     if (fx === 1) return table;
     return {
@@ -627,7 +627,12 @@ export function buildStatementsFromYahoo(
       mCapByPeriod[p] = mc;
 
       const saEv = saVal(p, 'ev');
-      if (saEv !== null && saEv > 0) {
+      if (p === 'TTM' && mc !== null && mc > 0) {
+        // Live TTM Enterprise Value MUST always equal live Market Cap + Balance Sheet Total Debt - Total Cash
+        const td = calcTotalDebt(map[p]);
+        const tc = num(map[p], 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents');
+        evByPeriod[p] = td !== null && tc !== null ? mc + td - tc : (td !== null ? mc + td : mc);
+      } else if (saEv !== null && saEv > 0) {
         evByPeriod[p] = saEv / fx;
       } else if (mc !== null && mc > 0) {
         const td = calcTotalDebt(map[p]);
@@ -652,19 +657,32 @@ export function buildStatementsFromYahoo(
       values: evByPeriod,
     };
 
+    // Helper: for live 'TTM', always prefer exact formula from live statements/marketCap so every tab agrees 100%;
+    // for historical periods, prefer StockAnalysis year-end snapshots when available.
+    const preferLiveOrSa = (p: string, liveVal: number | null, saFallback: number | null, decimals = 2): number | null => {
+      if (p === 'TTM') {
+        const v = liveVal ?? saFallback;
+        return v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(decimals)) : null;
+      }
+      const v = saFallback ?? liveVal;
+      return v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(decimals)) : null;
+    };
+
     const peRow: FinancialStatementRow = {
       name: 'P/E Ratio',
       key: 'pe',
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'pe');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const mc = mCapByPeriod[p];
         const ni = getAnnualizedFlow(idx, calcNetIncome);
-        if (mc !== null && mc > 0 && ni !== null && ni > 0) return [p, parseFloat((mc / ni).toFixed(2))];
-        const px = histPriceByPeriod[p];
-        const eps = !isQuarterlyMode ? num(map[p], 'dilutedEPS', 'basicEPS') : null;
-        return [p, px !== null && px > 0 && eps !== null && eps > 0 ? parseFloat((px / eps).toFixed(2)) : null];
+        let live: number | null = mc !== null && mc > 0 && ni !== null && ni > 0 ? (mc / ni) : null;
+        if (live === null) {
+          const px = histPriceByPeriod[p];
+          const eps = !isQuarterlyMode ? num(map[p], 'dilutedEPS', 'basicEPS') : null;
+          if (px !== null && px > 0 && eps !== null && eps > 0) live = px / eps;
+        }
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -684,10 +702,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'ps');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const mc = mCapByPeriod[p];
         const rev = getAnnualizedFlow(idx, calcRevenue);
-        return [p, mc !== null && mc > 0 && rev !== null && rev > 0 ? parseFloat((mc / rev).toFixed(2)) : null];
+        const live = mc !== null && mc > 0 && rev !== null && rev > 0 ? (mc / rev) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -697,10 +715,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const sa = saVal(p, 'pb');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const mc = mCapByPeriod[p];
         const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity', 'totalEquityGrossMinorityInterest');
-        return [p, mc !== null && mc > 0 && eq !== null && eq > 0 ? parseFloat((mc / eq).toFixed(2)) : null];
+        const live = mc !== null && mc > 0 && eq !== null && eq > 0 ? (mc / eq) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -710,10 +728,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const sa = saVal(p, 'ptbvRatio');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const mc = mCapByPeriod[p];
         const tbv = num(map[p], 'tangibleBookValue');
-        return [p, mc !== null && mc > 0 && tbv !== null && tbv > 0 ? parseFloat((mc / tbv).toFixed(2)) : null];
+        const live = mc !== null && mc > 0 && tbv !== null && tbv > 0 ? (mc / tbv) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -723,10 +741,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'pfcf');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const mc = mCapByPeriod[p];
         const fcf = getAnnualizedFlow(idx, calcFcf);
-        return [p, mc !== null && mc > 0 && fcf !== null && fcf > 0 ? parseFloat((mc / fcf).toFixed(2)) : null];
+        const live = mc !== null && mc > 0 && fcf !== null && fcf > 0 ? (mc / fcf) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -736,10 +754,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'pocf');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const mc = mCapByPeriod[p];
         const ocf = getAnnualizedFlow(idx, calcOcf);
-        return [p, mc !== null && mc > 0 && ocf !== null && ocf > 0 ? parseFloat((mc / ocf).toFixed(2)) : null];
+        const live = mc !== null && mc > 0 && ocf !== null && ocf > 0 ? (mc / ocf) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -759,10 +777,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'evrevenue');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const ev = evByPeriod[p];
         const rev = getAnnualizedFlow(idx, calcRevenue);
-        return [p, ev !== null && ev > 0 && rev !== null && rev > 0 ? parseFloat((ev / rev).toFixed(2)) : null];
+        const live = ev !== null && ev > 0 && rev !== null && rev > 0 ? (ev / rev) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -772,10 +790,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'evebitda');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const ev = evByPeriod[p];
         const eb = getAnnualizedFlow(idx, calcEbitda);
-        return [p, ev !== null && ev > 0 && eb !== null && eb > 0 ? parseFloat((ev / eb).toFixed(2)) : null];
+        const live = ev !== null && ev > 0 && eb !== null && eb > 0 ? (ev / eb) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -785,10 +803,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'evebit');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const ev = evByPeriod[p];
         const ebit = getAnnualizedFlow(idx, calcEbit);
-        return [p, ev !== null && ev > 0 && ebit !== null && ebit > 0 ? parseFloat((ev / ebit).toFixed(2)) : null];
+        const live = ev !== null && ev > 0 && ebit !== null && ebit > 0 ? (ev / ebit) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -798,10 +816,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'evfcf');
-        if (sa !== null && sa > 0) return [p, parseFloat(sa.toFixed(2))];
         const ev = evByPeriod[p];
         const fcf = getAnnualizedFlow(idx, calcFcf);
-        return [p, ev !== null && ev > 0 && fcf !== null && fcf > 0 ? parseFloat((ev / fcf).toFixed(2)) : null];
+        const live = ev !== null && ev > 0 && fcf !== null && fcf > 0 ? (ev / fcf) : null;
+        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
     };
 
@@ -811,10 +829,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const sa = saVal(p, 'debtequity');
-        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const d = calcTotalDebt(map[p]);
         const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
-        return [p, d !== null && eq !== null && eq > 0 ? parseFloat((d / eq).toFixed(2)) : null];
+        const live = d !== null && eq !== null && eq > 0 ? (d / eq) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -824,10 +842,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'debtebitda');
-        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const d = calcTotalDebt(map[p]);
         const eb = getAnnualizedFlow(idx, calcEbitda);
-        return [p, d !== null && eb !== null && eb > 0 ? parseFloat((d / eb).toFixed(2)) : null];
+        const live = d !== null && eb !== null && eb > 0 ? (d / eb) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -837,10 +855,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'debtfcf');
-        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const d = calcTotalDebt(map[p]);
         const fcf = getAnnualizedFlow(idx, calcFcf);
-        return [p, d !== null && fcf !== null && fcf > 0 ? parseFloat((d / fcf).toFixed(2)) : null];
+        const live = d !== null && fcf !== null && fcf > 0 ? (d / fcf) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -850,11 +868,11 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const sa = saVal(p, 'quickRatio');
-        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const ca = num(map[p], 'currentAssets');
         const inv = num(map[p], 'inventory') ?? 0;
         const cl = num(map[p], 'currentLiabilities');
-        return [p, ca !== null && cl !== null && cl > 0 ? parseFloat(((ca - inv) / cl).toFixed(2)) : null];
+        const live = ca !== null && cl !== null && cl > 0 ? ((ca - inv) / cl) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -864,10 +882,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const sa = saVal(p, 'currentratio');
-        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const ca = num(map[p], 'currentAssets');
         const cl = num(map[p], 'currentLiabilities');
-        return [p, ca !== null && cl !== null && cl > 0 ? parseFloat((ca / cl).toFixed(2)) : null];
+        const live = ca !== null && cl !== null && cl > 0 ? (ca / cl) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -877,10 +895,10 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'assetturnover');
-        if (sa !== null) return [p, parseFloat(sa.toFixed(2))];
         const rev = getAnnualizedFlow(idx, calcRevenue);
         const ta = num(map[p], 'totalAssets');
-        return [p, rev !== null && ta !== null && ta > 0 ? parseFloat((rev / ta).toFixed(2)) : null];
+        const live = rev !== null && ta !== null && ta > 0 ? (rev / ta) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -890,10 +908,10 @@ export function buildStatementsFromYahoo(
       format: 'percent',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saPct(p, 'roe', 2);
-        if (sa !== null) return [p, sa];
         const ni = getAnnualizedFlow(idx, calcNetIncome);
         const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
-        return [p, ni !== null && eq !== null && eq > 0 ? parseFloat(((ni / eq) * 100).toFixed(2)) : null];
+        const live = ni !== null && eq !== null && eq > 0 ? ((ni / eq) * 100) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -903,10 +921,10 @@ export function buildStatementsFromYahoo(
       format: 'percent',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saPct(p, 'roa', 2);
-        if (sa !== null) return [p, sa];
         const ni = getAnnualizedFlow(idx, calcNetIncome);
         const ta = num(map[p], 'totalAssets');
-        return [p, ni !== null && ta !== null && ta > 0 ? parseFloat(((ni / ta) * 100).toFixed(2)) : null];
+        const live = ni !== null && ta !== null && ta > 0 ? ((ni / ta) * 100) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 

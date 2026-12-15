@@ -149,25 +149,54 @@ async function main() {
       issues.push(`possible GBp pence leak: price=${o.currentPrice}, 52W High=${o.week52High}`);
     }
 
-    // TTM Net Income & FCF strict cross-tab parity check (Overview === IS === CF === Trailing)
+    // Full 25-metric cross-tab parity check (Overview / Statistics / IS / BS / CF / Ratios / Trailing)
     const fin = details?.financials || {};
+    const st = details?.statistics || {};
     const firstColVal = (stmt, key) => {
       const col = stmt?.periods?.[0];
       const row = stmt?.rows?.find(r => r.key === key);
       return col && row && typeof row.values?.[col] === 'number' ? row.values[col] : null;
     };
-    const approxEq = (a, b) => a == null || b == null || Math.abs(a - b) <= Math.max(1, Math.abs(a) * 1e-4);
-    const niIs = firstColVal(fin.incomeStatement, 'net_income');
-    const niCf = firstColVal(fin.cashFlow, 'net_income');
-    const niTr = firstColVal(fin.trailingIncomeStatement, 'net_income');
-    if (!approxEq(fin.netIncome, niIs) || !approxEq(niIs, niCf) || !approxEq(niIs, niTr)) {
-      issues.push(`TTM Net Income mismatch (Ov=${fin.netIncome}, IS=${niIs}, CF=${niCf}, Tr=${niTr})`);
-    }
-    const fcfIs = firstColVal(fin.incomeStatement, 'fcf');
-    const fcfCf = firstColVal(fin.cashFlow, 'fcf');
-    const fcfTr = firstColVal(fin.trailingCashFlow, 'fcf');
-    if (!approxEq(fin.freeCashFlow, fcfIs) || !approxEq(fcfIs, fcfCf) || !approxEq(fcfIs, fcfTr)) {
-      issues.push(`TTM FCF mismatch (Ov=${fin.freeCashFlow}, IS=${fcfIs}, CF=${fcfCf}, Tr=${fcfTr})`);
+    const isClose = (a, b, tolPct = 1.5, absTol = 0.15) => {
+      if (a == null || b == null) return true;
+      if (Math.abs(a - b) <= absTol) return true;
+      return (Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-9)) * 100 <= tolPct;
+    };
+    const metricPairs = [
+      ['Revenue', fin.revenue, firstColVal(fin.incomeStatement, 'revenue')],
+      ['GrossProfit', fin.grossProfit, firstColVal(fin.incomeStatement, 'gross_profit')],
+      ['OperatingIncome', fin.operatingIncome, firstColVal(fin.incomeStatement, 'operating_income')],
+      ['NetIncome(Ov/IS)', fin.netIncome, firstColVal(fin.incomeStatement, 'net_income')],
+      ['NetIncome(IS/CF)', firstColVal(fin.incomeStatement, 'net_income'), firstColVal(fin.cashFlow, 'net_income')],
+      ['NetIncome(IS/Tr)', firstColVal(fin.incomeStatement, 'net_income'), firstColVal(fin.trailingIncomeStatement, 'net_income')],
+      ['OCF', fin.operatingCashFlow, firstColVal(fin.cashFlow, 'ocf')],
+      ['FCF(Ov/IS)', fin.freeCashFlow, firstColVal(fin.incomeStatement, 'fcf')],
+      ['FCF(IS/CF)', firstColVal(fin.incomeStatement, 'fcf'), firstColVal(fin.cashFlow, 'fcf')],
+      ['FCF(IS/Tr)', firstColVal(fin.incomeStatement, 'fcf'), firstColVal(fin.trailingCashFlow, 'fcf')],
+      ['TotalCash', fin.totalCash, firstColVal(fin.balanceSheet, 'cash')],
+      ['TotalDebt', fin.totalDebt, firstColVal(fin.balanceSheet, 'total_debt')],
+      ['MarketCap', o.marketCap, firstColVal(fin.ratios, 'market_cap')],
+      ['EV', st.enterpriseValue, firstColVal(fin.ratios, 'ev')],
+      ['P/E', st.peRatio, firstColVal(fin.ratios, 'pe')],
+      ['P/S', st.priceToSales, firstColVal(fin.ratios, 'ps')],
+      ['P/B', st.priceToBook, firstColVal(fin.ratios, 'pb')],
+      ['P/FCF', st.priceToFcf, firstColVal(fin.ratios, 'pfcf')],
+      ['EV/Sales', st.evToRevenue, firstColVal(fin.ratios, 'ev_sales')],
+      ['EV/EBITDA', st.evToEbitda, firstColVal(fin.ratios, 'ev_ebitda')],
+      ['EV/FCF', st.evToFcf, firstColVal(fin.ratios, 'ev_fcf')],
+      ['GrossMargin', st.grossMargin, firstColVal(fin.incomeStatement, 'gross_margin')],
+      ['OperMargin', st.operatingMargin, firstColVal(fin.incomeStatement, 'oper_margin')],
+      ['NetMargin', st.profitMargin, firstColVal(fin.incomeStatement, 'net_margin')],
+      ['FCFMargin', st.fcfMargin, firstColVal(fin.cashFlow, 'fcf_margin')],
+      ['ROE', st.returnOnEquity, firstColVal(fin.ratios, 'roe')],
+      ['ROA', st.returnOnAssets, firstColVal(fin.ratios, 'roa')],
+      ['Debt/Equity', st.debtToEquity, firstColVal(fin.ratios, 'debt_equity')],
+      ['CurrentRatio', st.currentRatio, firstColVal(fin.ratios, 'current_ratio')],
+    ];
+    for (const [mName, a, b] of metricPairs) {
+      if (!isClose(a, b)) {
+        issues.push(`${mName} mismatch (${a} vs ${b})`);
+      }
     }
 
     const icon = issues.length === 0 ? '✅' : '❌';

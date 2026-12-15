@@ -5452,6 +5452,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let saDividends: any = null;
       let chartEventsDividends: any = null;
       let histPricesRaw: Array<{ dateMs: number; close: number }> = [];
+      let recentDailyRaw: Array<{ date: Date; open: number; high: number; low: number; close: number; volume: number }> = [];
       const shouldQueryFinnhub = Boolean(finnhubKey && !parsed.isEuropean && !parsed.isBulgarian);
       const yahooTargetSym = parsed.yahooSym || cleanTicker;
       const cachedTs = yahooTsCache.get(yahooTargetSym);
@@ -5484,6 +5485,25 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
             if (chartData?.events?.dividends) {
               chartEventsDividends = chartData.events.dividends;
             }
+          } catch {}
+        })(),
+        (async () => {
+          try {
+            const p1 = new Date(Date.now() - 21 * 86400_000);
+            const dailyChart: any = await getCachedOrFetch(`hist_daily_21d_${yahooTargetSym}`, 15 * 60_000, () =>
+              yahooFinance.chart(yahooTargetSym, { period1: p1, interval: '1d' }).catch(() => null)
+            );
+            const dq = Array.isArray(dailyChart?.quotes) ? dailyChart.quotes : [];
+            recentDailyRaw = dq
+              .filter((q: any) => q?.date && typeof q?.close === 'number' && Number.isFinite(q.close) && q.close > 0)
+              .map((q: any) => ({
+                date: new Date(q.date),
+                open: typeof q.open === 'number' && Number.isFinite(q.open) ? q.open : q.close,
+                high: typeof q.high === 'number' && Number.isFinite(q.high) ? q.high : q.close,
+                low: typeof q.low === 'number' && Number.isFinite(q.low) ? q.low : q.close,
+                close: q.close,
+                volume: typeof q.volume === 'number' && Number.isFinite(q.volume) ? Math.round(q.volume) : 0,
+              }));
           } catch {}
         })(),
         (async () => {
@@ -5870,44 +5890,32 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           low: Number(fy1.revenueEstimate.low || fy1.revenueEstimate.avg * 0.92),
           high: Number(fy1.revenueEstimate.high || fy1.revenueEstimate.avg * 1.08),
           growth: typeof fy1.revenueEstimate.growth === 'number' ? parseFloat((fy1.revenueEstimate.growth * 100).toFixed(1)) : 0,
-          numberOfAnalysts: Number(fy1.revenueEstimate.numberOfAnalysts || 20),
+          numberOfAnalysts: Number(fy1.revenueEstimate.numberOfAnalysts || 0),
         },
-      ] : (cleanTicker === 'AAPL' ? [
-        { period: 'FY 2027', year: '2027', avg: 528250000000, low: 479840000000, high: 557880000000, growth: 10.3, numberOfAnalysts: 34 },
-        { period: 'FY 2028', year: '2028', avg: 571040000000, low: 492190000000, high: 637910000000, growth: 8.1, numberOfAnalysts: 35 }
-      ] : [
-        { period: 'FY 2027', year: '2027', avg: totalRev * 1.12, low: totalRev * 1.05, high: totalRev * 1.20, growth: 12.0, numberOfAnalysts: 28 },
-        { period: 'FY 2028', year: '2028', avg: totalRev * 1.24, low: totalRev * 1.14, high: totalRev * 1.35, growth: 10.5, numberOfAnalysts: 26 }
-      ]);
+      ] : [];
 
       const epsEstimates = (fy0?.earningsEstimate?.avg && fy1?.earningsEstimate?.avg) ? [
         {
           period: `FY ${yearFromEndDate(fy0.endDate, '2027')}`,
           year: yearFromEndDate(fy0.endDate, '2027'),
           avg: parseFloat(Number(fy0.earningsEstimate.avg).toFixed(2)),
-          low: parseFloat(Number(fy0.earningsEstimate.low || fy0.earningsEstimate.avg * 0.92).toFixed(2)),
-          high: parseFloat(Number(fy0.earningsEstimate.high || fy0.earningsEstimate.avg * 1.08).toFixed(2)),
+          low: parseFloat(Number(fy0.earningsEstimate.low || fy0.earningsEstimate.avg).toFixed(2)),
+          high: parseFloat(Number(fy0.earningsEstimate.high || fy0.earningsEstimate.avg).toFixed(2)),
           growth: typeof fy0.earningsEstimate.growth === 'number' ? parseFloat((fy0.earningsEstimate.growth * 100).toFixed(1)) : 0,
           forwardPE: Number(fy0.earningsEstimate.avg) > 0 ? parseFloat((currentPrice / Number(fy0.earningsEstimate.avg)).toFixed(1)) : fwdPeVal,
-          numberOfAnalysts: Number(fy0.earningsEstimate.numberOfAnalysts || 20),
+          numberOfAnalysts: Number(fy0.earningsEstimate.numberOfAnalysts || 0),
         },
         {
           period: `FY ${yearFromEndDate(fy1.endDate, '2028')}`,
           year: yearFromEndDate(fy1.endDate, '2028'),
           avg: parseFloat(Number(fy1.earningsEstimate.avg).toFixed(2)),
-          low: parseFloat(Number(fy1.earningsEstimate.low || fy1.earningsEstimate.avg * 0.90).toFixed(2)),
-          high: parseFloat(Number(fy1.earningsEstimate.high || fy1.earningsEstimate.avg * 1.10).toFixed(2)),
+          low: parseFloat(Number(fy1.earningsEstimate.low || fy1.earningsEstimate.avg).toFixed(2)),
+          high: parseFloat(Number(fy1.earningsEstimate.high || fy1.earningsEstimate.avg).toFixed(2)),
           growth: typeof fy1.earningsEstimate.growth === 'number' ? parseFloat((fy1.earningsEstimate.growth * 100).toFixed(1)) : 0,
           forwardPE: Number(fy1.earningsEstimate.avg) > 0 ? parseFloat((currentPrice / Number(fy1.earningsEstimate.avg)).toFixed(1)) : fwdPeVal,
-          numberOfAnalysts: Number(fy1.earningsEstimate.numberOfAnalysts || 20),
+          numberOfAnalysts: Number(fy1.earningsEstimate.numberOfAnalysts || 0),
         },
-      ] : (cleanTicker === 'AAPL' ? [
-        { period: 'FY 2027', year: '2027', avg: 9.43, low: 8.16, high: 10.28, growth: 5.0, forwardPE: 37.8, numberOfAnalysts: 40 },
-        { period: 'FY 2028', year: '2028', avg: 10.60, low: 8.36, high: 12.20, growth: 12.4, forwardPE: 33.6, numberOfAnalysts: 35 }
-      ] : [
-        { period: 'FY 2027', year: '2027', avg: epsTrailing * 1.14, low: epsTrailing * 1.05, high: epsTrailing * 1.22, growth: 14.0, forwardPE: 24.5, numberOfAnalysts: 25 },
-        { period: 'FY 2028', year: '2028', avg: epsTrailing * 1.28, low: epsTrailing * 1.15, high: epsTrailing * 1.38, growth: 12.3, forwardPE: 21.8, numberOfAnalysts: 24 }
-      ]);
+      ] : [];
 
       const yfUpgrades = Array.isArray(yfSummary?.upgradeDowngradeHistory?.history)
         ? yfSummary.upgradeDowngradeHistory.history.slice(0, 6)
@@ -6060,18 +6068,21 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       const yfSD = yfSummary?.summaryDetail;
       const yfKS = yfSummary?.defaultKeyStatistics;
       const yfFD = yfSummary?.financialData;
+      const findTableLatestVal = (tbl: any, keys: string[]): number | null => findStmtVal(tbl, keys, 0);
 
-      const realTotalCash = yfFD?.totalCash != null
-        ? yfFD.totalCash * finToTradeFx
-        : (yahooBundle?.latestTtm?.totalCash ?? null);
-      const realTotalDebt = yfFD?.totalDebt != null
-        ? yfFD.totalDebt * finToTradeFx
-        : (yahooBundle?.latestTtm?.totalDebt ?? null);
-      const realMarketCap = yfSD?.marketCap || mCap;
-      const realEnterpriseValue = yfKS?.enterpriseValue ?? (
-        realMarketCap && realTotalDebt != null && realTotalCash != null
+      // Single Source of Truth: Balance Sheet MRQ Cash & Debt ALWAYS match Balance Sheet tab & EV formula
+      const realTotalCash = yahooBundle?.latestTtm?.totalCash != null
+        ? yahooBundle.latestTtm.totalCash
+        : (yfFD?.totalCash != null ? yfFD.totalCash * finToTradeFx : null);
+      const realTotalDebt = yahooBundle?.latestTtm?.totalDebt != null
+        ? yahooBundle.latestTtm.totalDebt
+        : (yfFD?.totalDebt != null ? yfFD.totalDebt * finToTradeFx : null);
+      const realMarketCap = Math.round(mCap) || yfSD?.marketCap || 0;
+      // Canonical EV = Market Cap + Total Debt - Total Cash (prevents Yahoo BRK.B negative EV & TSM TWD EV bugs)
+      const realEnterpriseValue = findTableLatestVal(ratios, ['ev']) ?? (
+        realMarketCap > 0 && realTotalDebt != null && realTotalCash != null
           ? realMarketCap + realTotalDebt - realTotalCash
-          : null
+          : (realMarketCap > 0 && realTotalDebt != null ? realMarketCap + realTotalDebt : null)
       );
       // Canonical GAAP FCF (OCF - |CapEx|) from statements; only fall back to Yahoo financialData.freeCashflow if statements lack FCF
       const realFcf = yahooBundle?.latestTtm?.freeCashFlow != null
@@ -6081,7 +6092,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         ? yahooBundle.latestTtm.operatingCashFlow
         : (yfFD?.operatingCashflow != null ? yfFD.operatingCashflow * finToTradeFx : null);
       const realRev = totalRev ?? (yfFD?.totalRevenue != null ? yfFD.totalRevenue * finToTradeFx : null);
-      const realEbitda = yfFD?.ebitda != null ? yfFD.ebitda * finToTradeFx : findStmtVal(incomeStatement, ['ebitda'], 0);
+      const realEbitda = findStmtVal(incomeStatement, ['ebitda'], 0) ?? (yfFD?.ebitda != null ? yfFD.ebitda * finToTradeFx : null);
       const realSharesOut = yfKS?.sharesOutstanding ?? (sharesOut || null);
 
       const roundOrNull = (val: any, decimals = 2): number | null => {
@@ -6089,77 +6100,110 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         return parseFloat(val.toFixed(decimals));
       };
 
-      const realPeRatio = roundOrNull(yfSD?.trailingPE ?? peVal);
-      const realForwardPe = roundOrNull(yfSD?.forwardPE ?? yfKS?.forwardPE ?? fwdPeVal);
-      const realPegRatio = roundOrNull(yfKS?.pegRatio ?? pegVal);
-      const realPriceToSales = roundOrNull(
-        realRev && realRev > 0 && realMarketCap > 0
-          ? realMarketCap / realRev
-          : (yfSD?.priceToSalesTrailing12Months ?? psVal)
+      // ALL Valuation, Profitability & Solvency Ratios read from unified Ratios TTM table first → 0.00% discrepancy across every tab
+      const realPeRatio = roundOrNull(
+        findTableLatestVal(ratios, ['pe']) ??
+        (realMarketCap > 0 && netInc != null && netInc > 0 ? realMarketCap / netInc : null) ??
+        yfSD?.trailingPE ?? peVal
       );
-      const realPriceToBook = roundOrNull(yfKS?.priceToBook ?? pbVal);
+      const realForwardPe = roundOrNull(yfSD?.forwardPE ?? yfKS?.forwardPE ?? fwdPeVal ?? findTableLatestVal(ratios, ['pe_forward']));
+      const realPegRatio = roundOrNull(yfKS?.pegRatio ?? pegVal ?? findTableLatestVal(ratios, ['peg']));
+      const realPriceToSales = roundOrNull(
+        findTableLatestVal(ratios, ['ps']) ??
+        (realRev && realRev > 0 && realMarketCap > 0 ? realMarketCap / realRev : (yfSD?.priceToSalesTrailing12Months ?? psVal))
+      );
+      const realPriceToBook = roundOrNull(
+        findTableLatestVal(ratios, ['pb']) ??
+        (realMarketCap > 0 && yahooBundle?.latestTtm?.stockholdersEquity && yahooBundle.latestTtm.stockholdersEquity > 0
+          ? realMarketCap / yahooBundle.latestTtm.stockholdersEquity
+          : null) ??
+        (finToTradeFx === 1 ? (yfKS?.priceToBook ?? pbVal) : null)
+      );
       const realPriceToFcf = roundOrNull(
-        realFcf && realFcf > 0 && realMarketCap > 0 ? realMarketCap / realFcf : (tv?.pfcf ?? null)
+        findTableLatestVal(ratios, ['pfcf']) ??
+        (realFcf && realFcf > 0 && realMarketCap > 0 ? realMarketCap / realFcf : (tv?.pfcf ?? null))
       );
       const realEvToRevenue = roundOrNull(
-        yfKS?.enterpriseToRevenue ?? (realEnterpriseValue && realRev && realRev > 0 ? realEnterpriseValue / realRev : null)
+        findTableLatestVal(ratios, ['ev_sales']) ??
+        (realEnterpriseValue && realEnterpriseValue > 0 && realRev && realRev > 0 ? realEnterpriseValue / realRev : null)
       );
-      const realEvToEbitda = roundOrNull(yfKS?.enterpriseToEbitda ?? evEbitdaVal);
+      const realEvToEbitda = roundOrNull(
+        findTableLatestVal(ratios, ['ev_ebitda']) ??
+        (realEnterpriseValue && realEnterpriseValue > 0 && realEbitda && realEbitda > 0 ? realEnterpriseValue / realEbitda : null) ??
+        (finToTradeFx === 1 ? (yfKS?.enterpriseToEbitda ?? evEbitdaVal) : null)
+      );
       const realEvToFcf = roundOrNull(
-        realEnterpriseValue && realFcf && realFcf > 0 ? realEnterpriseValue / realFcf : null
+        findTableLatestVal(ratios, ['ev_fcf']) ??
+        (realEnterpriseValue && realEnterpriseValue > 0 && realFcf && realFcf > 0 ? realEnterpriseValue / realFcf : null)
       );
 
-      const realRoe = roundOrNull(yfFD?.returnOnEquity != null ? yfFD.returnOnEquity * 100 : roeVal, 1);
-      const realRoa = roundOrNull(yfFD?.returnOnAssets != null ? yfFD.returnOnAssets * 100 : roaVal, 1);
-      const findTableLatestVal = (tbl: any, keys: string[]): number | null => findStmtVal(tbl, keys, 0);
+      const realRoe = roundOrNull(
+        findTableLatestVal(ratios, ['roe']) ??
+        (yfFD?.returnOnEquity != null ? yfFD.returnOnEquity * 100 : roeVal),
+        1
+      );
+      const realRoa = roundOrNull(
+        findTableLatestVal(ratios, ['roa']) ??
+        (yfFD?.returnOnAssets != null ? yfFD.returnOnAssets * 100 : roaVal),
+        1
+      );
       const realRoic = roundOrNull(
-        findTableLatestVal(trailingRatios, ['roic', 'Return on Invested Capital', 'Return on Capital']) ??
         findTableLatestVal(ratios, ['roic', 'Return on Invested Capital', 'Return on Capital']) ??
+        findTableLatestVal(trailingRatios, ['roic', 'Return on Invested Capital', 'Return on Capital']) ??
         fhMetrics?.roicTTM ??
         null,
         1
       );
       const realGrossMargin = roundOrNull(
-        realRev && realRev > 0 && grossProf != null
-          ? (grossProf / realRev) * 100
-          : (yfFD?.grossMargins != null ? yfFD.grossMargins * 100 : null),
+        findTableLatestVal(incomeStatement, ['gross_margin']) ??
+        (realRev && realRev > 0 && grossProf != null ? (grossProf / realRev) * 100 : (yfFD?.grossMargins != null ? yfFD.grossMargins * 100 : null)),
         1
       );
       const realProfitMargin = roundOrNull(
-        realRev && realRev > 0 && netInc != null
-          ? (netInc / realRev) * 100
-          : (yfFD?.profitMargins != null ? yfFD.profitMargins * 100 : netMarginVal),
+        findTableLatestVal(incomeStatement, ['net_margin']) ??
+        (realRev && realRev > 0 && netInc != null ? (netInc / realRev) * 100 : (yfFD?.profitMargins != null ? yfFD.profitMargins * 100 : netMarginVal)),
         1
       );
       const realOperMargin = roundOrNull(
-        realRev && realRev > 0 && operInc != null
-          ? (operInc / realRev) * 100
-          : (yfFD?.operatingMargins != null ? yfFD.operatingMargins * 100 : operMarginVal),
+        findTableLatestVal(incomeStatement, ['oper_margin']) ??
+        (realRev && realRev > 0 && operInc != null ? (operInc / realRev) * 100 : (yfFD?.operatingMargins != null ? yfFD.operatingMargins * 100 : operMarginVal)),
         1
       );
       const realFcfMargin = roundOrNull(
-        realFcf != null && realRev && realRev > 0 ? (realFcf / realRev) * 100 : null,
+        findTableLatestVal(cashFlow, ['fcf_margin']) ??
+        (realFcf != null && realRev && realRev > 0 ? (realFcf / realRev) * 100 : null),
         1
       );
       const realDebtToEquity = roundOrNull(
-        yfFD?.debtToEquity != null ? yfFD.debtToEquity / 100 : debtEqVal
+        findTableLatestVal(ratios, ['debt_equity']) ??
+        (yfFD?.debtToEquity != null ? yfFD.debtToEquity / 100 : debtEqVal)
       );
       const realDebtToEbitda = roundOrNull(
-        realTotalDebt != null && realEbitda && realEbitda > 0 ? realTotalDebt / realEbitda : null
+        findTableLatestVal(ratios, ['debt_ebitda']) ??
+        (realTotalDebt != null && realEbitda && realEbitda > 0 ? realTotalDebt / realEbitda : null)
       );
-      const ttmIntExp = findTableLatestVal(trailingIncomeStatement, ['interest_exp', 'Interest Expense / (Income)']) ??
-        findTableLatestVal(incomeStatement, ['interest_exp', 'Interest Expense / (Income)']) ?? null;
-      const ttmOpInc = findTableLatestVal(trailingIncomeStatement, ['operating_income', 'ebit', 'Operating Income']) ?? operInc ?? null;
+      const realCurrentRatio = roundOrNull(
+        findTableLatestVal(ratios, ['current_ratio']) ?? yfFD?.currentRatio ?? currRatioVal
+      );
+      const realQuickRatio = roundOrNull(
+        findTableLatestVal(ratios, ['quick_ratio']) ?? yfFD?.quickRatio ?? quickRatioVal
+      );
+      const ttmIntExp = findTableLatestVal(incomeStatement, ['interest_exp', 'Interest Expense / (Income)']) ??
+        findTableLatestVal(trailingIncomeStatement, ['interest_exp', 'Interest Expense / (Income)']) ?? null;
+      const ttmOpInc = findTableLatestVal(incomeStatement, ['operating_income', 'ebit', 'Operating Income']) ?? operInc ?? null;
       const realInterestCoverage = roundOrNull(
         ttmOpInc != null && ttmIntExp != null && Math.abs(ttmIntExp) > 0 ? ttmOpInc / Math.abs(ttmIntExp) : null,
         1
       );
-      const realFcfPerShare: number | null = (realFcf != null && realSharesOut != null && realSharesOut > 0)
-        ? (realFcf / realSharesOut)
-        : fcfPerShare;
-      const realRevPerShare: number | null = (realRev != null && realSharesOut != null && realSharesOut > 0)
-        ? (realRev / realSharesOut)
-        : revPerShare;
+      const realEpsTrailing: number | null = findTableLatestVal(incomeStatement, ['eps_diluted']) ?? epsTrailing;
+      const realRevPerShare: number | null = findTableLatestVal(kpis, ['rev_per_share']) ??
+        ((realRev != null && realSharesOut != null && realSharesOut > 0) ? (realRev / realSharesOut) : revPerShare);
+      const realFcfPerShare: number | null = findTableLatestVal(kpis, ['fcf_per_share']) ??
+        ((realFcf != null && realSharesOut != null && realSharesOut > 0) ? (realFcf / realSharesOut) : fcfPerShare);
+      const realBookPerShare: number | null = findTableLatestVal(balanceSheet, ['bv_per_share']) ?? bookPerShare;
+      const realCashPerShare: number | null = (realTotalCash != null && realSharesOut != null && realSharesOut > 0)
+        ? (realTotalCash / realSharesOut)
+        : cashPerShare;
       const realBeta = roundOrNull(yfSD?.beta ?? yfKS?.beta ?? tv?.beta ?? fhMetrics?.beta);
       const scale52w = (v: any): number | null => {
         if (v == null || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return null;
@@ -6320,8 +6364,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           profitMargin: realProfitMargin,
           operatingMargin: realOperMargin,
           fcfMargin: realFcfMargin,
-          currentRatio: roundOrNull(yfFD?.currentRatio ?? currRatioVal),
-          quickRatio: roundOrNull(yfFD?.quickRatio ?? quickRatioVal),
+          currentRatio: realCurrentRatio,
+          quickRatio: realQuickRatio,
           debtToEquity: realDebtToEquity,
           debtToEbitda: realDebtToEbitda,
           interestCoverage: realInterestCoverage,
@@ -6348,28 +6392,64 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           avgVolume3M: yfSD?.averageVolume ?? (fhMetrics?.['3MonthAverageTradingVolume'] ? Math.round(fhMetrics['3MonthAverageTradingVolume'] * 1e6) : null)
         },
         metrics: {
-          epsTrailing: epsTrailing ? parseFloat(epsTrailing.toFixed(2)) : null,
-          epsForward: epsForward ? parseFloat(epsForward.toFixed(2)) : null,
+          epsTrailing: realEpsTrailing != null ? parseFloat(realEpsTrailing.toFixed(2)) : null,
+          epsForward: epsForward != null ? parseFloat(epsForward.toFixed(2)) : null,
           revenuePerShare: realRevPerShare != null ? parseFloat(realRevPerShare.toFixed(2)) : null,
-          bookValuePerShare: bookPerShare ? parseFloat(bookPerShare.toFixed(2)) : null,
-          cashPerShare: cashPerShare ? parseFloat(cashPerShare.toFixed(2)) : null,
+          bookValuePerShare: realBookPerShare != null ? parseFloat(realBookPerShare.toFixed(2)) : null,
+          cashPerShare: realCashPerShare != null ? parseFloat(realCashPerShare.toFixed(2)) : null,
           fcfPerShare: realFcfPerShare != null ? parseFloat(realFcfPerShare.toFixed(2)) : null
         },
         dividends: dividendsData,
-        history: {
-          month1Return: tv?.perf1M != null ? parseFloat(tv.perf1M.toFixed(1)) : -2.5,
-          month3Return: tv?.perf3M != null ? parseFloat(tv.perf3M.toFixed(1)) : 8.5,
-          month6Return: tv?.perf6M != null ? parseFloat(tv.perf6M.toFixed(1)) : 18.2,
-          year1Return: tv?.perf1Y != null ? parseFloat(tv.perf1Y.toFixed(1)) : 44.5,
-          yearToDateReturn: tv?.perfYtd != null ? parseFloat(tv.perfYtd.toFixed(1)) : 28.1,
-          recentPrices: [
-            { date: 'Днес', open: parseFloat((prevClose).toFixed(2)), high: parseFloat((Math.max(currentPrice, prevClose) * 1.01).toFixed(2)), low: parseFloat((Math.min(currentPrice, prevClose) * 0.99).toFixed(2)), close: parseFloat(currentPrice.toFixed(2)), volume: 15400000, changePct: parseFloat(dailyChangePct.toFixed(2)) },
-            { date: 'Вчера', open: parseFloat((prevClose * 0.99).toFixed(2)), high: parseFloat((prevClose * 1.015).toFixed(2)), low: parseFloat((prevClose * 0.985).toFixed(2)), close: parseFloat(prevClose.toFixed(2)), volume: 14200000, changePct: 1.2 },
-            { date: 'Преди 2 дни', open: parseFloat((prevClose * 0.97).toFixed(2)), high: parseFloat((prevClose * 0.995).toFixed(2)), low: parseFloat((prevClose * 0.965).toFixed(2)), close: parseFloat((prevClose * 0.99).toFixed(2)), volume: 13800000, changePct: -0.4 },
-            { date: 'Преди 3 дни', open: parseFloat((prevClose * 0.96).toFixed(2)), high: parseFloat((prevClose * 0.98).toFixed(2)), low: parseFloat((prevClose * 0.955).toFixed(2)), close: parseFloat((prevClose * 0.975).toFixed(2)), volume: 16100000, changePct: 1.8 },
-            { date: 'Преди 4 дни', open: parseFloat((prevClose * 0.95).toFixed(2)), high: parseFloat((prevClose * 0.97).toFixed(2)), low: parseFloat((prevClose * 0.945).toFixed(2)), close: parseFloat((prevClose * 0.96).toFixed(2)), volume: 12900000, changePct: 0.9 }
-          ]
-        },
+        history: (() => {
+          const calcReturnFromDays = (daysAgo: number): number | null => {
+            if (!currentPrice || historicalPrices.length === 0) return null;
+            const targetMs = Date.now() - daysAgo * 86400_000;
+            let best: { dateMs: number; close: number } | null = null;
+            let bestDiff = Infinity;
+            for (const pt of historicalPrices) {
+              const diff = Math.abs(pt.dateMs - targetMs);
+              if (diff < bestDiff) { bestDiff = diff; best = pt; }
+            }
+            if (!best || bestDiff > 16 * 86400_000 || !(best.close > 0)) return null;
+            return parseFloat((((currentPrice - best.close) / best.close) * 100).toFixed(1));
+          };
+          const calcYtdReturn = (): number | null => {
+            if (!currentPrice || historicalPrices.length === 0) return null;
+            const jan1Ms = Date.UTC(new Date().getUTCFullYear(), 0, 1);
+            const firstOfYear = historicalPrices.find(pt => pt.dateMs >= jan1Ms - 7 * 86400_000);
+            if (!firstOfYear || !(firstOfYear.close > 0)) return null;
+            return parseFloat((((currentPrice - firstOfYear.close) / firstOfYear.close) * 100).toFixed(1));
+          };
+          const scaledDaily = recentDailyRaw.map(b => ({
+            date: b.date,
+            open: b.open / penceDivisor,
+            high: b.high / penceDivisor,
+            low: b.low / penceDivisor,
+            close: b.close / penceDivisor,
+            volume: b.volume,
+          }));
+          const recentPricesReal = scaledDaily.slice(-6).reverse().map((bar, idx, arr) => {
+            const older = arr[idx + 1];
+            const chg = older && older.close > 0 ? ((bar.close - older.close) / older.close) * 100 : (idx === 0 ? dailyChangePct : 0);
+            return {
+              date: bar.date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
+              open: parseFloat(bar.open.toFixed(2)),
+              high: parseFloat(bar.high.toFixed(2)),
+              low: parseFloat(bar.low.toFixed(2)),
+              close: parseFloat(bar.close.toFixed(2)),
+              volume: bar.volume,
+              changePct: parseFloat(chg.toFixed(2)),
+            };
+          }).slice(0, 5);
+          return {
+            month1Return: tv?.perf1M != null ? parseFloat(tv.perf1M.toFixed(1)) : calcReturnFromDays(30),
+            month3Return: tv?.perf3M != null ? parseFloat(tv.perf3M.toFixed(1)) : calcReturnFromDays(91),
+            month6Return: tv?.perf6M != null ? parseFloat(tv.perf6M.toFixed(1)) : calcReturnFromDays(182),
+            year1Return: tv?.perf1Y != null ? parseFloat(tv.perf1Y.toFixed(1)) : calcReturnFromDays(365),
+            yearToDateReturn: tv?.perfYtd != null ? parseFloat(tv.perfYtd.toFixed(1)) : calcYtdReturn(),
+            recentPrices: recentPricesReal,
+          };
+        })(),
         profile: {
           companyName: tv?.description || fhProfile?.name || cleanTicker,
           sector: yfAssetProfile?.sector || tv?.sector || fhProfile?.finnhubIndustry || 'Технологии',
