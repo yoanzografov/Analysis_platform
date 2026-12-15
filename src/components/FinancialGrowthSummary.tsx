@@ -101,13 +101,21 @@ export function computeFinancialGrowthStats(params: {
 
   // --- QUARTERLY / TRAILING-QUARTER MODE ---
   if (frequency === 'quarterly' || (frequency === 'trailing' && periods.some(p => /^TTM\s+Q[1-4]\s+\d{4}$/i.test(p.trim())))) {
-    const qPoints: Array<{ period: string; year: number; q: number; value: number }> = [];
+    const qPoints: Array<{ period: string; year: number; q: number; value: number; endMs: number | null }> = [];
     for (const p of periods) {
       const val = values[p];
       if (!isRealNum(val)) continue;
       const cleaned = p.trim().replace(/^TTM\s+/i, '');
       const parsed = parseQuarter(cleaned);
-      if (parsed) qPoints.push({ period: p, year: parsed.year, q: parsed.q, value: val });
+      if (parsed) {
+        qPoints.push({
+          period: p,
+          year: parsed.year,
+          q: parsed.q,
+          value: val,
+          endMs: parseEndDateMs(periodEndDates?.[p]) ?? parseEndDateMs(cleaned),
+        });
+      }
     }
     qPoints.sort((a, b) => (b.year !== a.year ? b.year - a.year : b.q - a.q));
     const latest = qPoints[0];
@@ -116,9 +124,33 @@ export function computeFinancialGrowthStats(params: {
       { h: '3Y', y: 3 },
       { h: '5Y', y: 5 },
     ];
+    const findQuarterTarget = (y: number) => {
+      if (!latest) return undefined;
+      const exact = qPoints.find(pt => pt.year === latest.year - y && pt.q === latest.q);
+      if (exact) return exact;
+      // Fallback for 52/53-week fiscal calendars where quarter end shifts across month/quarter boundary (e.g. Sep 28 vs Oct 1)
+      if (latest.endMs !== null) {
+        const targetMs = latest.endMs - y * 365.25 * 86400_000;
+        let best: typeof qPoints[number] | undefined;
+        let bestDiff = Infinity;
+        for (const pt of qPoints) {
+          if (pt.endMs === null) continue;
+          const diff = Math.abs(pt.endMs - targetMs);
+          if (diff < bestDiff && diff <= 45 * 86400_000) {
+            bestDiff = diff;
+            best = pt;
+          }
+        }
+        return best;
+      }
+      return undefined;
+    };
+    if (findQuarterTarget(10)) {
+      baseHorizons.push({ h: '10Y', y: 10 });
+    }
     return baseHorizons.map(({ h, y }) => {
       if (!latest) return calcPair(h, y, null, null, null, null);
-      const target = qPoints.find(pt => pt.year === latest.year - y && pt.q === latest.q);
+      const target = findQuarterTarget(y);
       return calcPair(
         h,
         y,
