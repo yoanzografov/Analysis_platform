@@ -99,13 +99,14 @@ export function computeFinancialGrowthStats(params: {
     };
   };
 
-  // --- QUARTERLY MODE ---
-  if (frequency === 'quarterly') {
+  // --- QUARTERLY / TRAILING-QUARTER MODE ---
+  if (frequency === 'quarterly' || (frequency === 'trailing' && periods.some(p => /^TTM\s+Q[1-4]\s+\d{4}$/i.test(p.trim())))) {
     const qPoints: Array<{ period: string; year: number; q: number; value: number }> = [];
     for (const p of periods) {
       const val = values[p];
       if (!isRealNum(val)) continue;
-      const parsed = parseQuarter(p);
+      const cleaned = p.trim().replace(/^TTM\s+/i, '');
+      const parsed = parseQuarter(cleaned);
       if (parsed) qPoints.push({ period: p, year: parsed.year, q: parsed.q, value: val });
     }
     qPoints.sort((a, b) => (b.year !== a.year ? b.year - a.year : b.q - a.q));
@@ -157,9 +158,12 @@ export function computeFinancialGrowthStats(params: {
   const ttmEndMs = parseEndDateMs(periodEndDates?.['TTM']);
 
   // Anchor selection:
-  // - If latest FY exists and TTM represents the same closed fiscal year (<= 45 days apart), use TTM label/value at latestFy.year
-  //   so 1Y compares against (latestFy.year - 1), 3Y against (latestFy.year - 3), 5Y against (latestFy.year - 5), 10Y against (latestFy.year - 10).
-  // - If TTM is mid-year (> 45 days newer than latestFy), use latest completed FY for exact 1.00 / 3.00 / 5.00 / 10.00 year spans.
+  // - Always anchor on TTM when present so Total Growth / CAGR reflect the latest trailing 12M bar
+  //   and match the modal header's TTM YoY% badge 1:1 (InvestoLens convention).
+  // - If TTM represents the exact same closed fiscal year as latestFy (<= 45 days apart), anchorYear = latestFy.year
+  //   so 1Y compares TTM vs (latestFy.year - 1) instead of returning 0.0%.
+  // - If TTM is newer than latestFy (> 45 days ahead), anchorYear = latestFy.year + 1 so 1Y compares TTM vs latestFy,
+  //   3Y compares TTM vs (latestFy.year - 2), 5Y compares TTM vs (latestFy.year - 4), 10Y vs (latestFy.year - 9).
   let anchorPeriod: string | null = latestFy?.period ?? null;
   let anchorValue: number | null = latestFy?.value ?? null;
   let anchorYear: number | null = latestFy?.year ?? null;
@@ -169,11 +173,9 @@ export function computeFinancialGrowthStats(params: {
       ttmEndMs !== null &&
       latestFy.endMs !== null &&
       Math.abs(ttmEndMs - latestFy.endMs) <= 45 * 86400_000;
-    if (ttmSameAsLatestFy) {
-      anchorPeriod = 'TTM';
-      anchorValue = ttmVal;
-      anchorYear = latestFy.year;
-    }
+    anchorPeriod = 'TTM';
+    anchorValue = ttmVal;
+    anchorYear = ttmSameAsLatestFy ? latestFy.year : latestFy.year + 1;
   }
 
   const horizons: Array<{ h: GrowthHorizonRow['horizon']; y: number }> = [
