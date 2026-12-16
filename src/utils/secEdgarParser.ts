@@ -7,7 +7,7 @@ const SEC_HEADERS = {
 
 let tickerToCikMap: Map<string, string> | null = null;
 let tickerMapLoadedAt = 0;
-const secFactsCache = new Map<string, { records: YahooTsRecord[]; ts: number }>();
+const secFactsCache = new Map<string, { records: YahooTsRecord[]; latestBalanceSheet: YahooTsRecord | null; ts: number }>();
 
 async function getCikForTicker(rawTicker: string): Promise<string | null> {
   const clean = rawTicker.trim().toUpperCase();
@@ -146,16 +146,96 @@ function getSplitFactorForFiling(filed: string | undefined, splits: Array<{ date
   return factor || 1;
 }
 
-export async function fetchSecAnnualRecords(rawTicker: string): Promise<YahooTsRecord[]> {
+/**
+ * Extracts the single most recent official SEC 10-Q / 10-K Balance Sheet snapshot.
+ * Strictly requires every tag to share the EXACT same balance-sheet `end` date (never mixes dates).
+ */
+function extractLatestSecBalanceSheet(usGaap: Record<string, any>): YahooTsRecord | null {
+  const assetsItems: SecFactItem[] = (usGaap['Assets']?.units?.['USD'] || []).filter(
+    (x: SecFactItem) => (x.form === '10-Q' || x.form === '10-K' || x.form === '20-F' || x.form === '40-F') && typeof x.val === 'number' && x.end && !x.start
+  );
+  if (assetsItems.length === 0) return null;
+  assetsItems.sort((a, b) => (b.end || '').localeCompare(a.end || '') || (b.filed || '').localeCompare(a.filed || ''));
+  const targetEnd = assetsItems[0].end!;
+
+  const pickAtDate = (tags: string[], unit: 'USD' | 'shares' = 'USD'): number | null => {
+    for (const tag of tags) {
+      const items: SecFactItem[] = (usGaap[tag]?.units?.[unit] || []).filter(
+        (x: SecFactItem) =>
+          x.end === targetEnd &&
+          !x.start &&
+          (x.form === '10-Q' || x.form === '10-K' || x.form === '20-F' || x.form === '40-F') &&
+          typeof x.val === 'number'
+      );
+      if (items.length > 0) {
+        items.sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
+        return items[0].val!;
+      }
+    }
+    return null;
+  };
+
+  const totalAssets = assetsItems[0].val!;
+  const totalLiabilities = pickAtDate(['Liabilities']);
+  const stockholdersEquity = pickAtDate(['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest']);
+  if (totalAssets == null || (stockholdersEquity == null && totalLiabilities == null)) return null;
+
+  const cash = pickAtDate(['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents']);
+  const stInv = pickAtDate([
+    'MarketableSecuritiesCurrent',
+    'ShortTermInvestments',
+    'AvailableForSaleSecuritiesCurrent',
+    'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
+    'DebtSecuritiesCurrent',
+  ]);
+  const combinedCash = pickAtDate(['CashCashEquivalentsAndShortTermInvestments']) ??
+    (cash !== null && stInv !== null ? cash + stInv : cash);
+
+  const stDebt = pickAtDate(['ShortTermBorrowings', 'LongTermDebtCurrent', 'DebtCurrent', 'CommercialPaper']);
+  const ltDebt = pickAtDate(['LongTermDebtNoncurrent', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligations']);
+  const opLeaseCur = pickAtDate(['OperatingLeaseLiabilityCurrent']);
+  const opLeaseNc = pickAtDate(['OperatingLeaseLiabilityNoncurrent']);
+  const opLeaseTotal = pickAtDate(['OperatingLeaseLiability']) ??
+    (opLeaseCur !== null || opLeaseNc !== null ? (opLeaseCur ?? 0) + (opLeaseNc ?? 0) : null);
+
+  const baseDebt = stDebt !== null || ltDebt !== null ? (stDebt ?? 0) + (ltDebt ?? 0) : null;
+  const totalDebt = baseDebt !== null
+    ? baseDebt + (opLeaseTotal ?? 0)
+    : opLeaseTotal;
+
+  return {
+    date: `${targetEnd}T00:00:00.000Z`,
+    totalAssets,
+    totalLiabilitiesNetMinorityInterest: totalLiabilities,
+    stockholdersEquity,
+    currentAssets: pickAtDate(['AssetsCurrent']),
+    currentLiabilities: pickAtDate(['LiabilitiesCurrent']),
+    cashAndCashEquivalents: cash,
+    otherShortTermInvestments: stInv,
+    cashCashEquivalentsAndShortTermInvestments: combinedCash,
+    accountsReceivable: pickAtDate(['AccountsReceivableNetCurrent', 'ReceivablesNetCurrent']),
+    inventory: pickAtDate(['InventoryNet']),
+    netPPE: pickAtDate(['PropertyPlantAndEquipmentNet']),
+    goodwillAndOtherIntangibleAssets: pickAtDate(['Goodwill']),
+    accountsPayable: pickAtDate(['AccountsPayableCurrent']),
+    retainedEarnings: pickAtDate(['RetainedEarningsAccumulatedDeficit']),
+    currentDebt: stDebt,
+    longTermDebt: ltDebt,
+    totalDebt,
+    ordinarySharesNumber: pickAtDate(['CommonStockSharesOutstanding', 'EntityCommonStockSharesOutstanding'], 'shares'),
+  };
+}
+
+export async function fetchSecStatements(rawTicker: string): Promise<{ annual: YahooTsRecord[]; latestBalanceSheet: YahooTsRecord | null }> {
   const clean = rawTicker.trim().toUpperCase();
   const cached = secFactsCache.get(clean);
   if (cached && (Date.now() - cached.ts < 30 * 60 * 1000)) {
-    return cached.records;
+    return { annual: cached.records, latestBalanceSheet: cached.latestBalanceSheet };
   }
 
   try {
     const cik = await getCikForTicker(clean);
-    if (!cik) return [];
+    if (!cik) return { annual: [], latestBalanceSheet: null };
 
     const [res, splits] = await Promise.all([
       fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, {
@@ -164,14 +244,15 @@ export async function fetchSecAnnualRecords(rawTicker: string): Promise<YahooTsR
       }),
       fetchYahooSplits(clean),
     ]);
-    if (!res.ok) return [];
+    if (!res.ok) return { annual: [], latestBalanceSheet: null };
 
     const facts = await res.json();
     const usGaap = {
       ...(facts?.facts?.['ifrs-full'] || {}),
       ...(facts?.facts?.['us-gaap'] || {}),
     };
-    if (!usGaap || Object.keys(usGaap).length === 0) return [];
+    if (!usGaap || Object.keys(usGaap).length === 0) return { annual: [], latestBalanceSheet: null };
+    const latestBalanceSheet = extractLatestSecBalanceSheet(usGaap);
 
     const revMap = extractAnnualMap(usGaap, [
       'RevenueFromContractWithCustomerExcludingAssessedTax',
@@ -363,9 +444,14 @@ export async function fetchSecAnnualRecords(rawTicker: string): Promise<YahooTsR
       });
     }
 
-    secFactsCache.set(clean, { records, ts: Date.now() });
-    return records;
+    secFactsCache.set(clean, { records, latestBalanceSheet, ts: Date.now() });
+    return { annual: records, latestBalanceSheet };
   } catch {
-    return [];
+    return { annual: [], latestBalanceSheet: null };
   }
+}
+
+export async function fetchSecAnnualRecords(rawTicker: string): Promise<YahooTsRecord[]> {
+  const { annual } = await fetchSecStatements(rawTicker);
+  return annual;
 }

@@ -564,7 +564,9 @@ async function buildYahooFallbackStatistics(
   const avgVol20 = volumes.length >= 5 ? Math.round(volumes.slice(-20).reduce((a: number, b: number) => a + b, 0) / Math.min(20, volumes.length)) : null;
 
   const pe = typeof quote?.trailingPE === 'number' ? quote.trailingPE : (typeof sd?.trailingPE === 'number' ? sd.trailingPE : null);
-  const fwdPe = typeof quote?.forwardPE === 'number' ? quote.forwardPE : (typeof ks?.forwardPE === 'number' ? ks.forwardPE : null);
+  const trend0y = summary?.earningsTrend?.trend?.find((t: any) => t?.period === '0y');
+  const fy0Eps = typeof trend0y?.earningsEstimate?.avg === 'number' && trend0y.earningsEstimate.avg > 0 ? trend0y.earningsEstimate.avg / pxDiv : null;
+  const fwdPe = (fy0Eps && price && price > 0 ? price / fy0Eps : null) ?? (typeof quote?.forwardPE === 'number' ? quote.forwardPE : (typeof ks?.forwardPE === 'number' ? ks.forwardPE : null));
   const ps = typeof sd?.priceToSalesTrailing12Months === 'number' ? sd.priceToSalesTrailing12Months : (marketCap && revenue && revenue > 0 ? marketCap / revenue : null);
   const pb = typeof ks?.priceToBook === 'number' ? ks.priceToBook : (price && bvps && bvps > 0 ? price / bvps : null);
   const pFcf = marketCap && fcf && fcf > 0 ? marketCap / fcf : null;

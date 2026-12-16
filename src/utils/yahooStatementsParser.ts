@@ -142,6 +142,7 @@ export function buildStatementsFromYahoo(
     marketCap: number;
     employees?: number | null;
     finToTradeFx?: number;
+    trailingEps?: number | null;
     historicalPrices?: Array<{ dateMs: number; close: number }>;
     stockAnalysisRatios?: {
       annual?: Record<string, Record<string, number | null>>;
@@ -172,6 +173,10 @@ export function buildStatementsFromYahoo(
   let latestTtmRec: YahooTsRecord | undefined = trailingSorted[0] ? { ...trailingSorted[0] } : undefined;
   if (quarterlySorted.length >= 4) {
     const last4Q = quarterlySorted.slice(0, 4);
+    const latestQDateMs = toDate(last4Q[0]?.date)?.getTime() ?? 0;
+    const ttmDateMs = toDate(latestTtmRec?.date)?.getTime() ?? 0;
+    // Only backfill missing TTM flow keys by summing last4Q if last4Q is NOT stale relative to latestTtmRec
+    const qMatchesTtm = !latestTtmRec || Math.abs(ttmDateMs - latestQDateMs) <= 45 * 86400_000;
     const flowKeys = [
       'totalRevenue', 'operatingRevenue', 'costOfRevenue', 'reconciledCostOfRevenue',
       'grossProfit', 'researchAndDevelopment', 'sellingGeneralAndAdministration',
@@ -190,11 +195,13 @@ export function buildStatementsFromYahoo(
     if (!latestTtmRec) {
       latestTtmRec = { date: last4Q[0].date };
     }
-    for (const fk of flowKeys) {
-      if (latestTtmRec[fk] === undefined || latestTtmRec[fk] === null) {
-        const vals = last4Q.map(q => q[fk]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-        if (vals.length === 4) {
-          latestTtmRec[fk] = vals.reduce((a, b) => a + b, 0);
+    if (qMatchesTtm) {
+      for (const fk of flowKeys) {
+        if (latestTtmRec[fk] === undefined || latestTtmRec[fk] === null) {
+          const vals = last4Q.map(q => q[fk]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+          if (vals.length === 4) {
+            latestTtmRec[fk] = vals.reduce((a, b) => a + b, 0);
+          }
         }
       }
     }
@@ -320,8 +327,32 @@ export function buildStatementsFromYahoo(
     const niRow = extractRow(periods, map, 'Net Income', 'net_income', { isBold: true, format: 'currency' }, calcNetIncome);
     const sharesBasicRow = extractRow(periods, map, 'Shares Outstanding (Basic)', 'shares_basic', { indent: 1, format: 'number' }, r => num(r, 'basicAverageShares'));
     const sharesRow = extractRow(periods, map, 'Shares Outstanding (Diluted)', 'shares_diluted', { indent: 1, format: 'number' }, r => num(r, 'dilutedAverageShares', 'basicAverageShares'));
-    const epsBasicRow = extractRow(periods, map, 'EPS (Basic)', 'eps_basic', { indent: 1, format: 'currency' }, r => num(r, 'basicEPS'));
-    const epsRow = extractRow(periods, map, 'EPS (Diluted)', 'eps_diluted', { isBold: true, format: 'currency' }, r => num(r, 'dilutedEPS', 'basicEPS'));
+    const trailingEpsInFin = typeof marketCtx.trailingEps === 'number' && Number.isFinite(marketCtx.trailingEps)
+      ? marketCtx.trailingEps / fx
+      : null;
+    const epsBasicRow = extractRow(periods, map, 'EPS (Basic)', 'eps_basic', { indent: 1, format: 'currency' }, (r) => {
+      const direct = num(r, 'basicEPS');
+      if (direct !== null) return direct;
+      const ni = calcNetIncome(r);
+      const sh = num(r, 'basicAverageShares');
+      return ni !== null && sh !== null && sh > 0 ? parseFloat((ni / sh).toFixed(2)) : null;
+    });
+    const epsRow: FinancialStatementRow = {
+      name: 'EPS (Diluted)',
+      key: 'eps_diluted',
+      isBold: true,
+      format: 'currency',
+      values: Object.fromEntries(periods.map(p => {
+        const r = map[p];
+        if (p === 'TTM' && trailingEpsInFin !== null) return [p, parseFloat(trailingEpsInFin.toFixed(2))];
+        const direct = num(r, 'dilutedEPS');
+        if (direct !== null) return [p, direct];
+        const ni = calcNetIncome(r);
+        const sh = num(r, 'dilutedAverageShares', 'basicAverageShares');
+        if (ni !== null && sh !== null && sh > 0) return [p, parseFloat((ni / sh).toFixed(2))];
+        return [p, num(r, 'basicEPS')];
+      })),
+    };
     const ebitdaRow = extractRow(periods, map, 'EBITDA', 'ebitda', { isBold: true, format: 'currency' }, calcEbitda);
     const daIncRow = extractRow(periods, map, 'D&A For EBITDA', 'da', { indent: 1, format: 'currency' }, calcDa);
     const fcfIncRow = extractRow(periods, map, 'Free Cash Flow', 'fcf', { isBold: true, format: 'currency' }, calcFcf);
@@ -823,6 +854,13 @@ export function buildStatementsFromYahoo(
       })),
     };
 
+    // Pure statement-derived ratios ALWAYS compute directly from our Balance Sheet & Income Statement
+    // across ALL periods (TTM, 2026, 2025, ...) so there are zero artificial jumps between TTM and FY years.
+    const preferStmtOrSa = (liveVal: number | null, saFallback: number | null, decimals = 2): number | null => {
+      const v = liveVal ?? saFallback;
+      return v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(decimals)) : null;
+    };
+
     const debtEqRow: FinancialStatementRow = {
       name: 'Debt / Equity Ratio',
       key: 'debt_equity',
@@ -832,7 +870,7 @@ export function buildStatementsFromYahoo(
         const d = calcTotalDebt(map[p]);
         const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
         const live = d !== null && eq !== null && eq > 0 ? (d / eq) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 
@@ -845,7 +883,7 @@ export function buildStatementsFromYahoo(
         const d = calcTotalDebt(map[p]);
         const eb = getAnnualizedFlow(idx, calcEbitda);
         const live = d !== null && eb !== null && eb > 0 ? (d / eb) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 
@@ -858,7 +896,7 @@ export function buildStatementsFromYahoo(
         const d = calcTotalDebt(map[p]);
         const fcf = getAnnualizedFlow(idx, calcFcf);
         const live = d !== null && fcf !== null && fcf > 0 ? (d / fcf) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 
@@ -872,7 +910,7 @@ export function buildStatementsFromYahoo(
         const inv = num(map[p], 'inventory') ?? 0;
         const cl = num(map[p], 'currentLiabilities');
         const live = ca !== null && cl !== null && cl > 0 ? ((ca - inv) / cl) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 
@@ -885,7 +923,7 @@ export function buildStatementsFromYahoo(
         const ca = num(map[p], 'currentAssets');
         const cl = num(map[p], 'currentLiabilities');
         const live = ca !== null && cl !== null && cl > 0 ? (ca / cl) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 
@@ -898,7 +936,7 @@ export function buildStatementsFromYahoo(
         const rev = getAnnualizedFlow(idx, calcRevenue);
         const ta = num(map[p], 'totalAssets');
         const live = rev !== null && ta !== null && ta > 0 ? (rev / ta) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 
@@ -911,7 +949,7 @@ export function buildStatementsFromYahoo(
         const ni = getAnnualizedFlow(idx, calcNetIncome);
         const eq = num(map[p], 'stockholdersEquity', 'commonStockEquity');
         const live = ni !== null && eq !== null && eq > 0 ? ((ni / eq) * 100) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 
@@ -924,7 +962,7 @@ export function buildStatementsFromYahoo(
         const ni = getAnnualizedFlow(idx, calcNetIncome);
         const ta = num(map[p], 'totalAssets');
         const live = ni !== null && ta !== null && ta > 0 ? ((ni / ta) * 100) : null;
-        return [p, preferLiveOrSa(p, live, sa)];
+        return [p, preferStmtOrSa(live, sa)];
       })),
     };
 

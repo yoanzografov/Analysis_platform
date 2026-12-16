@@ -5,7 +5,7 @@ import handleDividends from './dividends.js';
 import handleEarnings from './earnings.js';
 import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildFinancialRatios, getCompanySegments } from '../src/utils/financialStatementsBuilder.js';
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
-import { fetchSecAnnualRecords } from '../src/utils/secEdgarParser.js';
+import { fetchSecAnnualRecords, fetchSecStatements } from '../src/utils/secEdgarParser.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
 import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '../src/utils/stockStatisticsFetcher.js';
 import { fetchStockMetricsData } from '../src/utils/stockMetricsFetcher.js';
@@ -5444,6 +5444,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       // 2. Finnhub fallback / enrichment + live quote & Yahoo Finance real historical fundamentals + assetProfile
       let fhMetrics: any = null, fhProfile: any = null, fhRecs: any = null, fhQuote: any = null;
       let yfAnnual: any[] = [], yfQuarterly: any[] = [], yfTrailing: any[] = [];
+      let secLatestBs: any = null;
       let yfAssetProfile: any = null;
       let yfSummary: any = null;
       let yfQuote: any = null;
@@ -5557,12 +5558,13 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2016-01-01', type: 'annual', module: 'all' }, { validateResult: false }).catch(() => []),
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'quarterly', module: 'all' }, { validateResult: false }).catch(() => []),
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'trailing', module: 'all' }, { validateResult: false }).catch(() => []),
-              isUsStock ? fetchSecAnnualRecords(yahooTargetSym).catch(() => []) : Promise.resolve([])
+              isUsStock ? fetchSecStatements(yahooTargetSym).catch(() => ({ annual: [], latestBalanceSheet: null })) : Promise.resolve({ annual: [], latestBalanceSheet: null })
             ]);
-            const timeoutPromise = new Promise<[any[], any[], any[], any[]]>((resolve) => setTimeout(() => resolve([[], [], [], []]), 5000));
-            const [ann, qtr, trl, secAnn] = await Promise.race([tsPromise, timeoutPromise]);
+            const timeoutPromise = new Promise<[any[], any[], any[], { annual: any[]; latestBalanceSheet: any }]>((resolve) => setTimeout(() => resolve([[], [], [], { annual: [], latestBalanceSheet: null }]), 5000));
+            const [ann, qtr, trl, secBundle] = await Promise.race([tsPromise, timeoutPromise]);
             const yahooAnnList = Array.isArray(ann) ? ann : [];
-            const secAnnList = Array.isArray(secAnn) ? secAnn : [];
+            const secAnnList = Array.isArray(secBundle?.annual) ? secBundle.annual : [];
+            secLatestBs = secBundle?.latestBalanceSheet || null;
 
             // Always prefer Yahoo Finance for recent years (split-adjusted & exact GAAP/IFRS),
             // and only use SEC EDGAR to backfill missing fields or older years (>4-5y ago).
@@ -5587,7 +5589,17 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
             if (mergedAnnual.length > 0) {
               yfAnnual = mergedAnnual;
-              yfQuarterly = Array.isArray(qtr) ? qtr : [];
+              const qtrMerged: any[] = Array.isArray(qtr) ? qtr.map((r: any) => ({ ...r })) : [];
+              if (secLatestBs?.date && secLatestBs.totalAssets != null) {
+                const secMs = new Date(secLatestBs.date).getTime();
+                const latestYahooBsMs = qtrMerged
+                  .filter((r: any) => r?.totalAssets != null && r?.date)
+                  .reduce((mx: number, r: any) => Math.max(mx, new Date(r.date).getTime()), 0);
+                if (Number.isFinite(secMs) && secMs > latestYahooBsMs + 20 * 86400_000) {
+                  qtrMerged.push({ ...secLatestBs, _fromSec: true });
+                }
+              }
+              yfQuarterly = qtrMerged;
               yfTrailing = Array.isArray(trl) ? trl : [];
               if (yahooAnnList.length > 0) {
                 yahooTsCache.set(yahooTargetSym, { annual: yfAnnual, quarterly: yfQuarterly, trailing: yfTrailing, ts: Date.now() });
@@ -5948,11 +5960,33 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         ? histPricesRaw.map(pt => ({ dateMs: pt.dateMs, close: pt.close / 100 }))
         : histPricesRaw;
 
+      // If the latest quarterly BS came from SEC 10-Q and lacked a combined marketable-securities tag
+      // (e.g. NVDA custom extension), backfill totalCash from Yahoo's live financialData.totalCash when consistent.
+      if (yfQuarterly.length > 0 && typeof yfSummary?.financialData?.totalCash === 'number' && yfSummary.financialData.totalCash > 0) {
+        const newestBsRec = yfQuarterly
+          .filter((r: any) => r?.totalAssets != null && r?.date)
+          .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+        if (
+          newestBsRec &&
+          newestBsRec._fromSec &&
+          typeof newestBsRec.currentAssets === 'number' &&
+          yfSummary.financialData.totalCash < newestBsRec.currentAssets &&
+          (newestBsRec.cashCashEquivalentsAndShortTermInvestments == null ||
+            yfSummary.financialData.totalCash > newestBsRec.cashCashEquivalentsAndShortTermInvestments * 1.15)
+        ) {
+          newestBsRec.cashCashEquivalentsAndShortTermInvestments = yfSummary.financialData.totalCash;
+          if (typeof newestBsRec.cashAndCashEquivalents === 'number' && yfSummary.financialData.totalCash >= newestBsRec.cashAndCashEquivalents) {
+            newestBsRec.otherShortTermInvestments = yfSummary.financialData.totalCash - newestBsRec.cashAndCashEquivalents;
+          }
+        }
+      }
+
       const yahooBundle = buildStatementsFromYahoo(yfAnnual, yfQuarterly, yfTrailing, {
         currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
         marketCap: Math.round(mCap),
         employees: tv?.employees ?? null,
         finToTradeFx,
+        trailingEps: epsTrailing,
         historicalPrices,
         stockAnalysisRatios: saHistRatios,
       });
@@ -6106,7 +6140,16 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         (realMarketCap > 0 && netInc != null && netInc > 0 ? realMarketCap / netInc : null) ??
         yfSD?.trailingPE ?? peVal
       );
-      const realForwardPe = roundOrNull(yfSD?.forwardPE ?? yfKS?.forwardPE ?? fwdPeVal ?? findTableLatestVal(ratios, ['pe_forward']));
+      // Institutional Forward P/E (FY1 / current uncompleted fiscal year `0y` consensus)
+      // Prevents Yahoo's summaryDetail.forwardPE from jumping prematurely to FY+2 (2028) near year-end.
+      const fy0EpsAvg = typeof fy0?.earningsEstimate?.avg === 'number' && Number.isFinite(fy0.earningsEstimate.avg) && fy0.earningsEstimate.avg > 0
+        ? fy0.earningsEstimate.avg / penceDivisor
+        : null;
+      const realEpsForward: number | null = fy0EpsAvg ?? epsForward;
+      const realForwardPe = roundOrNull(
+        (fy0EpsAvg != null && currentPrice > 0 ? currentPrice / fy0EpsAvg : null) ??
+        yfSD?.forwardPE ?? yfKS?.forwardPE ?? fwdPeVal ?? findTableLatestVal(ratios, ['pe_forward'])
+      );
       const realPegRatio = roundOrNull(yfKS?.pegRatio ?? pegVal ?? findTableLatestVal(ratios, ['peg']));
       const realPriceToSales = roundOrNull(
         findTableLatestVal(ratios, ['ps']) ??
@@ -6393,7 +6436,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         },
         metrics: {
           epsTrailing: realEpsTrailing != null ? parseFloat(realEpsTrailing.toFixed(2)) : null,
-          epsForward: epsForward != null ? parseFloat(epsForward.toFixed(2)) : null,
+          epsForward: realEpsForward != null ? parseFloat(realEpsForward.toFixed(2)) : null,
           revenuePerShare: realRevPerShare != null ? parseFloat(realRevPerShare.toFixed(2)) : null,
           bookValuePerShare: realBookPerShare != null ? parseFloat(realBookPerShare.toFixed(2)) : null,
           cashPerShare: realCashPerShare != null ? parseFloat(realCashPerShare.toFixed(2)) : null,
