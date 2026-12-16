@@ -3592,14 +3592,9 @@ export default function App() {
           </span>
         </span>
       )}
-      {quotesVerifiedCount > 0 && !quotesSyncError && (
-        <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
-          ✓ {quotesVerifiedCount} кръстосано проверени котировки
-        </span>
-      )}
     </div>
     <div className="text-[11px] text-ink-faint/80">
-      Източници: Yahoo Finance · SEC EDGAR · TradingView · justETF · Само с информативна цел, не е инвестиционен съвет.
+      Само с информативна цел, не е инвестиционен съвет.
     </div>
   </footer>
  </main>

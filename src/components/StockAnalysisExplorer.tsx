@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Stock } from '../types';
-import { StockAnalysisData, StockAnalysisTabId, FinancialStatementRow, FinancialStatementTable, TtmVerificationInfo } from '../types/stockAnalysis';
+import { StockAnalysisData, StockAnalysisTabId, FinancialStatementRow, FinancialStatementTable } from '../types/stockAnalysis';
 import StockStatisticsView from './StockStatisticsView';
 import StockMetricsView from './StockMetricsView';
 import FinancialGrowthSummary, { computeFinancialGrowthStats } from './FinancialGrowthSummary';
@@ -96,173 +96,6 @@ const FINANCIAL_SCALE_OPTIONS: { value: FinancialScale; label: string }[] = [
   { value: 'thousands', label: 'Thousands' },
   { value: 'full', label: 'Raw' },
 ];
-
-const METRIC_BG_LABELS: Record<string, string> = {
-  Revenue: 'Приходи (Revenue)',
-  'Net Income': 'Нетна печалба (Net Income)',
-  FCF: 'Свободен паричен поток (FCF)',
-  'Total Assets': 'Общо активи (Balance Sheet)',
-};
-
-function TtmVerificationBadge({ info }: { info: TtmVerificationInfo }) {
-  const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
-
-  const updatePos = useCallback(() => {
-    if (!btnRef.current) return;
-    const rect = btnRef.current.getBoundingClientRect();
-    const popW = 310;
-    const left = Math.max(8, Math.min(rect.left, window.innerWidth - popW - 8));
-    setCoords({ top: rect.bottom + 8, left });
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    updatePos();
-    const onDocDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (btnRef.current?.contains(t) || popRef.current?.contains(t)) return;
-      setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('resize', updatePos);
-    window.addEventListener('scroll', updatePos, true);
-    document.addEventListener('mousedown', onDocDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('resize', updatePos);
-      window.removeEventListener('scroll', updatePos, true);
-      document.removeEventListener('mousedown', onDocDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, updatePos]);
-
-  const toneClass =
-    info.status === 'verified' || info.status === 'sec_primary'
-      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/15'
-      : info.status === 'warning'
-      ? 'bg-amber-500/10 border-amber-500/35 text-amber-400 hover:bg-amber-500/15'
-      : 'bg-slate-500/10 border-border text-ink-muted hover:text-ink hover:bg-card-hover';
-
-  return (
-    <>
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold transition-colors cursor-pointer shrink-0 ${toneClass}`}
-        title="Натиснете за подробности по кръстосаната проверка на TTM данните"
-      >
-        {info.status === 'warning' ? (
-          <AlertCircle className="w-3 h-3 shrink-0" />
-        ) : (
-          <ShieldCheck className="w-3 h-3 shrink-0" />
-        )}
-        <span>{info.label}</span>
-      </button>
-
-      {open && coords && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={popRef}
-          style={{ position: 'fixed', top: coords.top, left: coords.left, zIndex: 10000, width: 310 }}
-          className="rounded-xl border border-border bg-bg/98 backdrop-blur-md shadow-2xl p-3.5 text-xs space-y-2.5 animate-in fade-in zoom-in-95 duration-100"
-        >
-          <div className="flex items-start justify-between gap-2 pb-2 border-b border-border/60">
-            <div className="flex items-center gap-1.5 font-black text-ink text-[11px]">
-              {info.status === 'warning' ? (
-                <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              ) : (
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              )}
-              <span>{info.label}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="text-ink-faint hover:text-ink cursor-pointer"
-              aria-label="Затвори"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="space-y-1.5 text-[11px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-ink-faint">Източници:</span>
-              <span className="font-mono font-bold text-ink text-right">{info.sources.join(' + ')}</span>
-            </div>
-
-            {info.asOfDate && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-faint">TTM отчет към:</span>
-                <span className="font-mono font-bold text-ink">{info.asOfDate}</span>
-              </div>
-            )}
-
-            {info.bsAsOfDate && info.bsAsOfDate !== info.asOfDate && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-faint">Баланс (10-Q) към:</span>
-                <span className="font-mono font-bold text-ink">{info.bsAsOfDate}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-ink-faint">Счетоводни проверки:</span>
-              <span className={`font-mono font-bold ${info.failedInvariants.length === 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {info.invariantsPassed}/{info.invariantsTotal} OK
-              </span>
-            </div>
-          </div>
-
-          {info.verifiedMetrics.length > 0 && (
-            <div className="pt-2 border-t border-border/50 space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">
-                Кръстосано потвърдени показатели
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {info.verifiedMetrics.map(m => (
-                  <span
-                    key={m}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[10px] font-medium"
-                  >
-                    <Check className="w-2.5 h-2.5" />
-                    {METRIC_BG_LABELS[m] || m}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {info.failedInvariants.length > 0 && (
-            <div className="pt-2 border-t border-amber-500/30 space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                Открити предупреждения
-              </div>
-              <ul className="space-y-1 text-[10px] text-amber-300/90 list-disc pl-3.5">
-                {info.failedInvariants.map((f, idx) => (
-                  <li key={idx}>{f}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {info.notes.length > 0 && (
-            <div className="pt-2 border-t border-border/50 space-y-1 text-[10px] text-ink-muted leading-relaxed">
-              {info.notes.map((n, idx) => (
-                <p key={idx}>• {n}</p>
-              ))}
-            </div>
-          )}
-        </div>,
-        document.body
-      )}
-    </>
-  );
-}
 
 function FinancialScaleDropdown({
   value,
@@ -1506,20 +1339,6 @@ export default function StockAnalysisExplorer({
                 {data?.overview?.regularMarketTimeFormatted && (
                   <div className="text-xs text-ink-faint mt-1 font-medium flex flex-wrap items-center gap-2">
                     <span>{regularQuoteLabel}: {data.overview.regularMarketTimeFormatted}</span>
-                    {data.priceVerified && (
-                      <span
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[10px] font-bold"
-                        title="Цената е кръстосано проверена между Yahoo Finance и TradingView"
-                      >
-                        <ShieldCheck className="w-3 h-3" />
-                        Проверено
-                      </span>
-                    )}
-                    {data.dataSources && data.dataSources.length > 0 && (
-                      <span className="text-[10px] text-ink-faint/80 font-mono">
-                        Източници: {data.dataSources.join(' · ')}
-                      </span>
-                    )}
                   </div>
                 )}
                 {error && (
@@ -1951,23 +1770,15 @@ export default function StockAnalysisExplorer({
                     {/* Financials Controls Header: Title on Left, Scale & Actions on Right */}
                     <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/70 overflow-x-auto scrollbar-none flex-nowrap">
                       <div className="shrink-0 min-w-0">
-                        <div className="flex items-center gap-2 flex-nowrap">
-                          <h3 className="text-sm font-black text-ink uppercase tracking-tight truncate">
-                            {cleanTicker} {financialSubTab === 'overview' ? 'Financials Overview' :
-                             financialSubTab === 'income' ? 'Income Statement' :
-                             financialSubTab === 'balance' ? 'Balance Sheet' :
-                             financialSubTab === 'cashflow' ? 'Cash Flow Statement' :
-                             financialSubTab === 'ratios' ? 'Financial Ratios' : 'KPIs & Metrics'}
-                          </h3>
-                          {data?.ttmVerification && (
-                            <TtmVerificationBadge info={data.ttmVerification} />
-                          )}
-                        </div>
+                        <h3 className="text-sm font-black text-ink uppercase tracking-tight truncate">
+                          {cleanTicker} {financialSubTab === 'overview' ? 'Financials Overview' :
+                           financialSubTab === 'income' ? 'Income Statement' :
+                           financialSubTab === 'balance' ? 'Balance Sheet' :
+                           financialSubTab === 'cashflow' ? 'Cash Flow Statement' :
+                           financialSubTab === 'ratios' ? 'Financial Ratios' : 'KPIs & Metrics'}
+                        </h3>
                         <p className="text-xs text-ink-muted font-medium mt-0.5 truncate">
                           Financials in {financialScale === 'billions' ? 'billions' : financialScale === 'thousands' ? 'thousands' : financialScale === 'full' ? 'raw' : 'millions'} {activeCurrency}. Fiscal year is {cleanTicker === 'AAPL' ? 'October - September' : cleanTicker === 'NVDA' ? 'February - January' : cleanTicker === 'MSFT' ? 'July - June' : 'January - December'}.
-                          {data?.ttmVerification?.asOfDate && (
-                            <span className="ml-1.5 text-ink-faint">· TTM към {data.ttmVerification.asOfDate}</span>
-                          )}
                         </p>
                       </div>
 
