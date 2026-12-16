@@ -91,6 +91,14 @@ const EXCHANGE_TO_YAHOO_SUFFIX: Record<string, string> = {
   ASX: '.AX', KRX: '.KS', BSE: '.SO', BUL: '.SO',
 };
 
+const YAHOO_SUFFIX_TO_SA: Record<string, string> = {
+  DE: 'etr', F: 'fra', PA: 'epa', AS: 'ams', BR: 'ebr',
+  L: 'lon', MI: 'bit', MC: 'bme', SW: 'swx', ST: 'sto',
+  CO: 'cph', HE: 'hel', OL: 'osl', WA: 'wse', VI: 'vie',
+  TO: 'tsx', T: 'tyo', HK: 'hkg', AX: 'asx', KS: 'krx',
+  TW: 'tpe', NS: 'nse', SI: 'sgx', SA: 'bvmf', SO: 'bul',
+};
+
 function toYahooSym(rawTicker: string): string {
   const clean = rawTicker.trim().toUpperCase();
   if (clean.includes(':')) {
@@ -99,7 +107,17 @@ function toYahooSym(rawTicker: string): string {
     if (suffix) return `${sym}${suffix}`;
     return sym.replace(/\./g, '-');
   }
-  return clean.replace(/\./g, '-');
+  // Preserve real exchange suffixes (e.g. RHM.DE, AIR.PA, NESN.SW, 7203.T, BP.L, ASML.AS)
+  if (clean.includes('.')) {
+    const dotIdx = clean.lastIndexOf('.');
+    const suffix = clean.slice(dotIdx + 1);
+    if (YAHOO_SUFFIX_TO_SA[suffix]) {
+      return clean;
+    }
+    // US share classes like BRK.B / BF.B / HEI.A -> BRK-B / BF-B / HEI-A
+    return clean.replace(/\./g, '-');
+  }
+  return clean;
 }
 
 function slugifyTitle(title: string): string {
@@ -309,6 +327,31 @@ async function fetchFromStockAnalysis(
         url: `https://stockanalysis.com/stocks/${encodeURIComponent(lowerSym)}/metrics/`,
         basePath: `/stocks/${encodeURIComponent(lowerSym)}/metrics/`,
         requiresNameCheck: true,
+      });
+    }
+  } else if (!hasExchange && cleanRaw.includes('.')) {
+    const dotIdx = cleanRaw.lastIndexOf('.');
+    const base = cleanRaw.slice(0, dotIdx);
+    const suffix = cleanRaw.slice(dotIdx + 1);
+    const saEx = YAHOO_SUFFIX_TO_SA[suffix];
+    if (saEx) {
+      candidates.push({
+        url: `https://stockanalysis.com/quote/${saEx}/${encodeURIComponent(base)}/metrics/`,
+        basePath: `/quote/${saEx}/${encodeURIComponent(base)}/metrics/`,
+        requiresNameCheck: false,
+      });
+      if (/^[a-z]{1,5}$/i.test(base)) {
+        candidates.push({
+          url: `https://stockanalysis.com/stocks/${encodeURIComponent(base.toLowerCase())}/metrics/`,
+          basePath: `/stocks/${encodeURIComponent(base.toLowerCase())}/metrics/`,
+          requiresNameCheck: true,
+        });
+      }
+    } else {
+      candidates.push({
+        url: `https://stockanalysis.com/stocks/${encodeURIComponent(lowerSym)}/metrics/`,
+        basePath: `/stocks/${encodeURIComponent(lowerSym)}/metrics/`,
+        requiresNameCheck: false,
       });
     }
   } else {

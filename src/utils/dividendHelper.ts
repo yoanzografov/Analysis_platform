@@ -420,11 +420,20 @@ export function buildDividendsData(params: {
   }
 
   // 3. Determine real annual dividend rate (strictly from real feeds, NEVER hardcoded)
+  // Note: For London (.L) stocks quoted in GBp pence, Yahoo sometimes returns dividendRate already in GBP (£0.25)
+  // and sometimes in GBp pence (25p). Only divide by 100 if the rate exceeds 50% of the £ share price (impossible yield -> pence).
+  const normalizeYfDivRate = (v: any): number | null => {
+    if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return null;
+    if (isPenceQuote && currentPrice > 0 && v > currentPrice * 0.5) {
+      return v / 100;
+    }
+    return v;
+  };
   const yfRateRaw =
-    (typeof summaryDetail?.dividendRate === 'number' && summaryDetail.dividendRate > 0 ? summaryDetail.dividendRate / penceDiv : null) ??
-    (typeof yfQuote?.dividendRate === 'number' && yfQuote.dividendRate > 0 ? yfQuote.dividendRate / penceDiv : null) ??
-    (typeof summaryDetail?.trailingAnnualDividendRate === 'number' && summaryDetail.trailingAnnualDividendRate > 0 ? summaryDetail.trailingAnnualDividendRate / penceDiv : null) ??
-    (typeof yfQuote?.trailingAnnualDividendRate === 'number' && yfQuote.trailingAnnualDividendRate > 0 ? yfQuote.trailingAnnualDividendRate / penceDiv : null);
+    normalizeYfDivRate(summaryDetail?.dividendRate) ??
+    normalizeYfDivRate(yfQuote?.dividendRate) ??
+    normalizeYfDivRate(summaryDetail?.trailingAnnualDividendRate) ??
+    normalizeYfDivRate(yfQuote?.trailingAnnualDividendRate);
 
   // Trailing 12-month sum of real historical payouts (only if recent within last 18 months)
   const nowMs = Date.now();

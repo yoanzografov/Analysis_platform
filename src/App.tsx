@@ -3088,6 +3088,24 @@ export default function App() {
                     signal: calculateSignalStatus(nextPrice, nextL52, nextH52, signalThresholdRef.current)
                   };
                 }));
+                setSelectedStockForStocksTab(prev => {
+                  if (!prev || prev.ticker.trim().toUpperCase() !== symUp) return prev;
+                  const nextL52 = (typeof synced.low52 === 'number' && synced.low52 > 0) ? synced.low52 : prev.low52;
+                  const nextH52 = (typeof synced.high52 === 'number' && synced.high52 > 0) ? synced.high52 : prev.high52;
+                  return {
+                    ...prev,
+                    companyName: synced.companyName || prev.companyName,
+                    currentPrice: synced.currentPrice,
+                    dailyChangePct: synced.dailyChangePct,
+                    currency: synced.currency || prev.currency,
+                    marketCap: (typeof synced.marketCap === 'number' && synced.marketCap > 0) ? synced.marketCap : prev.marketCap,
+                    peRatio: (typeof synced.peRatio === 'number' && synced.peRatio > 0) ? synced.peRatio : prev.peRatio,
+                    eps: typeof synced.eps === 'number' ? synced.eps : prev.eps,
+                    low52: nextL52,
+                    high52: nextH52,
+                    signal: calculateSignalStatus(synced.currentPrice, nextL52, nextH52, signalThresholdRef.current),
+                  };
+                });
                 setLastQuotesUpdatedAt(new Date());
               }}
             />
