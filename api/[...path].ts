@@ -6,6 +6,7 @@ import handleEarnings from './earnings.js';
 import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildFinancialRatios, getCompanySegments } from '../src/utils/financialStatementsBuilder.js';
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 import { fetchSecAnnualRecords, fetchSecStatements } from '../src/utils/secEdgarParser.js';
+import { verifyTtmIntegrity } from '../src/utils/ttmVerifier.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
 import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '../src/utils/stockStatisticsFetcher.js';
 import { fetchStockMetricsData } from '../src/utils/stockMetricsFetcher.js';
@@ -32,7 +33,16 @@ const YahooFinance = (yfModule as any).default?.default || (yfModule as any).def
 const yahooFinance = new YahooFinance({
   suppressNotices: ['yahooSurvey']
 });
-const yahooTsCache = new Map<string, { annual: any[]; quarterly: any[]; trailing: any[]; ts: number }>();
+const yahooTsCache = new Map<string, {
+  annual: any[];
+  quarterly: any[];
+  trailing: any[];
+  secLatestBs: any;
+  secLatestTtm: any;
+  secBsUpgraded: boolean;
+  secTtmUpgraded: boolean;
+  ts: number;
+}>();
 const yahooProfileCache = new Map<string, { profile: any; summary?: any; ts: number }>();
 const quotesRamCache = new Map<string, { payload: any; ts: number }>();
 const detailsRamCache = new Map<string, { payload: any; ts: number }>();
@@ -5445,6 +5455,9 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let fhMetrics: any = null, fhProfile: any = null, fhRecs: any = null, fhQuote: any = null;
       let yfAnnual: any[] = [], yfQuarterly: any[] = [], yfTrailing: any[] = [];
       let secLatestBs: any = null;
+      let secLatestTtm: any = null;
+      let secBsUpgraded = false;
+      let secTtmUpgraded = false;
       let yfAssetProfile: any = null;
       let yfSummary: any = null;
       let yfQuote: any = null;
@@ -5550,6 +5563,10 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
             yfAnnual = cachedTs.annual;
             yfQuarterly = cachedTs.quarterly;
             yfTrailing = cachedTs.trailing;
+            secLatestBs = cachedTs.secLatestBs || null;
+            secLatestTtm = cachedTs.secLatestTtm || null;
+            secBsUpgraded = Boolean(cachedTs.secBsUpgraded);
+            secTtmUpgraded = Boolean(cachedTs.secTtmUpgraded);
             return;
           }
           try {
@@ -5558,13 +5575,14 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2016-01-01', type: 'annual', module: 'all' }, { validateResult: false }).catch(() => []),
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'quarterly', module: 'all' }, { validateResult: false }).catch(() => []),
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'trailing', module: 'all' }, { validateResult: false }).catch(() => []),
-              isUsStock ? fetchSecStatements(yahooTargetSym).catch(() => ({ annual: [], latestBalanceSheet: null })) : Promise.resolve({ annual: [], latestBalanceSheet: null })
+              isUsStock ? fetchSecStatements(yahooTargetSym).catch(() => ({ annual: [], latestBalanceSheet: null, latestTtm: null })) : Promise.resolve({ annual: [], latestBalanceSheet: null, latestTtm: null })
             ]);
-            const timeoutPromise = new Promise<[any[], any[], any[], { annual: any[]; latestBalanceSheet: any }]>((resolve) => setTimeout(() => resolve([[], [], [], { annual: [], latestBalanceSheet: null }]), 5000));
+            const timeoutPromise = new Promise<[any[], any[], any[], { annual: any[]; latestBalanceSheet: any; latestTtm: any }]>((resolve) => setTimeout(() => resolve([[], [], [], { annual: [], latestBalanceSheet: null, latestTtm: null }]), 5000));
             const [ann, qtr, trl, secBundle] = await Promise.race([tsPromise, timeoutPromise]);
             const yahooAnnList = Array.isArray(ann) ? ann : [];
             const secAnnList = Array.isArray(secBundle?.annual) ? secBundle.annual : [];
             secLatestBs = secBundle?.latestBalanceSheet || null;
+            secLatestTtm = secBundle?.latestTtm || null;
 
             // Always prefer Yahoo Finance for recent years (split-adjusted & exact GAAP/IFRS),
             // and only use SEC EDGAR to backfill missing fields or older years (>4-5y ago).
@@ -5597,12 +5615,36 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
                   .reduce((mx: number, r: any) => Math.max(mx, new Date(r.date).getTime()), 0);
                 if (Number.isFinite(secMs) && secMs > latestYahooBsMs + 20 * 86400_000) {
                   qtrMerged.push({ ...secLatestBs, _fromSec: true });
+                  secBsUpgraded = true;
+                }
+              }
+              const trlMerged: any[] = Array.isArray(trl) ? trl.map((r: any) => ({ ...r })) : [];
+              if (secLatestTtm?.date && (secLatestTtm.totalRevenue != null || secLatestTtm.netIncome != null)) {
+                const secTtmMs = new Date(secLatestTtm.date).getTime();
+                const latestYahooTtmMs = trlMerged
+                  .filter((r: any) => r?.date && (r?.totalRevenue != null || r?.netIncome != null))
+                  .reduce((mx: number, r: any) => {
+                    const d = typeof r.date === 'number' ? (r.date < 1e12 ? r.date * 1000 : r.date) : new Date(r.date).getTime();
+                    return Number.isFinite(d) ? Math.max(mx, d) : mx;
+                  }, 0);
+                if (Number.isFinite(secTtmMs) && secTtmMs > latestYahooTtmMs + 20 * 86400_000) {
+                  trlMerged.push({ ...secLatestTtm, _fromSec: true });
+                  secTtmUpgraded = true;
                 }
               }
               yfQuarterly = qtrMerged;
-              yfTrailing = Array.isArray(trl) ? trl : [];
+              yfTrailing = trlMerged;
               if (yahooAnnList.length > 0) {
-                yahooTsCache.set(yahooTargetSym, { annual: yfAnnual, quarterly: yfQuarterly, trailing: yfTrailing, ts: Date.now() });
+                yahooTsCache.set(yahooTargetSym, {
+                  annual: yfAnnual,
+                  quarterly: yfQuarterly,
+                  trailing: yfTrailing,
+                  secLatestBs,
+                  secLatestTtm,
+                  secBsUpgraded,
+                  secTtmUpgraded,
+                  ts: Date.now(),
+                });
               }
             }
           } catch {}
@@ -6281,6 +6323,24 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         isPenceQuote: isPenceCurrency,
       });
 
+      // Independent TTM cross-source verification + accounting sanity checks
+      const ttmVerification = verifyTtmIntegrity({
+        incomeStatement,
+        balanceSheet,
+        cashFlow,
+        secLatestTtm,
+        secLatestBs,
+        secTtmUpgraded,
+        secBsUpgraded,
+        tvReference: tv ? {
+          totalRevenue: tv.totalRevenue,
+          netIncome: tv.netIncome,
+          freeCashFlow: tv.freeCashFlow,
+        } : null,
+        marketCap: realMarketCap || mCap,
+        finToTradeFx,
+      });
+
       const data = {
         ticker: cleanTicker,
         companyName: tv?.description || yfQuote?.longName || yfQuote?.shortName || fhProfile?.name || cleanTicker,
@@ -6290,13 +6350,14 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         dataSources: [
           yfQuote ? 'Yahoo Finance' : null,
           tv ? 'TradingView' : null,
-          (yfAnnual.length > 0 && !parsed.isEuropean) ? 'SEC EDGAR' : null
+          (secLatestTtm || secLatestBs || (yfAnnual.length > 0 && !parsed.isEuropean)) ? 'SEC EDGAR' : null
         ].filter(Boolean),
         priceVerified: Boolean(
           yfQuote?.regularMarketPrice > 0 &&
           tv?.close > 0 &&
           Math.abs(currentPrice - (isPenceCurrency && tv.close > currentPrice * 20 ? tv.close / 100 : tv.close)) / Math.max(currentPrice, 0.01) <= 0.03
         ),
+        ttmVerification,
         overview: {
           currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
           dailyChangePct: parseFloat(Number(dailyChangePct).toFixed(2)),

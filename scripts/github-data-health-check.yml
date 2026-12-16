@@ -1,0 +1,30 @@
+name: Daily Stock Data & TTM Integrity Monitor
+
+on:
+  schedule:
+    # Runs every day at 06:30 UTC (08:30 EET / 09:30 EEST Sofia time)
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Target deployment URL to audit'
+        required: false
+        default: 'https://rayves-platform.onrender.com'
+
+jobs:
+  data-health-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run full data quality & TTM integrity audit
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url || 'https://rayves-platform.onrender.com' }}
+        run: npm run check:data

@@ -199,10 +199,23 @@ async function main() {
       }
     }
 
+    // TTM Institutional Integrity Verification Check (SEC EDGAR / TV cross-check + 5 accounting invariants)
+    const ttmVer = details?.ttmVerification;
+    if (!ttmVer) {
+      issues.push('missing ttmVerification payload');
+    } else if (Array.isArray(ttmVer.failedInvariants) && ttmVer.failedInvariants.length > 0) {
+      issues.push(`TTM invariants failed: ${ttmVer.failedInvariants.join(', ')}`);
+    }
+
     const icon = issues.length === 0 ? '✅' : '❌';
     const verifiedTag = q?.verified ? '✓2x' : '   ';
+    const ttmTag = ttmVer
+      ? (ttmVer.status === 'verified' || ttmVer.status === 'sec_primary'
+          ? `TTM:✓(${ttmVer.sources.map(s => s.startsWith('SEC') ? 'SEC' : s.startsWith('Trading') ? 'TV' : 'YF').join('+')})`
+          : `TTM:${ttmVer.status}`)
+      : 'TTM:NONE';
     console.log(
-      `  ${icon} ${ticker.padEnd(8)} ${verifiedTag} ${(details.currency || '-').padEnd(4)} P=${String(q?.currentPrice ?? '-').padEnd(8)} 1D=${String((q?.dailyChangePct ?? 0) + '%').padEnd(8)} MCap=${q?.marketCap ? (q.marketCap / 1e9).toFixed(1) + 'B' : 'NONE'}` +
+      `  ${icon} ${ticker.padEnd(8)} ${verifiedTag} ${(details.currency || '-').padEnd(4)} P=${String(q?.currentPrice ?? '-').padEnd(8)} 1D=${String((q?.dailyChangePct ?? 0) + '%').padEnd(8)} MCap=${(q?.marketCap ? (q.marketCap / 1e9).toFixed(1) + 'B' : 'NONE').padEnd(8)} ${ttmTag}` +
       (issues.length ? `  <-- ${issues.join('; ')}` : '')
     );
     if (issues.length > 0) {

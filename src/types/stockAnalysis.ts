@@ -14,6 +14,20 @@ export interface FinancialStatementTable {
   rows: FinancialStatementRow[];
 }
 
+export interface TtmVerificationInfo {
+  status: 'verified' | 'sec_primary' | 'single_source' | 'warning';
+  label: string;
+  verifiedMetrics: string[];
+  checkedMetrics: string[];
+  sources: string[];
+  asOfDate: string | null;
+  bsAsOfDate: string | null;
+  invariantsPassed: number;
+  invariantsTotal: number;
+  failedInvariants: string[];
+  notes: string[];
+}
+
 export interface StockAnalysisData {
   ticker: string;
   companyName: string;
@@ -22,6 +36,7 @@ export interface StockAnalysisData {
   fetchedAt?: string;
   dataSources?: string[];
   priceVerified?: boolean;
+  ttmVerification?: TtmVerificationInfo;
   overview: {
     currentPrice: number;
     dailyChangePct: number;

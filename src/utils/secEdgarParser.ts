@@ -7,7 +7,8 @@ const SEC_HEADERS = {
 
 let tickerToCikMap: Map<string, string> | null = null;
 let tickerMapLoadedAt = 0;
-const secFactsCache = new Map<string, { records: YahooTsRecord[]; latestBalanceSheet: YahooTsRecord | null; ts: number }>();
+let tickerMapInFlight: Promise<Map<string, string> | null> | null = null;
+const secFactsCache = new Map<string, { records: YahooTsRecord[]; latestBalanceSheet: YahooTsRecord | null; latestTtm: YahooTsRecord | null; ts: number }>();
 
 async function getCikForTicker(rawTicker: string): Promise<string | null> {
   const clean = rawTicker.trim().toUpperCase();
@@ -17,29 +18,38 @@ async function getCikForTicker(rawTicker: string): Promise<string | null> {
     clean.replace(/-/g, '.'),
   ]));
 
-  // Refresh SEC ticker map at most once per 24 hours
+  // Refresh SEC ticker map at most once per 24 hours (deduplicated across concurrent calls)
   if (!tickerToCikMap || (Date.now() - tickerMapLoadedAt > 24 * 60 * 60 * 1000)) {
-    try {
-      const res = await fetch('https://www.sec.gov/files/company_tickers.json', {
-        headers: SEC_HEADERS,
-        signal: AbortSignal.timeout(4000),
-      });
-      if (res.ok) {
-        const json = (await res.json()) as Record<string, { cik_str: number; ticker: string; title: string }>;
-        const map = new Map<string, string>();
-        for (const k of Object.keys(json)) {
-          const entry = json[k];
-          if (entry?.ticker && entry?.cik_str != null) {
-            const padded = String(entry.cik_str).padStart(10, '0');
-            map.set(entry.ticker.toUpperCase(), padded);
+    if (!tickerMapInFlight) {
+      tickerMapInFlight = (async () => {
+        try {
+          const res = await fetch('https://www.sec.gov/files/company_tickers.json', {
+            headers: SEC_HEADERS,
+            signal: AbortSignal.timeout(6500),
+          });
+          if (res.ok) {
+            const json = (await res.json()) as Record<string, { cik_str: number; ticker: string; title: string }>;
+            const map = new Map<string, string>();
+            for (const k of Object.keys(json)) {
+              const entry = json[k];
+              if (entry?.ticker && entry?.cik_str != null) {
+                const padded = String(entry.cik_str).padStart(10, '0');
+                map.set(entry.ticker.toUpperCase(), padded);
+              }
+            }
+            tickerToCikMap = map;
+            tickerMapLoadedAt = Date.now();
+            return map;
           }
+        } catch {
+          // Ignore network error, return null if map not available
+        } finally {
+          tickerMapInFlight = null;
         }
-        tickerToCikMap = map;
-        tickerMapLoadedAt = Date.now();
-      }
-    } catch {
-      // Ignore network error, return null if map not available
+        return tickerToCikMap;
+      })();
     }
+    await tickerMapInFlight;
   }
 
   if (!tickerToCikMap) return null;
@@ -226,33 +236,213 @@ function extractLatestSecBalanceSheet(usGaap: Record<string, any>): YahooTsRecor
   };
 }
 
-export async function fetchSecStatements(rawTicker: string): Promise<{ annual: YahooTsRecord[]; latestBalanceSheet: YahooTsRecord | null }> {
+/**
+ * Computes official SEC EDGAR TTM flow values using exact GAAP accounting:
+ *   TTM = Latest 10-K (full FY) + Current 10-Q YTD − Prior-Year 10-Q YTD
+ * If the most recent filing is a 10-K (no newer 10-Q yet), TTM = Latest 10-K.
+ * Strictly locks all flow items to the same latest filing `end` date (±5 days).
+ */
+function extractLatestSecTtm(usGaap: Record<string, any>): YahooTsRecord | null {
+  const computeFlowTtm = (
+    tags: string[],
+    targetEndIso?: string
+  ): { val: number; end: string; form: '10-Q' | '10-K' } | null => {
+    for (const tag of tags) {
+      const items: SecFactItem[] = (usGaap[tag]?.units?.['USD'] || []).filter(
+        (x: SecFactItem) => typeof x.val === 'number' && Number.isFinite(x.val) && x.start && x.end
+      );
+      if (items.length === 0) continue;
+
+      const annuals = items
+        .filter(x => {
+          if (x.form !== '10-K' && x.form !== '20-F' && x.form !== '40-F') return false;
+          const d = daysBetween(x.start!, x.end!);
+          return d >= 340 && d <= 385;
+        })
+        .sort((a, b) => (b.end || '').localeCompare(a.end || '') || (b.filed || '').localeCompare(a.filed || ''));
+
+      if (annuals.length === 0) continue;
+      const latestFy = annuals[0];
+      const fyStartMs = new Date(latestFy.start!).getTime();
+      const fyEndMs = new Date(latestFy.end!).getTime();
+
+      // Look for current-year 10-Q YTD starting right after latestFy.end
+      const ytdCurrs = items
+        .filter(x => {
+          if (x.form !== '10-Q') return false;
+          const sMs = new Date(x.start!).getTime();
+          const eMs = new Date(x.end!).getTime();
+          const dur = daysBetween(x.start!, x.end!);
+          // Must start within ±15 days of fyEnd + 1d, end 60..310 days after fyEnd, and be a 3M/6M/9M YTD
+          const startsAtNewFy = Math.abs(sMs - (fyEndMs + 86400_000)) <= 15 * 86400_000;
+          const afterFy = eMs - fyEndMs >= 60 * 86400_000 && eMs - fyEndMs <= 310 * 86400_000;
+          const validDur = dur >= 75 && dur <= 295;
+          if (!startsAtNewFy || !afterFy || !validDur) return false;
+          if (targetEndIso && Math.abs(eMs - new Date(targetEndIso).getTime()) > 5 * 86400_000) return false;
+          return true;
+        })
+        .sort((a, b) => (b.end || '').localeCompare(a.end || '') || (b.filed || '').localeCompare(a.filed || ''));
+
+      if (ytdCurrs.length > 0) {
+        const ytdCurr = ytdCurrs[0];
+        const currDur = daysBetween(ytdCurr.start!, ytdCurr.end!);
+        // Find matching prior-year YTD (same length ±15d, starting at latestFy.start ±15d)
+        const ytdPrevs = items
+          .filter(x => {
+            if (x.form !== '10-Q') return false;
+            const sMs = new Date(x.start!).getTime();
+            const dur = daysBetween(x.start!, x.end!);
+            return Math.abs(sMs - fyStartMs) <= 15 * 86400_000 && Math.abs(dur - currDur) <= 15;
+          })
+          .sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
+
+        if (ytdPrevs.length > 0) {
+          const ytdPrev = ytdPrevs[0];
+          const ttmVal = latestFy.val! + ytdCurr.val! - ytdPrev.val!;
+          if (Number.isFinite(ttmVal)) {
+            return { val: ttmVal, end: ytdCurr.end!, form: '10-Q' };
+          }
+        }
+      }
+
+      // No newer 10-Q (or targetEnd matches latestFy.end) -> latest 10-K IS TTM
+      if (!targetEndIso || Math.abs(fyEndMs - new Date(targetEndIso).getTime()) <= 5 * 86400_000) {
+        return { val: latestFy.val!, end: latestFy.end!, form: '10-K' };
+      }
+    }
+    return null;
+  };
+
+  const niAnchor = computeFlowTtm(['NetIncomeLoss', 'ProfitLoss', 'NetIncomeLossAvailableToCommonStockholdersBasic']);
+  const revAnchor = computeFlowTtm([
+    'RevenueFromContractWithCustomerExcludingAssessedTax',
+    'Revenues',
+    'SalesRevenueNet',
+    'RevenueFromContractWithCustomerIncludingAssessedTax',
+    'SalesRevenueGoodsNet',
+    'SalesRevenueServicesNet',
+    'Revenue',
+  ]);
+  const anchor = niAnchor || revAnchor;
+  if (!anchor) return null;
+
+  // Prefer the newer of niAnchor / revAnchor if both exist, then lock all metrics to that date
+  const targetEnd = (niAnchor && revAnchor && revAnchor.end > niAnchor.end) ? revAnchor.end : anchor.end;
+
+  const rev = computeFlowTtm([
+    'RevenueFromContractWithCustomerExcludingAssessedTax',
+    'Revenues',
+    'SalesRevenueNet',
+    'RevenueFromContractWithCustomerIncludingAssessedTax',
+    'SalesRevenueGoodsNet',
+    'SalesRevenueServicesNet',
+    'Revenue',
+  ], targetEnd)?.val ?? null;
+  const cor = computeFlowTtm([
+    'CostOfGoodsAndServicesSold',
+    'CostOfRevenue',
+    'CostOfGoodsSold',
+    'CostOfServices',
+    'CostOfSales',
+  ], targetEnd)?.val ?? null;
+  const gpDirect = computeFlowTtm(['GrossProfit'], targetEnd)?.val ?? null;
+  const gp = gpDirect ?? (rev !== null && cor !== null ? rev - cor : null);
+  const rnd = computeFlowTtm(['ResearchAndDevelopmentExpense'], targetEnd)?.val ?? null;
+  const sga = computeFlowTtm(['SellingGeneralAndAdministrativeExpense'], targetEnd)?.val ?? null;
+  const ebit = computeFlowTtm(['OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'], targetEnd)?.val ?? null;
+  const intExp = computeFlowTtm(['InterestExpense', 'InterestExpenseDebt'], targetEnd)?.val ?? null;
+  const ebt = computeFlowTtm([
+    'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
+    'IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments',
+  ], targetEnd)?.val ?? null;
+  const tax = computeFlowTtm(['IncomeTaxExpenseBenefit'], targetEnd)?.val ?? null;
+  const ni = computeFlowTtm(['NetIncomeLoss', 'ProfitLoss', 'NetIncomeLossAvailableToCommonStockholdersBasic'], targetEnd)?.val ?? null;
+  const da = computeFlowTtm([
+    'DepreciationDepletionAndAmortization',
+    'DepreciationAndAmortization',
+    'Depreciation',
+    'DepreciationAmortizationAndAccretionNet',
+    'DepreciationAndAmortisationExpense',
+  ], targetEnd)?.val ?? null;
+  const sbc = computeFlowTtm([
+    'ShareBasedCompensation',
+    'AllocatedShareBasedCompensationExpense',
+  ], targetEnd)?.val ?? null;
+  const ocf = computeFlowTtm([
+    'NetCashProvidedByUsedInOperatingActivities',
+    'CashFlowsFromUsedInOperatingActivities',
+  ], targetEnd)?.val ?? null;
+  const capexRaw = computeFlowTtm([
+    'PaymentsToAcquirePropertyPlantAndEquipment',
+    'PaymentsToAcquireProductiveAssets',
+    'PaymentsForCapitalImprovements',
+    'PaymentsToAcquireOtherPropertyPlantAndEquipment',
+    'PaymentsToAcquireMachineryAndEquipment',
+    'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities',
+  ], targetEnd)?.val ?? null;
+  const capex = capexRaw !== null ? -Math.abs(capexRaw) : null;
+  const fcf = ocf !== null && capex !== null ? ocf + capex : null;
+  const divRaw = computeFlowTtm(['PaymentsOfDividendsCommonStock', 'PaymentsOfDividends'], targetEnd)?.val ?? null;
+  const buybackRaw = computeFlowTtm(['PaymentsForRepurchaseOfCommonStock'], targetEnd)?.val ?? null;
+
+  if (rev === null && ni === null && ocf === null) return null;
+
+  return {
+    date: `${targetEnd}T00:00:00.000Z`,
+    totalRevenue: rev,
+    costOfRevenue: cor,
+    grossProfit: gp,
+    researchAndDevelopment: rnd,
+    sellingGeneralAndAdministration: sga,
+    operatingExpense: rnd !== null && sga !== null ? rnd + sga : null,
+    operatingIncome: ebit,
+    interestExpense: intExp,
+    pretaxIncome: ebt,
+    taxProvision: tax,
+    netIncome: ni,
+    depreciationAndAmortization: da,
+    EBITDA: ebit !== null && da !== null ? ebit + da : null,
+    stockBasedCompensation: sbc,
+    operatingCashFlow: ocf,
+    capitalExpenditure: capex,
+    freeCashFlow: fcf,
+    cashDividendsPaid: divRaw !== null ? -Math.abs(divRaw) : null,
+    repurchaseOfCapitalStock: buybackRaw !== null ? -Math.abs(buybackRaw) : null,
+  };
+}
+
+export async function fetchSecStatements(rawTicker: string): Promise<{
+  annual: YahooTsRecord[];
+  latestBalanceSheet: YahooTsRecord | null;
+  latestTtm: YahooTsRecord | null;
+}> {
   const clean = rawTicker.trim().toUpperCase();
   const cached = secFactsCache.get(clean);
   if (cached && (Date.now() - cached.ts < 30 * 60 * 1000)) {
-    return { annual: cached.records, latestBalanceSheet: cached.latestBalanceSheet };
+    return { annual: cached.records, latestBalanceSheet: cached.latestBalanceSheet, latestTtm: cached.latestTtm };
   }
 
   try {
     const cik = await getCikForTicker(clean);
-    if (!cik) return { annual: [], latestBalanceSheet: null };
+    if (!cik) return { annual: [], latestBalanceSheet: null, latestTtm: null };
 
     const [res, splits] = await Promise.all([
       fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, {
         headers: SEC_HEADERS,
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(8000),
       }),
       fetchYahooSplits(clean),
     ]);
-    if (!res.ok) return { annual: [], latestBalanceSheet: null };
+    if (!res.ok) return { annual: [], latestBalanceSheet: null, latestTtm: null };
 
     const facts = await res.json();
     const usGaap = {
       ...(facts?.facts?.['ifrs-full'] || {}),
       ...(facts?.facts?.['us-gaap'] || {}),
     };
-    if (!usGaap || Object.keys(usGaap).length === 0) return { annual: [], latestBalanceSheet: null };
+    if (!usGaap || Object.keys(usGaap).length === 0) return { annual: [], latestBalanceSheet: null, latestTtm: null };
     const latestBalanceSheet = extractLatestSecBalanceSheet(usGaap);
+    const latestTtm = extractLatestSecTtm(usGaap);
 
     const revMap = extractAnnualMap(usGaap, [
       'RevenueFromContractWithCustomerExcludingAssessedTax',
@@ -444,10 +634,10 @@ export async function fetchSecStatements(rawTicker: string): Promise<{ annual: Y
       });
     }
 
-    secFactsCache.set(clean, { records, latestBalanceSheet, ts: Date.now() });
-    return { annual: records, latestBalanceSheet };
+    secFactsCache.set(clean, { records, latestBalanceSheet, latestTtm, ts: Date.now() });
+    return { annual: records, latestBalanceSheet, latestTtm };
   } catch {
-    return { annual: [], latestBalanceSheet: null };
+    return { annual: [], latestBalanceSheet: null, latestTtm: null };
   }
 }
 
