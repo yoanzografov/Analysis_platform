@@ -7,6 +7,7 @@ import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildF
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 import { fetchSecAnnualRecords, fetchSecStatements } from '../src/utils/secEdgarParser.js';
 import { verifyTtmIntegrity } from '../src/utils/ttmVerifier.js';
+import { handleStocksHubRequest } from '../src/utils/stocksHubServer.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
 import { fetchStockStatisticsData, fetchStockAnalysisHistoricalRatios } from '../src/utils/stockStatisticsFetcher.js';
 import { fetchStockMetricsData } from '../src/utils/stockMetricsFetcher.js';
@@ -1268,6 +1269,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === "OPTIONS") return res.status(200).end();
 
   const url = req.url ?? "";
+
+  if (url.includes("/stocks-hub/")) {
+    return handleStocksHubRequest(req, res, yahooFinance);
+  }
 
   const isUpdateGeminiKey = url.includes("update-gemini-key") ||
     (Array.isArray(req.query.path) && req.query.path.includes("update-gemini-key")) ||

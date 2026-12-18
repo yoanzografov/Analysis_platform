@@ -37,6 +37,8 @@ const FinancialFlagsModal = lazy(() => import('./components/FinancialFlagsModal'
 const PercentCalculatorModal = lazy(() => import('./components/PercentCalculatorModal'));
 import WelcomeQuoteModal from './components/WelcomeQuoteModal';
 const StockAnalysisExplorer = lazy(() => import('./components/StockAnalysisExplorer'));
+const StocksHubContainer = lazy(() => import('./components/stocks-hub/StocksHubContainer'));
+import type { StocksHubSubView } from './components/stocks-hub/types';
 import StockAnalysisSearchCombobox from './components/StockAnalysisSearchCombobox';
 import { calculateBuySellStatus, calculateSignalStatus, calculateDifference } from './utils/stockCalculations';
 import { 
@@ -248,8 +250,20 @@ export default function App() {
     }
   };
 
+  const STOCKS_SUBVIEWS: StocksHubSubView[] = ['explorer', 'all', 'screener', 'exchanges', 'countries', 'compare', 'earnings', 'releases', 'industry', 'lists', 'top', 'actions'];
+
+  const getInitialStocksSubView = (): StocksHubSubView => {
+    const hash = window.location.hash.toLowerCase().replace('#', '').split('?')[0];
+    if (hash.startsWith('stocks/')) {
+      const sub = hash.slice('stocks/'.length) as StocksHubSubView;
+      if (STOCKS_SUBVIEWS.includes(sub)) return sub;
+    }
+    return 'explorer';
+  };
+
   const getInitialTab = (): 'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other' => {
     const hash = window.location.hash.toLowerCase().replace('#', '').split('?')[0];
+    if (hash.startsWith('stocks/')) return 'stocks';
     if (hash === 'home' || hash === 'table' || hash === 'stocks' || hash === 'etf' || hash === 'alerts' || hash === 'portfolio' || hash === 'news' || hash === 'ai' || hash === 'other') return hash;
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab')?.toLowerCase();
@@ -258,14 +272,72 @@ export default function App() {
   };
 
   const [activeMainTab, setActiveMainTab] = useState<'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(getInitialTab);
+  const [stocksSubView, setStocksSubView] = useState<StocksHubSubView>(getInitialStocksSubView);
+  const [isStocksMenuOpen, setIsStocksMenuOpen] = useState<boolean>(() => getInitialTab() === 'stocks');
   const activeMainTabRef = useRef<'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(activeMainTab);
   activeMainTabRef.current = activeMainTab;
 
   const [selectedStockForStocksTab, setSelectedStockForStocksTab] = useState<Stock | null>(null);
 
+  const openStocksSubView = (sub: StocksHubSubView) => {
+    setActiveMainTab('stocks');
+    activeMainTabRef.current = 'stocks';
+    setStocksSubView(sub);
+    setIsStocksMenuOpen(true);
+    const targetHash = sub === 'explorer' ? '#stocks' : `#stocks/${sub}`;
+    const targetUrl = `${window.location.pathname}${window.location.search}${targetHash}`;
+    if (window.location.hash !== targetHash) {
+      if (window.history.pushState) {
+        window.history.pushState(null, '', targetUrl);
+      } else {
+        window.location.hash = targetHash;
+      }
+    }
+    setIsMobileNavOpen(false);
+  };
+
+  const openSymbolInExplorer = (
+    symbol: string,
+    meta?: { name?: string; price?: number | null; changePct?: number | null; currency?: string; sector?: string }
+  ) => {
+    const clean = symbol.trim().toUpperCase();
+    const match = stocks.find(s => s.ticker.toUpperCase() === clean);
+    if (match) {
+      setSelectedStockForStocksTab(match);
+    } else {
+      setSelectedStockForStocksTab({
+        watch: '',
+        ticker: clean,
+        companyName: meta?.name || clean,
+        date: '',
+        priceOfCalc: null,
+        dailyChangePct: meta?.changePct ?? 0,
+        currentPrice: meta?.price ?? 0,
+        fairPrice: null,
+        difference: null,
+        buySell: 'ДРУГИ',
+        marketCap: 0,
+        peRatio: null,
+        eps: null,
+        profileLink: '',
+        dividend: '-',
+        signal: 'Hold',
+        low52: null,
+        high52: null,
+        currency: meta?.currency,
+      });
+    }
+    openStocksSubView('explorer');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const switchTab = (tab: 'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other') => {
     setActiveMainTab(tab);
     activeMainTabRef.current = tab;
+    if (tab === 'stocks') {
+      setStocksSubView('explorer');
+      setIsStocksMenuOpen(true);
+    }
     const targetHash = tab === 'home' ? '' : `#${tab}`;
     const targetUrl = tab === 'home' 
       ? window.location.pathname + window.location.search 
@@ -344,9 +416,12 @@ export default function App() {
           }
           setActiveMainTab('alerts');
           activeMainTabRef.current = 'alerts';
-        } else if (hash === 'stocks') {
+        } else if (hash === 'stocks' || hash.startsWith('stocks/')) {
           setActiveMainTab('stocks');
           activeMainTabRef.current = 'stocks';
+          const sub = hash.startsWith('stocks/') ? (hash.slice('stocks/'.length) as StocksHubSubView) : 'explorer';
+          setStocksSubView(STOCKS_SUBVIEWS.includes(sub) ? sub : 'explorer');
+          setIsStocksMenuOpen(true);
         } else if (hash === 'etf') {
           setActiveMainTab('etf');
           activeMainTabRef.current = 'etf';
@@ -2252,24 +2327,86 @@ export default function App() {
               </div>
             </a>
 
-            {/* 2. STOCKS */}
-            <a
-              href="#stocks"
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('stocks');
-              }}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group ${
-                activeMainTab === 'stocks'
-                  ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
-                  : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <BarChart2 className={`w-4 h-4 shrink-0 ${activeMainTab === 'stocks' ? 'text-white' : 'text-blue-400 group-hover:scale-110 transition-transform'}`} />
-                <span className="truncate">STOCKS</span>
+            {/* 2. STOCKS (Expandable StockAnalysis-style Dropdown Suite) */}
+            <div className="shrink-0 lg:w-full space-y-1">
+              <div
+                className={`rounded-xl text-xs font-black uppercase font-sans tabular-nums transition-all flex items-center justify-between border shrink-0 lg:w-full group overflow-hidden ${
+                  activeMainTab === 'stocks'
+                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
+                    : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
+                }`}
+              >
+                <a
+                  href="#stocks"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openStocksSubView('explorer');
+                  }}
+                  className="flex items-center gap-2.5 min-w-0 flex-1 px-3.5 py-2.5 cursor-pointer"
+                >
+                  <BarChart2 className={`w-4 h-4 shrink-0 ${activeMainTab === 'stocks' ? 'text-white' : 'text-blue-400 group-hover:scale-110 transition-transform'}`} />
+                  <span className="truncate">STOCKS</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsStocksMenuOpen(prev => !prev);
+                  }}
+                  className={`px-2.5 py-2.5 border-l cursor-pointer transition-colors ${
+                    activeMainTab === 'stocks'
+                      ? 'border-indigo-400/40 hover:bg-indigo-500 text-white'
+                      : 'border-border/50 hover:bg-card text-ink-faint hover:text-ink'
+                  }`}
+                  title={isStocksMenuOpen ? 'Скрий подменю Stocks' : 'Разгъни подменю Stocks'}
+                  aria-label="Toggle Stocks submenu"
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${isStocksMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
               </div>
-            </a>
+
+              {isStocksMenuOpen && (
+                <div className="pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
+                  {([
+                    { id: 'screener', label: 'Stock Screener' },
+                    { id: 'exchanges', label: 'Stock Exchanges' },
+                    { id: 'countries', label: 'By Country' },
+                    { id: 'compare', label: 'Comparison Tool' },
+                    { id: 'earnings', label: 'Earnings Calendar' },
+                    { id: 'releases', label: 'Earnings Releases', badge: 'SEC' },
+                    { id: 'industry', label: 'By Industry' },
+                    { id: 'lists', label: 'Stock Lists' },
+                    { id: 'top', label: 'Top Stocks' },
+                    { id: 'actions', label: 'Corporate Actions' },
+                    { id: 'all', label: 'All Stocks' },
+                  ] as Array<{ id: StocksHubSubView; label: string; badge?: string }>).map(item => {
+                    const isActiveSub = activeMainTab === 'stocks' && stocksSubView === item.id;
+                    return (
+                      <a
+                        key={item.id}
+                        href={`#stocks/${item.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          openStocksSubView(item.id);
+                        }}
+                        className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
+                          isActiveSub
+                            ? 'bg-indigo-500/15 text-indigo-400'
+                            : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+                        }`}
+                      >
+                        <span className="truncate">{item.label}</span>
+                        {item.badge && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-600/90 text-white text-[9px] font-black tracking-wide uppercase">
+                            {item.badge}
+                          </span>
+                        )}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             {/* 3. ETF */}
             <a
@@ -2956,6 +3093,12 @@ export default function App() {
         />
         
       </>
+    ) : activeMainTab === 'stocks' && stocksSubView !== 'explorer' ? (
+      <StocksHubContainer
+        subView={stocksSubView}
+        onChangeSubView={openStocksSubView}
+        onSelectSymbol={openSymbolInExplorer}
+      />
     ) : activeMainTab === 'stocks' ? (
       <div className="space-y-4 font-sans">
         {/* Quick stock selector & search header (Centered Hero Style matching HOME & ETF) */}
