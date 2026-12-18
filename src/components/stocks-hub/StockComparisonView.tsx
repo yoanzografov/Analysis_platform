@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ResponsiveContainer,
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -10,7 +8,9 @@ import {
   BarChart,
   Bar,
   Legend,
+  LabelList,
 } from 'recharts';
+import ComparisonInteractiveChart from './ComparisonInteractiveChart';
 import {
   X,
   ArrowLeftRight,
@@ -301,10 +301,10 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
   const chartSeries = data?.chartSeries || [];
   const latestValues = data?.latestValues || {};
 
-  // Log scale only valid when all series points are strictly positive
-  const canUseLog = logScale && chartSeries.length > 0 && chartSeries.every(pt =>
-    symbols.every(sym => pt[sym] == null || pt[sym] > 0)
-  );
+  const chartSeriesConfig = symbols.map((sym, idx) => ({
+    symbol: sym,
+    color: LINE_COLORS[idx % LINE_COLORS.length],
+  }));
 
   const perfBarData = stocks.map((s, idx) => ({
     symbol: s.symbol,
@@ -657,7 +657,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
           </button>
         </div>
 
-        {/* Chart Header: Legend Left + Centered Metric Title + Right End-Value Pills */}
+        {/* Chart Header: Legend Left + Centered Metric Title */}
         <div className="px-4 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             {symbols.map((sym, idx) => (
@@ -672,76 +672,26 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
             {activeMetricDef.label}
           </div>
 
-          {showEndBadges && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {symbols.map((sym, idx) => {
-                const v = latestValues[sym];
-                if (v == null) return null;
-                return (
-                  <span
-                    key={sym}
-                    className="px-2 py-0.5 rounded-full text-[11px] font-mono font-black text-white shadow-2xs"
-                    style={{ backgroundColor: LINE_COLORS[idx % LINE_COLORS.length] }}
-                  >
-                    {formatMetricVal(v, activeMetricDef.format)}
-                  </span>
-                );
-              })}
-            </div>
-          )}
+          <div className="hidden sm:block text-[11px] font-mono text-ink-faint">
+            {range.toUpperCase()}
+          </div>
         </div>
 
-        {/* Main Chart Canvas */}
-        <div className="h-[370px] w-full px-2 pb-3">
-          {loading ? (
-            <div className="h-full flex items-center justify-center text-xs text-ink-muted animate-pulse">
-              Зареждане на реални данни за {activeMetricDef.label}...
-            </div>
-          ) : error ? (
-            <div className="h-full flex items-center justify-center text-xs text-amber-400">{error}</div>
-          ) : chartSeries.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-xs text-ink-muted text-center px-4">
-              Няма налични исторически данни за „{activeMetricDef.label}“ за избраните активи (напр. фундаменталните метрики са налични за акции).
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartSeries} margin={{ top: 12, right: 12, left: 12, bottom: 4 }}>
-                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />}
-                <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} minTickGap={45} />
-                <YAxis
-                  orientation="right"
-                  scale={canUseLog ? 'log' : 'auto'}
-                  domain={canUseLog ? ['auto', 'auto'] : ['auto', 'auto']}
-                  tick={{ fill: '#94a3b8', fontSize: 11 }}
-                  tickFormatter={(v: number) => formatMetricVal(v, activeMetricDef.format, true)}
-                  width={76}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: '#334155',
-                    borderRadius: 10,
-                    fontSize: 12,
-                  }}
-                  formatter={(value: any, name: string) => [formatMetricVal(Number(value), activeMetricDef.format), name]}
-                />
-                {symbols.map((sym, idx) => (
-                  <Line
-                    key={sym}
-                    type="monotone"
-                    dataKey={sym}
-                    name={sym}
-                    stroke={LINE_COLORS[idx % LINE_COLORS.length]}
-                    strokeWidth={2}
-                    dot={showDots || chartSeries.length <= 16}
-                    activeDot={{ r: 4 }}
-                    connectNulls
-                  />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+        {/* Interactive Stocks-Style SVG Chart (Drag-to-Measure + Right-Axis Value Badges + Crosshair) */}
+        <ComparisonInteractiveChart
+          data={chartSeries}
+          series={chartSeriesConfig}
+          latestValues={latestValues}
+          formatValue={(v, compact) => formatMetricVal(v, activeMetricDef.format, compact)}
+          metricLabel={activeMetricDef.label}
+          isPercentageMetric={activeMetricDef.format === 'pct' || activeMetricDef.format === 'pctSigned'}
+          showGrid={showGrid}
+          showEndBadges={showEndBadges}
+          logScale={logScale}
+          showDots={showDots}
+          loading={loading}
+          error={error}
+        />
       </div>
 
       {/* ─── COMPARISON TABLE ─── */}
@@ -940,27 +890,75 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
         </div>
       )}
 
-      {/* Return Comparison Bar Chart */}
+      {/* Return Comparison Bar Chart (1:1 Stocks Financials BarChart style) */}
       {perfBarData.length > 0 && (
         <div className="rounded-xl border border-border bg-card p-4 space-y-3">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-400" />
             <h3 className="text-sm font-black text-ink uppercase tracking-tight">Сравнение на доходността (YTD / 1Y / 5Y)</h3>
           </div>
-          <div className="h-[220px] w-full">
+          <div className="h-[250px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={perfBarData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" />
-                <XAxis dataKey="symbol" tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 700 }} />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} tickFormatter={(v: number) => `${v}%`} />
+              <BarChart data={perfBarData} margin={{ top: 24, right: 12, left: 6, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="2 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
+                <XAxis dataKey="symbol" stroke="var(--color-ink-faint)" fontSize={11} tickLine={false} />
+                <YAxis stroke="var(--color-ink-faint)" fontSize={10} tickLine={false} tickFormatter={(v: number) => `${v}%`} width={50} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: 10, fontSize: 12 }}
-                  formatter={(v: any) => [`${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(2)}%`]}
+                  cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    return (
+                      <div className="bg-stone-950/95 border border-indigo-500/40 rounded-xl px-3 py-2 shadow-xl text-xs space-y-1">
+                        <div className="font-mono font-black text-white border-b border-stone-800 pb-1">{label}</div>
+                        {payload.map((entry: any) => {
+                          const v = Number(entry.value);
+                          return (
+                            <div key={entry.dataKey} className="flex items-center justify-between gap-3">
+                              <span className="inline-flex items-center gap-1.5 text-stone-300 font-bold">
+                                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                                {entry.dataKey}
+                              </span>
+                              <span className={`font-mono font-black ${v >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {v > 0 ? '+' : ''}{v.toFixed(2)}%
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  }}
                 />
                 <Legend />
-                <Bar dataKey="YTD" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="1Y" fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="5Y" fill="#f97316" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="YTD" fill="#6366f1" radius={[5, 5, 0, 0]} maxBarSize={38}>
+                  <LabelList
+                    dataKey="YTD"
+                    position="top"
+                    fill="var(--color-ink-muted)"
+                    fontSize={10}
+                    fontWeight="bold"
+                    formatter={(v: any) => `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(0)}%`}
+                  />
+                </Bar>
+                <Bar dataKey="1Y" fill="#10b981" radius={[5, 5, 0, 0]} maxBarSize={38}>
+                  <LabelList
+                    dataKey="1Y"
+                    position="top"
+                    fill="var(--color-ink-muted)"
+                    fontSize={10}
+                    fontWeight="bold"
+                    formatter={(v: any) => `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(0)}%`}
+                  />
+                </Bar>
+                <Bar dataKey="5Y" fill="#f97316" radius={[5, 5, 0, 0]} maxBarSize={38}>
+                  <LabelList
+                    dataKey="5Y"
+                    position="top"
+                    fill="var(--color-ink-muted)"
+                    fontSize={10}
+                    fontWeight="bold"
+                    formatter={(v: any) => `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(0)}%`}
+                  />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
