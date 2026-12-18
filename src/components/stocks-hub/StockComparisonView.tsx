@@ -11,10 +11,23 @@ import {
   Bar,
   Legend,
 } from 'recharts';
-import { Plus, X, ArrowLeftRight, TrendingUp, Download, Search, Shield } from 'lucide-react';
+import {
+  X,
+  ArrowLeftRight,
+  TrendingUp,
+  Download,
+  Search,
+  Shield,
+  ChevronDown,
+  Star,
+  Bookmark,
+  SlidersHorizontal,
+  Trash2,
+  Check,
+} from 'lucide-react';
 import { fmtCompactMoney, fmtPrice, fmtPct, fmtRatio, exportCsv } from './types';
 
-const LINE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#a855f7'];
+const LINE_COLORS = ['#3b82f6', '#f97316', '#9333ea', '#10b981', '#ec4899', '#06b6d4'];
 
 type AssetClass = 'Stock' | 'ETF' | 'Commodity' | 'Crypto' | 'Bond' | 'Index';
 
@@ -27,8 +40,63 @@ const ASSET_CLASS_META: Record<AssetClass, { labelBg: string; cls: string }> = {
   Index: { labelBg: 'Индекс', cls: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
 };
 
-type ChartMode = 'return' | '10k' | 'price';
+type MetricFormat = 'pct' | 'pctSigned' | 'money' | 'price' | 'ratio' | 'shares';
+
+interface MetricDef {
+  id: string;
+  label: string;
+  format: MetricFormat;
+  group: string;
+}
+
+const COMPARE_METRICS: MetricDef[] = [
+  // Price & Return (exact StockAnalysis order at top)
+  { id: 'total_return', label: 'Total Return (%)', format: 'pctSigned', group: 'Price & Return' },
+  { id: 'growth_10k', label: 'Growth of $10K', format: 'price', group: 'Price & Return' },
+  { id: 'price_pct', label: 'Stock Price (%)', format: 'pctSigned', group: 'Price & Return' },
+  { id: 'price', label: 'Stock Price', format: 'price', group: 'Price & Return' },
+  { id: 'drawdown', label: 'Drawdown (%)', format: 'pctSigned', group: 'Price & Return' },
+  { id: 'market_cap', label: 'Market Cap', format: 'money', group: 'Valuation' },
+  { id: 'market_cap_growth', label: 'Market Cap Growth (%)', format: 'pctSigned', group: 'Valuation' },
+  { id: 'dividend_yield', label: 'Dividend Yield', format: 'pct', group: 'Dividends' },
+  { id: 'dividends_ttm', label: 'Dividends (TTM)', format: 'price', group: 'Dividends' },
+  // Fundamentals
+  { id: 'revenue', label: 'Revenue', format: 'money', group: 'Financials' },
+  { id: 'revenue_growth', label: 'Revenue Growth (%)', format: 'pctSigned', group: 'Financials' },
+  { id: 'gross_profit', label: 'Gross Profit', format: 'money', group: 'Financials' },
+  { id: 'operating_income', label: 'Operating Income', format: 'money', group: 'Financials' },
+  { id: 'net_income', label: 'Net Income', format: 'money', group: 'Financials' },
+  { id: 'net_income_growth', label: 'Net Income Growth (%)', format: 'pctSigned', group: 'Financials' },
+  { id: 'fcf', label: 'Free Cash Flow', format: 'money', group: 'Financials' },
+  { id: 'eps', label: 'EPS (Diluted)', format: 'price', group: 'Financials' },
+  // Margins
+  { id: 'gross_margin', label: 'Gross Margin (%)', format: 'pct', group: 'Margins' },
+  { id: 'oper_margin', label: 'Operating Margin (%)', format: 'pct', group: 'Margins' },
+  { id: 'net_margin', label: 'Profit Margin (%)', format: 'pct', group: 'Margins' },
+  { id: 'fcf_margin', label: 'FCF Margin (%)', format: 'pct', group: 'Margins' },
+  // Valuation Multiples
+  { id: 'pe', label: 'PE Ratio', format: 'ratio', group: 'Valuation' },
+  { id: 'ps', label: 'PS Ratio', format: 'ratio', group: 'Valuation' },
+  { id: 'pb', label: 'PB Ratio', format: 'ratio', group: 'Valuation' },
+  { id: 'pfcf', label: 'P/FCF Ratio', format: 'ratio', group: 'Valuation' },
+  // Balance & Returns
+  { id: 'roe', label: 'Return on Equity (ROE)', format: 'pct', group: 'Efficiency' },
+  { id: 'roa', label: 'Return on Assets (ROA)', format: 'pct', group: 'Efficiency' },
+  { id: 'cash', label: 'Total Cash', format: 'money', group: 'Balance Sheet' },
+  { id: 'debt', label: 'Total Debt', format: 'money', group: 'Balance Sheet' },
+  { id: 'shares', label: 'Shares Outstanding', format: 'shares', group: 'Balance Sheet' },
+];
+
+type CompareRange = '1m' | '3m' | '6m' | 'ytd' | '1y' | '3y' | '5y' | '10y' | 'max' | 'all';
 type CompareTab = 'overview' | 'risk' | 'performance' | 'valuation' | 'financials' | 'dividends';
+
+interface SavedComparison {
+  id: string;
+  name: string;
+  symbols: string[];
+  metric: string;
+  range: CompareRange;
+}
 
 interface SearchHit {
   symbol: string;
@@ -41,28 +109,103 @@ interface StockComparisonViewProps {
   onSelectSymbol: (symbol: string, meta?: { name?: string; price?: number | null; changePct?: number | null; currency?: string; sector?: string }) => void;
 }
 
+function formatMetricVal(val: number | null | undefined, fmt: MetricFormat, compact = false): string {
+  if (val == null || !Number.isFinite(val)) return '—';
+  switch (fmt) {
+    case 'pctSigned':
+      return `${val > 0 ? '+' : ''}${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    case 'pct':
+      return `${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    case 'money': {
+      const sign = val < 0 ? '-' : '';
+      const abs = Math.abs(val);
+      if (abs >= 1e12) return `${sign}$${(abs / 1e12).toFixed(2)}T`;
+      if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+      if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
+      return `${sign}$${abs.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+    }
+    case 'shares': {
+      const abs = Math.abs(val);
+      if (abs >= 1e9) return `${(abs / 1e9).toFixed(2)}B`;
+      if (abs >= 1e6) return `${(abs / 1e6).toFixed(1)}M`;
+      return abs.toLocaleString('en-US');
+    }
+    case 'ratio':
+      return `${val.toFixed(2)}x`;
+    case 'price':
+    default:
+      if (compact && Math.abs(val) >= 10000) {
+        return `$${(val / 1000).toFixed(1)}k`;
+      }
+      return `$${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+}
+
 export default function StockComparisonView({ onSelectSymbol }: StockComparisonViewProps) {
-  const [symbols, setSymbols] = useState<string[]>(['SPY', 'GC=F', 'BTC-USD', 'TLT']);
+  const [symbols, setSymbols] = useState<string[]>(['AAPL', 'SXR8.DE', 'GC=F']);
   const [tickerInput, setTickerInput] = useState('');
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [range, setRange] = useState<'1m' | '3m' | '6m' | 'ytd' | '1y' | '3y' | '5y' | '10y'>('1y');
-  const [chartMode, setChartMode] = useState<ChartMode>('return');
+
+  const [metric, setMetric] = useState<string>('price_pct');
+  const [metricMenuOpen, setMetricMenuOpen] = useState(false);
+  const [metricSearch, setMetricSearch] = useState('');
+  const [favMetrics, setFavMetrics] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('rayves_compare_fav_metrics');
+      return raw ? JSON.parse(raw) : ['total_return', 'price_pct'];
+    } catch {
+      return ['total_return', 'price_pct'];
+    }
+  });
+
+  const [savedMenuOpen, setSavedMenuOpen] = useState(false);
+  const [saveNameInput, setSaveNameInput] = useState('');
+  const [savedList, setSavedList] = useState<SavedComparison[]>(() => {
+    try {
+      const raw = localStorage.getItem('rayves_compare_saved');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [optionsMenuOpen, setOptionsMenuOpen] = useState(false);
+  const [showGrid, setShowGrid] = useState(true);
+  const [showEndBadges, setShowEndBadges] = useState(true);
+  const [logScale, setLogScale] = useState(false);
+  const [showDots, setShowDots] = useState(false);
+
+  const [range, setRange] = useState<CompareRange>('5y');
   const [tableTab, setTableTab] = useState<CompareTab>('overview');
-  const [data, setData] = useState<{ stocks: any[]; chartSeries: any[] } | null>(null);
+  const [data, setData] = useState<{ stocks: any[]; chartSeries: any[]; latestValues: Record<string, number | null> } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const searchWrapRef = useRef<HTMLDivElement>(null);
+  const metricWrapRef = useRef<HTMLDivElement>(null);
+  const savedWrapRef = useRef<HTMLDivElement>(null);
+  const optionsWrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onDocDown = (e: MouseEvent) => {
-      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
-        setSearchOpen(false);
-      }
+      const t = e.target as Node;
+      if (searchWrapRef.current && !searchWrapRef.current.contains(t)) setSearchOpen(false);
+      if (metricWrapRef.current && !metricWrapRef.current.contains(t)) setMetricMenuOpen(false);
+      if (savedWrapRef.current && !savedWrapRef.current.contains(t)) setSavedMenuOpen(false);
+      if (optionsWrapRef.current && !optionsWrapRef.current.contains(t)) setOptionsMenuOpen(false);
     };
     document.addEventListener('mousedown', onDocDown);
     return () => document.removeEventListener('mousedown', onDocDown);
   }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem('rayves_compare_fav_metrics', JSON.stringify(favMetrics)); } catch {}
+  }, [favMetrics]);
+
+  useEffect(() => {
+    try { localStorage.setItem('rayves_compare_saved', JSON.stringify(savedList)); } catch {}
+  }, [savedList]);
 
   useEffect(() => {
     const q = tickerInput.trim();
@@ -81,18 +224,23 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
 
   const loadComparison = useCallback(async () => {
     if (symbols.length === 0) {
-      setData({ stocks: [], chartSeries: [] });
+      setData({ stocks: [], chartSeries: [], latestValues: {} });
       setLoading(false);
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/stocks-hub/compare?symbols=${encodeURIComponent(symbols.join(','))}&range=${range}`);
+      const res = await fetch(
+        `/api/stocks-hub/compare?symbols=${encodeURIComponent(symbols.join(','))}&range=${range}&metric=${encodeURIComponent(metric)}`
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      setData({ stocks: json.stocks || [], chartSeries: json.chartSeries || [] });
-      // Sync resolved aliases back into pills if user typed GOLD -> GC=F or BTC -> BTC-USD
+      setData({
+        stocks: json.stocks || [],
+        chartSeries: json.chartSeries || [],
+        latestValues: json.latestValues || {},
+      });
       if (Array.isArray(json.symbols) && json.symbols.join(',') !== symbols.join(',')) {
         setSymbols(json.symbols);
       }
@@ -101,7 +249,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
     } finally {
       setLoading(false);
     }
-  }, [symbols, range]);
+  }, [symbols, range, metric]);
 
   useEffect(() => {
     loadComparison();
@@ -119,8 +267,44 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
     setSymbols(prev => prev.filter(s => s !== sym));
   };
 
+  const toggleFavMetric = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFavMetrics(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  };
+
+  const handleSaveComparison = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = saveNameInput.trim() || symbols.join(' vs ');
+    if (!label || symbols.length === 0) return;
+    const next: SavedComparison = {
+      id: `${Date.now()}`,
+      name: label,
+      symbols: [...symbols],
+      metric,
+      range,
+    };
+    setSavedList(prev => [next, ...prev.slice(0, 19)]);
+    setSaveNameInput('');
+  };
+
+  const activeMetricDef = COMPARE_METRICS.find(m => m.id === metric) || COMPARE_METRICS[0];
+  const filteredMetrics = COMPARE_METRICS.filter(m => {
+    const q = metricSearch.trim().toLowerCase();
+    if (!q) return true;
+    return m.label.toLowerCase().includes(q) || m.group.toLowerCase().includes(q);
+  }).sort((a, b) => {
+    // Keep favorites prioritized when searching is empty? No, preserve natural StockAnalysis order with star highlight
+    return 0;
+  });
+
   const stocks = data?.stocks || [];
   const chartSeries = data?.chartSeries || [];
+  const latestValues = data?.latestValues || {};
+
+  // Log scale only valid when all series points are strictly positive
+  const canUseLog = logScale && chartSeries.length > 0 && chartSeries.every(pt =>
+    symbols.every(sym => pt[sym] == null || pt[sym] > 0)
+  );
 
   const perfBarData = stocks.map((s, idx) => ({
     symbol: s.symbol,
@@ -140,200 +324,397 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
     );
   };
 
-  const canOpenExplorer = (s: any) => s.assetClass === 'Stock' || s.assetClass === 'ETF' || (s.assetClass === 'Bond' && !String(s.symbol).startsWith('^')) || (s.assetClass === 'Commodity' && !String(s.symbol).endsWith('=F'));
+  const canOpenExplorer = (s: any) =>
+    s.assetClass === 'Stock' ||
+    s.assetClass === 'ETF' ||
+    (s.assetClass === 'Bond' && !String(s.symbol).startsWith('^')) ||
+    (s.assetClass === 'Commodity' && !String(s.symbol).endsWith('=F'));
+
+  const handleDownloadChartCsv = () => {
+    if (chartSeries.length === 0) return;
+    exportCsv(
+      `rayves-${metric}-${symbols.join('-')}-${range}.csv`,
+      ['Date', ...symbols],
+      chartSeries.map(row => [row.date, ...symbols.map(s => row[s] ?? '')])
+    );
+  };
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
-            <ArrowLeftRight className="w-5 h-5 text-indigo-400" />
-            <span>
-              Multi-Asset Comparison Tool{symbols.length > 0 ? `: ${symbols.join(' vs. ')}` : ''}
-            </span>
-          </h2>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Сравни до 6 актива от всички класове едновременно — Акции, ETF, Суровини, Крипто и Облигации.
-          </p>
+      {/* Page Heading */}
+      <div>
+        <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
+          <ArrowLeftRight className="w-5 h-5 text-indigo-400" />
+          <span>
+            Compare{symbols.length > 0 ? `: ${symbols.join(' vs. ')}` : ' Assets'}
+          </span>
+        </h2>
+        <p className="text-xs text-ink-muted mt-0.5">
+          Сравни до 6 актива — Акции, ETF, Суровини, Крипто и Облигации по 30 реални метрики.
+        </p>
+      </div>
+
+      {/* ─── TOP TOOLBAR (StockAnalysis 1:1 Layout: Wide Search Left + Metric Dropdown + Saved + Options Right) ─── */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2">
+          {/* Wide Search Box on the Left */}
+          <div ref={searchWrapRef} className="relative flex-1 min-w-[240px]">
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                addSymbol(tickerInput);
+              }}
+              className="w-full"
+            >
+              <Search className="w-4 h-4 text-ink-faint absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={tickerInput}
+                disabled={symbols.length >= 6}
+                onFocus={() => setSearchOpen(true)}
+                onChange={e => {
+                  setTickerInput(e.target.value);
+                  setSearchOpen(true);
+                }}
+                placeholder={
+                  symbols.length >= 6
+                    ? 'Максимум 6 актива — премахни някой, за да добавиш нов'
+                    : 'Търси актив (AAPL, SXR8.DE, Злато, BTC, TLT, облигации...)'
+                }
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-border bg-card text-xs sm:text-sm text-ink placeholder:text-ink-faint outline-none focus:border-indigo-500 transition-colors disabled:opacity-60"
+              />
+            </form>
+
+            {searchOpen && searchHits.length > 0 && symbols.length < 6 && (
+              <div className="absolute left-0 top-full mt-1.5 z-50 w-full max-w-md max-h-72 overflow-y-auto rounded-xl border border-border bg-bg shadow-2xl divide-y divide-border/40">
+                {searchHits.map(hit => {
+                  const already = symbols.includes(hit.symbol);
+                  return (
+                    <button
+                      key={hit.symbol}
+                      type="button"
+                      disabled={already}
+                      onClick={() => addSymbol(hit.symbol)}
+                      className="w-full px-3 py-2 text-left hover:bg-indigo-500/10 flex items-center justify-between gap-2 text-xs cursor-pointer disabled:opacity-45"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-black text-indigo-400">{hit.symbol}</span>
+                          {renderAssetBadge(hit.assetClass)}
+                        </div>
+                        <div className="text-[11px] text-ink-muted truncate mt-0.5">{hit.name}</div>
+                      </div>
+                      <span className="text-[10px] font-bold text-ink-faint shrink-0">
+                        {already ? 'Добавен' : '+ Добави'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 1. Searchable Metric Dropdown (exact screenshot design!) */}
+          <div ref={metricWrapRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setMetricMenuOpen(v => !v);
+                setSavedMenuOpen(false);
+                setOptionsMenuOpen(false);
+              }}
+              className="inline-flex items-center justify-between gap-2 px-3.5 py-2 rounded-lg border border-border bg-card hover:bg-card-hover text-xs sm:text-sm font-bold text-ink cursor-pointer min-w-[175px] transition-colors"
+            >
+              <span className="truncate">{activeMetricDef.label}</span>
+              <ChevronDown className={`w-4 h-4 text-ink-muted shrink-0 transition-transform ${metricMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {metricMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 z-50 w-64 rounded-xl border border-border bg-bg shadow-2xl overflow-hidden">
+                <div className="p-2 border-b border-border/70">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={metricSearch}
+                    onChange={e => setMetricSearch(e.target.value)}
+                    placeholder="Quick search..."
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-card text-xs text-ink placeholder:text-ink-faint outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div className="max-h-80 overflow-y-auto py-1">
+                  {filteredMetrics.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-ink-faint">Няма съвпадения</div>
+                  ) : (
+                    filteredMetrics.map(m => {
+                      const isActive = m.id === metric;
+                      const isFav = favMetrics.includes(m.id);
+                      return (
+                        <div
+                          key={m.id}
+                          onClick={() => {
+                            setMetric(m.id);
+                            setMetricMenuOpen(false);
+                            setMetricSearch('');
+                          }}
+                          className={`px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                            isActive
+                              ? 'bg-indigo-500/15 text-indigo-400 font-bold'
+                              : 'text-ink hover:bg-card-hover font-medium'
+                          }`}
+                        >
+                          <span className="truncate">{m.label}</span>
+                          <button
+                            type="button"
+                            onClick={e => toggleFavMetric(m.id, e)}
+                            className={`p-0.5 rounded hover:bg-card cursor-pointer ${isFav ? 'text-amber-400' : 'text-ink-faint/40 hover:text-ink-muted'}`}
+                            title={isFav ? 'Премахни от любими' : 'Отбележи като любима'}
+                          >
+                            <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-amber-400' : ''}`} />
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Saved Dropdown */}
+          <div ref={savedWrapRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSavedMenuOpen(v => !v);
+                setMetricMenuOpen(false);
+                setOptionsMenuOpen(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-card hover:bg-card-hover text-xs sm:text-sm font-bold text-ink cursor-pointer transition-colors"
+            >
+              <Bookmark className="w-3.5 h-3.5 text-ink-muted" />
+              <span>Saved</span>
+              <ChevronDown className={`w-4 h-4 text-ink-muted transition-transform ${savedMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {savedMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-border bg-bg shadow-2xl p-3 space-y-2.5">
+                <form onSubmit={handleSaveComparison} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={saveNameInput}
+                    onChange={e => setSaveNameInput(e.target.value)}
+                    placeholder="Име на сравнението..."
+                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-border bg-card text-xs text-ink outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={symbols.length === 0}
+                    className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
+                  >
+                    Запази
+                  </button>
+                </form>
+
+                {savedList.length === 0 ? (
+                  <p className="text-[11px] text-ink-faint text-center py-2">
+                    Нямаш запазени сравнения. Запази текущото отгоре.
+                  </p>
+                ) : (
+                  <div className="max-h-56 overflow-y-auto space-y-1 border-t border-border/60 pt-2">
+                    {savedList.map(item => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-card-hover text-xs group"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSymbols(item.symbols);
+                            setMetric(item.metric);
+                            setRange(item.range);
+                            setSavedMenuOpen(false);
+                          }}
+                          className="text-left min-w-0 flex-1 cursor-pointer"
+                        >
+                          <div className="font-bold text-ink truncate">{item.name}</div>
+                          <div className="text-[10px] text-ink-faint font-mono truncate">
+                            {item.symbols.join(', ')} · {item.range.toUpperCase()}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSavedList(prev => prev.filter(x => x.id !== item.id))}
+                          className="text-ink-faint hover:text-rose-400 cursor-pointer p-1"
+                          title="Изтрий"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Options Dropdown */}
+          <div ref={optionsWrapRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setOptionsMenuOpen(v => !v);
+                setMetricMenuOpen(false);
+                setSavedMenuOpen(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-card hover:bg-card-hover text-xs sm:text-sm font-bold text-ink cursor-pointer transition-colors"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-ink-muted" />
+              <span>Options</span>
+              <ChevronDown className={`w-4 h-4 text-ink-muted transition-transform ${optionsMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {optionsMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl border border-border bg-bg shadow-2xl p-2 space-y-1 text-xs">
+                {[
+                  { label: 'Логаритмична скала (Log)', val: logScale, toggle: () => setLogScale(v => !v) },
+                  { label: 'Мрежа (Gridlines)', val: showGrid, toggle: () => setShowGrid(v => !v) },
+                  { label: 'Крайни стойности вдясно', val: showEndBadges, toggle: () => setShowEndBadges(v => !v) },
+                  { label: 'Точки по линията', val: showDots, toggle: () => setShowDots(v => !v) },
+                ].map(opt => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={opt.toggle}
+                    className="w-full px-2.5 py-2 rounded-lg hover:bg-card-hover flex items-center justify-between gap-2 text-ink font-medium cursor-pointer"
+                  >
+                    <span>{opt.label}</span>
+                    <span className={`w-4 h-4 rounded flex items-center justify-center border ${opt.val ? 'bg-indigo-600 border-indigo-500 text-white' : 'border-border'}`}>
+                      {opt.val && <Check className="w-3 h-3" />}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
-        {stocks.length > 0 && (
-          <button
-            type="button"
-            onClick={() => exportCsv(
-              `rayves-compare-${symbols.join('-')}.csv`,
-              ['Symbol', 'Asset Class', 'Name', 'Price', '1D %', `${range.toUpperCase()} Return %`, 'CAGR %', 'Volatility %', 'Max Drawdown %', 'Div/Yield %', 'YTD %', '1Y %', '5Y %'],
-              stocks.map(s => [s.symbol, s.assetClass, s.name, s.price, s.changePct, s.rangeReturnPct, s.cagrPct, s.volatilityPct, s.maxDrawdownPct, s.divYield, s.perfYtd, s.perf1Y, s.perf5Y])
-            )}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-card-hover text-xs font-bold text-ink-muted hover:text-ink cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>CSV</span>
-          </button>
+        {/* Row 2: Outlined Colored Ticker Chips (exact screenshot style!) */}
+        {symbols.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {symbols.map((sym, idx) => {
+              const color = LINE_COLORS[idx % LINE_COLORS.length];
+              return (
+                <span
+                  key={sym}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border-[1.5px] bg-card text-xs font-mono font-black text-ink shadow-2xs"
+                  style={{ borderColor: color }}
+                >
+                  <span>{sym}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeSymbol(sym)}
+                    className="text-ink-muted hover:text-ink cursor-pointer"
+                    aria-label={`Премахни ${sym}`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
         )}
       </div>
 
-      {/* Multi-Asset Search (Left) + Active Asset Pills */}
-      <div className="rounded-xl border border-border bg-card p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {symbols.length < 6 && (
-            <div ref={searchWrapRef} className="relative">
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  addSymbol(tickerInput);
-                }}
-                className="inline-flex items-center gap-1.5"
-              >
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-ink-faint absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={tickerInput}
-                    onFocus={() => setSearchOpen(true)}
-                    onChange={e => {
-                      setTickerInput(e.target.value);
-                      setSearchOpen(true);
-                    }}
-                    placeholder="Търси: NVDA, SPY, Злато, BTC, TLT..."
-                    className="pl-8 pr-3 py-1 rounded-lg border border-border bg-bg text-xs text-ink outline-none focus:border-indigo-500 w-64 sm:w-72"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Добави
-                </button>
-              </form>
-
-              {searchOpen && searchHits.length > 0 && (
-                <div className="absolute left-0 top-full mt-1.5 z-50 w-80 sm:w-96 max-h-72 overflow-y-auto rounded-xl border border-border bg-bg shadow-2xl divide-y divide-border/40">
-                  {searchHits.map(hit => {
-                    const already = symbols.includes(hit.symbol);
-                    return (
-                      <button
-                        key={hit.symbol}
-                        type="button"
-                        disabled={already}
-                        onClick={() => addSymbol(hit.symbol)}
-                        className="w-full px-3 py-2 text-left hover:bg-indigo-500/10 flex items-center justify-between gap-2 text-xs cursor-pointer disabled:opacity-45"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-black text-indigo-400">{hit.symbol}</span>
-                            {renderAssetBadge(hit.assetClass)}
-                          </div>
-                          <div className="text-[11px] text-ink-muted truncate mt-0.5">{hit.name}</div>
-                        </div>
-                        <span className="text-[10px] font-bold text-ink-faint shrink-0">
-                          {already ? 'Добавен' : '+ Добави'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {symbols.map((sym, idx) => {
-            const st = stocks.find(x => x.symbol === sym);
-            const meta = st?.assetClass ? ASSET_CLASS_META[st.assetClass as AssetClass] : null;
-            return (
-              <span
-                key={sym}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-black"
-                style={{
-                  borderColor: `${LINE_COLORS[idx % LINE_COLORS.length]}66`,
-                  backgroundColor: `${LINE_COLORS[idx % LINE_COLORS.length]}1a`,
-                  color: LINE_COLORS[idx % LINE_COLORS.length],
-                }}
-              >
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: LINE_COLORS[idx % LINE_COLORS.length] }} />
-                <span>{sym}</span>
-                {meta && <span className="text-[9px] opacity-80 font-sans uppercase">({meta.labelBg})</span>}
-                <button
-                  type="button"
-                  onClick={() => removeSymbol(sym)}
-                  className="hover:opacity-75 cursor-pointer"
-                  aria-label={`Премахни ${sym}`}
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Interactive Chart Card */}
-      <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1 bg-bg p-1 rounded-lg border border-border">
-            {([
-              ['return', 'Total Return (%)'],
-              ['10k', 'Growth of $10K'],
-              ['price', 'Price'],
-            ] as Array<[ChartMode, string]>).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setChartMode(m)}
-                className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
-                  chartMode === m ? 'bg-indigo-600 text-white' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
+      {/* ─── INTERACTIVE CHART CARD (StockAnalysis Style) ─── */}
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
+        {/* Timeframe Strip + Download */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border/70">
           <div className="flex items-center gap-1 flex-wrap">
-            {(['1m', '3m', '6m', 'ytd', '1y', '3y', '5y', '10y'] as const).map(r => (
+            {(['1m', '3m', '6m', 'ytd', '1y', '3y', '5y', '10y', 'max', 'all'] as CompareRange[]).map(r => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-bold uppercase cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold uppercase cursor-pointer transition-colors ${
                   range === r
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-bg border border-border text-ink-muted hover:text-ink'
+                    ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/40'
+                    : 'text-ink-muted hover:text-ink hover:bg-card-hover border border-transparent'
                 }`}
               >
                 {r}
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={handleDownloadChartCsv}
+            disabled={chartSeries.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-border bg-bg hover:bg-card-hover text-xs font-bold text-ink-muted hover:text-ink cursor-pointer disabled:opacity-40"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download</span>
+          </button>
         </div>
 
-        <div className="h-[350px] w-full">
+        {/* Chart Header: Legend Left + Centered Metric Title + Right End-Value Pills */}
+        <div className="px-4 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            {symbols.map((sym, idx) => (
+              <div key={sym} className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-ink">
+                <span className="w-3 h-3 rounded-xs shrink-0" style={{ backgroundColor: LINE_COLORS[idx % LINE_COLORS.length] }} />
+                <span>{sym}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="text-sm font-black text-ink tracking-tight">
+            {activeMetricDef.label}
+          </div>
+
+          {showEndBadges && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {symbols.map((sym, idx) => {
+                const v = latestValues[sym];
+                if (v == null) return null;
+                return (
+                  <span
+                    key={sym}
+                    className="px-2 py-0.5 rounded-full text-[11px] font-mono font-black text-white shadow-2xs"
+                    style={{ backgroundColor: LINE_COLORS[idx % LINE_COLORS.length] }}
+                  >
+                    {formatMetricVal(v, activeMetricDef.format)}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Main Chart Canvas */}
+        <div className="h-[370px] w-full px-2 pb-3">
           {loading ? (
             <div className="h-full flex items-center justify-center text-xs text-ink-muted animate-pulse">
-              Зареждане на реални исторически данни за всички активи...
+              Зареждане на реални данни за {activeMetricDef.label}...
             </div>
           ) : error ? (
             <div className="h-full flex items-center justify-center text-xs text-amber-400">{error}</div>
           ) : chartSeries.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-xs text-ink-muted">
-              Добави поне един актив за графика.
+            <div className="h-full flex items-center justify-center text-xs text-ink-muted text-center px-4">
+              Няма налични исторически данни за „{activeMetricDef.label}“ за избраните активи (напр. фундаменталните метрики са налични за акции).
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartSeries} margin={{ top: 10, right: 16, left: 4, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" />
-                <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} minTickGap={40} />
+              <LineChart data={chartSeries} margin={{ top: 12, right: 12, left: 12, bottom: 4 }}>
+                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />}
+                <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} minTickGap={45} />
                 <YAxis
+                  orientation="right"
+                  scale={canUseLog ? 'log' : 'auto'}
+                  domain={canUseLog ? ['auto', 'auto'] : ['auto', 'auto']}
                   tick={{ fill: '#94a3b8', fontSize: 11 }}
-                  tickFormatter={(v: number) =>
-                    chartMode === 'return'
-                      ? `${v > 0 ? '+' : ''}${v}%`
-                      : chartMode === '10k'
-                        ? `$${(v / 1000).toFixed(1)}k`
-                        : `${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}`
-                  }
-                  width={64}
+                  tickFormatter={(v: number) => formatMetricVal(v, activeMetricDef.format, true)}
+                  width={76}
                 />
                 <Tooltip
                   contentStyle={{
@@ -342,24 +723,18 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                     borderRadius: 10,
                     fontSize: 12,
                   }}
-                  formatter={(value: any, name: string) => {
-                    const sym = name.split('_')[0];
-                    const v = Number(value);
-                    if (chartMode === 'return') return [`${v > 0 ? '+' : ''}${v.toFixed(2)}%`, sym];
-                    if (chartMode === '10k') return [`$${v.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, sym];
-                    return [v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), sym];
-                  }}
+                  formatter={(value: any, name: string) => [formatMetricVal(Number(value), activeMetricDef.format), name]}
                 />
-                <Legend formatter={(val: string) => val.split('_')[0]} />
                 {symbols.map((sym, idx) => (
                   <Line
                     key={sym}
                     type="monotone"
-                    dataKey={`${sym}_${chartMode}`}
-                    name={`${sym}_${chartMode}`}
+                    dataKey={sym}
+                    name={sym}
                     stroke={LINE_COLORS[idx % LINE_COLORS.length]}
-                    strokeWidth={2.2}
-                    dot={false}
+                    strokeWidth={2}
+                    dot={showDots || chartSeries.length <= 16}
+                    activeDot={{ r: 4 }}
                     connectNulls
                   />
                 ))}
@@ -369,7 +744,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
         </div>
       </div>
 
-      {/* Comparison Table */}
+      {/* ─── COMPARISON TABLE ─── */}
       {stocks.length > 0 && (
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border bg-bg/50">
@@ -583,9 +958,9 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                   formatter={(v: any) => [`${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(2)}%`]}
                 />
                 <Legend />
-                <Bar dataKey="YTD" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="YTD" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="1Y" fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="5Y" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="5Y" fill="#f97316" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

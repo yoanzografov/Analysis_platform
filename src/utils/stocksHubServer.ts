@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { fetchSecAnnualRecords } from './secEdgarParser.js';
 
 const TV_HEADERS = {
   'Content-Type': 'application/json',
@@ -800,6 +801,137 @@ function computeRiskStats(points: Array<{ date: string; close: number }>, interv
   };
 }
 
+const FUNDAMENTAL_COMPARE_METRICS = new Set([
+  'market_cap', 'market_cap_growth',
+  'revenue', 'revenue_growth', 'gross_profit', 'operating_income',
+  'net_income', 'net_income_growth', 'fcf', 'eps',
+  'gross_margin', 'oper_margin', 'net_margin', 'fcf_margin',
+  'pe', 'ps', 'pb', 'pfcf', 'roe', 'roa', 'cash', 'debt', 'shares',
+]);
+
+const PRICE_DERIVED_FUND_METRICS = new Set(['market_cap', 'market_cap_growth', 'pe', 'ps', 'pb', 'pfcf']);
+
+function pickNum(...vals: any[]): number | null {
+  for (const v of vals) {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+  }
+  return null;
+}
+
+async function fetchHistoricalFundamentals(yfSym: string, yahooFinance: any): Promise<Array<Record<string, any>>> {
+  const cKey = `fund-hist:${yfSym}`;
+  const hit = getCached(cKey, 30 * 60 * 1000);
+  if (hit) return hit;
+
+  const isUsPlain = !yfSym.includes('.') && !yfSym.includes('=') && !yfSym.startsWith('^') && !yfSym.includes('-');
+  const [annTs, trTs, secAnn] = await Promise.all([
+    yahooFinance.fundamentalsTimeSeries(yfSym, { period1: '2012-01-01', type: 'annual', module: 'all' }, { validateResult: false }).catch(() => []),
+    yahooFinance.fundamentalsTimeSeries(yfSym, { period1: '2023-01-01', type: 'trailing', module: 'all' }, { validateResult: false }).catch(() => []),
+    isUsPlain ? fetchSecAnnualRecords(yfSym).catch(() => []) : Promise.resolve([]),
+  ]);
+
+  const byDate = new Map<string, Record<string, any>>();
+  const mergeList = (arr: any[]) => {
+    if (!Array.isArray(arr)) return;
+    for (const r of arr) {
+      if (!r?.date) continue;
+      const iso = new Date(r.date).toISOString().slice(0, 10);
+      const prev = byDate.get(iso) || { date: iso };
+      const rev = pickNum(r.totalRevenue, r.operatingRevenue, prev.revenue);
+      const gp = pickNum(r.grossProfit, prev.grossProfit);
+      const ebit = pickNum(r.operatingIncome, r.EBIT, prev.operatingIncome);
+      const ni = pickNum(r.netIncome, r.netIncomeCommonStockholders, prev.netIncome);
+      const ocf = pickNum(r.operatingCashFlow, r.cashFlowFromContinuingOperatingActivities, prev.ocf);
+      const capex = pickNum(r.capitalExpenditure, prev.capex);
+      const fcf = pickNum(
+        ocf !== null && capex !== null ? ocf - Math.abs(capex) : null,
+        r.freeCashFlow,
+        prev.fcf
+      );
+      const eps = pickNum(r.dilutedEPS, r.basicEPS, prev.eps);
+      const shares = pickNum(r.dilutedAverageShares, r.basicAverageShares, r.ordinarySharesNumber, prev.shares);
+      const equity = pickNum(r.stockholdersEquity, r.commonStockEquity, prev.equity);
+      const assets = pickNum(r.totalAssets, prev.assets);
+      const cash = pickNum(r.cashCashEquivalentsAndShortTermInvestments, r.cashAndCashEquivalents, prev.cash);
+      const debt = pickNum(r.totalDebt, prev.debt);
+
+      byDate.set(iso, {
+        date: iso,
+        revenue: rev,
+        grossProfit: gp,
+        operatingIncome: ebit,
+        netIncome: ni,
+        fcf,
+        eps,
+        shares,
+        equity,
+        assets,
+        cash,
+        debt,
+      });
+    }
+  };
+
+  // SEC first (older 10Y history), then Yahoo annual, then Yahoo trailing (most up-to-date)
+  mergeList(secAnn);
+  mergeList(annTs);
+  mergeList(trTs);
+
+  const sorted = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  setCached(cKey, sorted);
+  return sorted;
+}
+
+function extractFundamentalMetric(records: Array<Record<string, any>>, idx: number, metric: string): number | null {
+  const r = records[idx];
+  const prev = idx > 0 ? records[idx - 1] : null;
+  if (!r) return null;
+  switch (metric) {
+    case 'revenue': return r.revenue ?? null;
+    case 'revenue_growth':
+      return r.revenue != null && prev?.revenue != null && prev.revenue > 0
+        ? Number((((r.revenue - prev.revenue) / Math.abs(prev.revenue)) * 100).toFixed(2))
+        : null;
+    case 'gross_profit': return r.grossProfit ?? null;
+    case 'operating_income': return r.operatingIncome ?? null;
+    case 'net_income': return r.netIncome ?? null;
+    case 'net_income_growth':
+      return r.netIncome != null && prev?.netIncome != null && Math.abs(prev.netIncome) > 0
+        ? Number((((r.netIncome - prev.netIncome) / Math.abs(prev.netIncome)) * 100).toFixed(2))
+        : null;
+    case 'fcf': return r.fcf ?? null;
+    case 'eps': return r.eps ?? null;
+    case 'gross_margin':
+      return r.grossProfit != null && r.revenue != null && r.revenue > 0
+        ? Number(((r.grossProfit / r.revenue) * 100).toFixed(2))
+        : null;
+    case 'oper_margin':
+      return r.operatingIncome != null && r.revenue != null && r.revenue > 0
+        ? Number(((r.operatingIncome / r.revenue) * 100).toFixed(2))
+        : null;
+    case 'net_margin':
+      return r.netIncome != null && r.revenue != null && r.revenue > 0
+        ? Number(((r.netIncome / r.revenue) * 100).toFixed(2))
+        : null;
+    case 'fcf_margin':
+      return r.fcf != null && r.revenue != null && r.revenue > 0
+        ? Number(((r.fcf / r.revenue) * 100).toFixed(2))
+        : null;
+    case 'roe':
+      return r.netIncome != null && r.equity != null && r.equity > 0
+        ? Number(((r.netIncome / r.equity) * 100).toFixed(2))
+        : null;
+    case 'roa':
+      return r.netIncome != null && r.assets != null && r.assets > 0
+        ? Number(((r.netIncome / r.assets) * 100).toFixed(2))
+        : null;
+    case 'cash': return r.cash ?? null;
+    case 'debt': return r.debt ?? null;
+    case 'shares': return r.shares ?? null;
+    default: return null;
+  }
+}
+
 async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinance: any) {
   const rawSymbols = Array.from(new Set(
     String(req.query.symbols || 'AAPL,NVDA')
@@ -811,12 +943,13 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
       .filter(Boolean)
   )).slice(0, 6);
   const range = String(req.query.range || '1y').toLowerCase();
+  const metric = String(req.query.metric || 'total_return').toLowerCase();
 
   if (rawSymbols.length === 0) {
     return res.status(400).json({ error: 'No symbols provided' });
   }
 
-  const cacheKey = `compare:${rawSymbols.join(',')}:${range}`;
+  const cacheKey = `compare:${rawSymbols.join(',')}:${range}:${metric}`;
   const cached = getCached(cacheKey, 5 * 60 * 1000);
   if (cached) return res.json(cached);
 
@@ -832,12 +965,16 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     case '3y': period1.setFullYear(period1.getFullYear() - 3); interval = '1wk'; break;
     case '5y': period1.setFullYear(period1.getFullYear() - 5); interval = '1wk'; break;
     case '10y': period1.setFullYear(period1.getFullYear() - 10); interval = '1mo'; break;
+    case 'max':
+    case 'all': period1.setFullYear(1995, 0, 1); interval = '1mo'; break;
     default: period1.setFullYear(period1.getFullYear() - 1); interval = '1d';
   }
 
   const fiveYearsAgo = new Date(now);
   fiveYearsAgo.setFullYear(fiveYearsAgo.getFullYear() - 5);
-  const needSeparate5y = range !== '5y' && range !== '10y';
+  const needSeparate5y = range !== '5y' && range !== '10y' && range !== 'max' && range !== 'all';
+  const needDividends = metric === 'dividend_yield' || metric === 'dividends_ttm';
+  const needFundamentals = FUNDAMENTAL_COMPARE_METRICS.has(metric);
 
   // Resolve to Yahoo symbol for chart (supports Stocks, ETFs, UCITS, Commodities =F, Crypto -USD, Indices/Bonds ^)
   const toYf = (s: string) => {
@@ -850,16 +987,27 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     return s;
   };
 
-  // Fetch Yahoo charts + 5Y multi-period performance + quote in parallel
+  // For dividend TTM calculations, start chart 1 year earlier so the first visible date already has a full 12M dividend window
+  const chartPeriod1 = new Date(period1);
+  if (needDividends) {
+    chartPeriod1.setFullYear(chartPeriod1.getFullYear() - 1);
+  }
+  const visibleStartIso = period1.toISOString().slice(0, 10);
+
+  // Fetch Yahoo charts + 5Y multi-period performance + quote + (optional) fundamentals in parallel
   const chartResults = await Promise.all(rawSymbols.map(async (sym) => {
     const yfSym = toYf(sym);
+    const isNonCompany = yfSym.includes('=') || yfSym.startsWith('^') || /-USD$|-EUR$/.test(yfSym);
     try {
-      const [chartRes, hist5yRes, quoteRes] = await Promise.all([
-        yahooFinance.chart(yfSym, { period1, period2: now, interval }).catch(() => null),
+      const [chartRes, hist5yRes, quoteRes, fundHist] = await Promise.all([
+        yahooFinance.chart(yfSym, { period1: chartPeriod1, period2: now, interval, ...(needDividends ? { events: 'div' } : {}) }).catch(() => null),
         needSeparate5y
           ? yahooFinance.chart(yfSym, { period1: fiveYearsAgo, period2: now, interval: '1wk' }).catch(() => null)
           : Promise.resolve(null),
         yahooFinance.quote(yfSym).catch(() => null),
+        needFundamentals && !isNonCompany
+          ? fetchHistoricalFundamentals(yfSym, yahooFinance).catch(() => [])
+          : Promise.resolve([]),
       ]);
       const parsePts = (resObj: any) =>
         (resObj?.quotes || [])
@@ -869,11 +1017,16 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
             close: Number((q.adjclose ?? q.close).toFixed(4)),
             rawClose: Number((q.close ?? q.adjclose).toFixed(4)),
           }));
-      const points = parsePts(chartRes);
+      const allPoints = parsePts(chartRes);
+      const points = needDividends ? allPoints.filter((p: any) => p.date >= visibleStartIso) : allPoints;
+      const dividends: Array<{ date: string; amount: number }> = (chartRes?.events?.dividends || [])
+        .filter((d: any) => d?.date && typeof d.amount === 'number' && d.amount > 0)
+        .map((d: any) => ({ date: new Date(d.date).toISOString().slice(0, 10), amount: d.amount }))
+        .sort((a: any, b: any) => a.date.localeCompare(b.date));
       const hist5y = needSeparate5y ? parsePts(hist5yRes) : points;
-      return { sym, yfSym, points, hist5y, quote: quoteRes };
+      return { sym, yfSym, points, hist5y, dividends, fundHist, quote: quoteRes };
     } catch {
-      return { sym, yfSym, points: [], hist5y: [], quote: null };
+      return { sym, yfSym, points: [], hist5y: [], dividends: [], fundHist: [], quote: null };
     }
   }));
 
@@ -911,21 +1064,126 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     }
   } catch {}
 
-  // Align chart dates across all symbols
+  // Build aligned metric chart series
   const dateSet = new Set<string>();
   const seriesBySym: Record<string, Map<string, number>> = {};
-  const baseValBySym: Record<string, number> = {};
 
-  for (const cr of chartResults) {
-    const m = new Map<string, number>();
-    if (cr.points.length > 0) {
-      baseValBySym[cr.sym] = cr.points[0].close;
-      for (const pt of cr.points) {
-        dateSet.add(pt.date);
-        m.set(pt.date, pt.close);
-      }
+  const isPureStatementMetric = needFundamentals && !PRICE_DERIVED_FUND_METRICS.has(metric);
+
+  // For range='max' (like StockAnalysis MAX vs ALL), align to the latest first-date across all compared assets
+  // so percentage comparisons (AAPL vs SXR8.DE vs GC=F) start at 0% on the exact same overlapping date!
+  let commonStartIso = '';
+  if (range === 'max') {
+    const firstDates = chartResults
+      .map(cr => cr.points[0]?.date)
+      .filter((d): d is string => Boolean(d));
+    if (firstDates.length > 1) {
+      commonStartIso = firstDates.sort()[firstDates.length - 1];
     }
-    seriesBySym[cr.sym] = m;
+  }
+
+  if (isPureStatementMetric) {
+    // Pure statement series (Revenue, Net Income, FCF, Margins, ROE, Cash, Debt, etc.)
+    for (const cr of chartResults) {
+      const m = new Map<string, number>();
+      const recs = cr.fundHist || [];
+      for (let i = 0; i < recs.length; i++) {
+        const d = recs[i].date;
+        if (range !== 'max' && range !== 'all' && d < visibleStartIso) continue;
+        const val = extractFundamentalMetric(recs, i, metric);
+        if (val !== null && Number.isFinite(val)) {
+          dateSet.add(d);
+          m.set(d, Number(val.toFixed(2)));
+        }
+      }
+      seriesBySym[cr.sym] = m;
+    }
+  } else {
+    // Price-indexed series (Total Return %, Growth $10K, Stock Price %, Stock Price, Drawdown %, Dividends TTM, Dividend Yield %, Market Cap, P/E, P/S, P/B, P/FCF)
+    for (const cr of chartResults) {
+      const m = new Map<string, number>();
+      const pts = commonStartIso ? cr.points.filter((p: any) => p.date >= commonStartIso) : cr.points;
+      if (pts.length === 0) {
+        seriesBySym[cr.sym] = m;
+        continue;
+      }
+
+      const baseAdj = pts[0].close;
+      const baseRaw = pts[0].rawClose;
+      let peakAdj = pts[0].close;
+      const recs = cr.fundHist || [];
+      const fallbackShares = cr.quote?.sharesOutstanding ?? (cr.quote?.marketCap && cr.quote?.regularMarketPrice ? cr.quote.marketCap / cr.quote.regularMarketPrice : null);
+      let baseMcap: number | null = null;
+
+      // Helper: latest fundamental snapshot on or before date (fallback to earliest if date precedes first record)
+      const fundAt = (iso: string) => {
+        if (recs.length === 0) return null;
+        let chosen = recs[0];
+        for (let i = 0; i < recs.length; i++) {
+          if (recs[i].date <= iso) chosen = recs[i];
+          else break;
+        }
+        return chosen;
+      };
+
+      for (const pt of pts) {
+        let val: number | null = null;
+        if (metric === 'total_return') {
+          val = baseAdj > 0 ? ((pt.close - baseAdj) / baseAdj) * 100 : null;
+        } else if (metric === 'growth_10k') {
+          val = baseAdj > 0 ? (pt.close / baseAdj) * 10000 : null;
+        } else if (metric === 'price_pct') {
+          val = baseRaw > 0 ? ((pt.rawClose - baseRaw) / baseRaw) * 100 : null;
+        } else if (metric === 'price') {
+          val = pt.rawClose;
+        } else if (metric === 'drawdown') {
+          if (pt.close > peakAdj) peakAdj = pt.close;
+          val = peakAdj > 0 ? ((pt.close - peakAdj) / peakAdj) * 100 : 0;
+        } else if (metric === 'dividends_ttm' || metric === 'dividend_yield') {
+          const dtMs = Date.parse(pt.date);
+          const oneYrAgoMs = dtMs - 365 * 86400_000;
+          let sumDiv = 0;
+          for (const dv of cr.dividends) {
+            const dvMs = Date.parse(dv.date);
+            if (dvMs > oneYrAgoMs && dvMs <= dtMs) sumDiv += dv.amount;
+          }
+          if (cr.dividends.length > 0) {
+            val = metric === 'dividends_ttm' ? sumDiv : (pt.rawClose > 0 ? (sumDiv / pt.rawClose) * 100 : null);
+          }
+        } else if (PRICE_DERIVED_FUND_METRICS.has(metric)) {
+          const f = fundAt(pt.date);
+          const sh = f?.shares ?? fallbackShares;
+          const mcap = sh && sh > 0 ? pt.rawClose * sh : null;
+          if (metric === 'market_cap') {
+            val = mcap;
+          } else if (metric === 'market_cap_growth') {
+            if (mcap !== null && mcap > 0) {
+              if (baseMcap === null) baseMcap = mcap;
+              val = ((mcap - baseMcap) / baseMcap) * 100;
+            }
+          } else if (metric === 'pe' && f) {
+            if (mcap && f.netIncome && f.netIncome > 0) val = mcap / f.netIncome;
+            else if (f.eps && f.eps > 0) val = pt.rawClose / f.eps;
+            if (val !== null && (val <= 0 || val > 500)) val = null;
+          } else if (metric === 'ps' && f && mcap && f.revenue && f.revenue > 0) {
+            val = mcap / f.revenue;
+            if (val > 250) val = null;
+          } else if (metric === 'pb' && f && mcap && f.equity && f.equity > 0) {
+            val = mcap / f.equity;
+            if (val > 250) val = null;
+          } else if (metric === 'pfcf' && f && mcap && f.fcf && f.fcf > 0) {
+            val = mcap / f.fcf;
+            if (val > 500) val = null;
+          }
+        }
+
+        if (val !== null && Number.isFinite(val)) {
+          dateSet.add(pt.date);
+          m.set(pt.date, Number(val.toFixed(2)));
+        }
+      }
+      seriesBySym[cr.sym] = m;
+    }
   }
 
   const sortedDates = Array.from(dateSet).sort();
@@ -935,16 +1193,18 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     for (const sym of rawSymbols) {
       const val = seriesBySym[sym]?.get(date);
       if (typeof val === 'number') lastSeen[sym] = val;
-      const cur = lastSeen[sym];
-      const base = baseValBySym[sym];
-      if (typeof cur === 'number' && typeof base === 'number' && base > 0) {
-        row[`${sym}_return`] = Number((((cur - base) / base) * 100).toFixed(2));
-        row[`${sym}_10k`] = Number(((cur / base) * 10000).toFixed(2));
-        row[`${sym}_price`] = Number(cur.toFixed(2));
+      const cur = isPureStatementMetric ? val : lastSeen[sym];
+      if (typeof cur === 'number' && Number.isFinite(cur)) {
+        row[sym] = cur;
       }
     }
     return row;
   });
+
+  const latestValues: Record<string, number | null> = {};
+  for (const sym of rawSymbols) {
+    latestValues[sym] = lastSeen[sym] ?? null;
+  }
 
   const stocks = chartResults.map(cr => {
     const plain = cr.sym.replace(/^(ETR|EPA|SWX|STO):/, '').replace(/\.(DE|PA|L|SW|ST|AS|TO|T|HK)$/, '');
@@ -1020,8 +1280,10 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
   const payload = {
     symbols: rawSymbols,
     range,
+    metric,
     stocks,
     chartSeries,
+    latestValues,
     fetchedAt: new Date().toISOString(),
   };
   setCached(cacheKey, payload);
