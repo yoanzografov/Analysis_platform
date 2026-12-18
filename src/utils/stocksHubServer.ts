@@ -601,12 +601,215 @@ async function handleScreener(req: VercelRequest, res: VercelResponse) {
   return res.json(payload);
 }
 
+const ASSET_ALIAS_MAP: Record<string, string> = {
+  GOLD: 'GC=F',
+  XAU: 'GC=F',
+  SILVER: 'SI=F',
+  XAG: 'SI=F',
+  OIL: 'CL=F',
+  WTI: 'CL=F',
+  CRUDE: 'CL=F',
+  BRENT: 'BZ=F',
+  NATGAS: 'NG=F',
+  COPPER: 'HG=F',
+  PLATINUM: 'PL=F',
+  PALLADIUM: 'PA=F',
+  WHEAT: 'ZW=F',
+  CORN: 'ZC=F',
+  COFFEE: 'KC=F',
+  BTC: 'BTC-USD',
+  BITCOIN: 'BTC-USD',
+  ETH: 'ETH-USD',
+  ETHEREUM: 'ETH-USD',
+  SOL: 'SOL-USD',
+  SOLANA: 'SOL-USD',
+  XRP: 'XRP-USD',
+  BNB: 'BNB-USD',
+  ADA: 'ADA-USD',
+  DOGE: 'DOGE-USD',
+  AVAX: 'AVAX-USD',
+  LINK: 'LINK-USD',
+  US10Y: '^TNX',
+  US30Y: '^TYX',
+  US5Y: '^FVX',
+  US3M: '^IRX',
+  SP500: '^GSPC',
+  NASDAQ100: '^NDX',
+  DAX: '^GDAXI',
+};
+
+const BOND_SYMBOLS = new Set([
+  'TLT', 'IEF', 'SHY', 'IEI', 'BND', 'AGG', 'HYG', 'LQD', 'TIP', 'VGLT', 'VGIT', 'VGSH',
+  'SGOV', 'BIL', 'MBB', 'EMB', 'JNK', 'BNDX', 'VCIT', 'VCSH', 'MUB', 'GOVT', 'EDV', 'ZROZ',
+  'EUNA.DE', 'AGGH.L', 'IBTM.L', 'XG7S.DE', 'VGEA.DE', 'DTLA.L', 'IEAC.L', 'SXRL.DE',
+  '^TNX', '^TYX', '^FVX', '^IRX',
+]);
+
+const COMMODITY_SYMBOLS = new Set([
+  'GLD', 'IAU', 'SLV', 'USO', 'UNG', 'DBC', 'PDBC', 'GSG', 'CPER', 'PPLT', 'SGLN.L', '4GLD.DE', 'EGLN.L', 'PHAU.L',
+]);
+
+const CURATED_MULTI_ASSETS: Array<{
+  symbol: string;
+  name: string;
+  assetClass: 'Stock' | 'ETF' | 'Commodity' | 'Crypto' | 'Bond' | 'Index';
+  keywords: string;
+}> = [
+  // Commodities
+  { symbol: 'GC=F', name: 'Злато (Gold Futures)', assetClass: 'Commodity', keywords: 'gold злато xau metal суровини' },
+  { symbol: 'SI=F', name: 'Сребро (Silver Futures)', assetClass: 'Commodity', keywords: 'silver сребро xag metal суровини' },
+  { symbol: 'CL=F', name: 'Петрол WTI (Crude Oil)', assetClass: 'Commodity', keywords: 'oil петрол wti crude energy суровини' },
+  { symbol: 'BZ=F', name: 'Петрол Brent (Brent Crude)', assetClass: 'Commodity', keywords: 'brent oil петрол energy суровини' },
+  { symbol: 'HG=F', name: 'Мед (Copper Futures)', assetClass: 'Commodity', keywords: 'copper мед metal суровини' },
+  { symbol: 'NG=F', name: 'Природен газ (Natural Gas)', assetClass: 'Commodity', keywords: 'natural gas природен газ energy суровини' },
+  { symbol: 'PL=F', name: 'Платина (Platinum Futures)', assetClass: 'Commodity', keywords: 'platinum платина metal суровини' },
+  // Crypto
+  { symbol: 'BTC-USD', name: 'Bitcoin (BTC)', assetClass: 'Crypto', keywords: 'bitcoin btc биткойн crypto крипто' },
+  { symbol: 'ETH-USD', name: 'Ethereum (ETH)', assetClass: 'Crypto', keywords: 'ethereum eth етериум crypto крипто' },
+  { symbol: 'SOL-USD', name: 'Solana (SOL)', assetClass: 'Crypto', keywords: 'solana sol солана crypto крипто' },
+  { symbol: 'BNB-USD', name: 'BNB (Binance Coin)', assetClass: 'Crypto', keywords: 'bnb binance crypto крипто' },
+  { symbol: 'XRP-USD', name: 'XRP (Ripple)', assetClass: 'Crypto', keywords: 'xrp ripple crypto крипто' },
+  { symbol: 'ADA-USD', name: 'Cardano (ADA)', assetClass: 'Crypto', keywords: 'cardano ada crypto крипто' },
+  { symbol: 'DOGE-USD', name: 'Dogecoin (DOGE)', assetClass: 'Crypto', keywords: 'doge dogecoin crypto крипто' },
+  // Bonds
+  { symbol: 'TLT', name: 'iShares 20+ Year Treasury Bond ETF', assetClass: 'Bond', keywords: 'tlt bond облигации treasury us20y дцк' },
+  { symbol: 'IEF', name: 'iShares 7-10 Year Treasury Bond ETF', assetClass: 'Bond', keywords: 'ief bond облигации treasury us10y дцк' },
+  { symbol: 'SHY', name: 'iShares 1-3 Year Treasury Bond ETF', assetClass: 'Bond', keywords: 'shy bond облигации short treasury дцк' },
+  { symbol: 'BND', name: 'Vanguard Total Bond Market ETF', assetClass: 'Bond', keywords: 'bnd vanguard bond облигации total' },
+  { symbol: 'AGG', name: 'iShares Core U.S. Aggregate Bond ETF', assetClass: 'Bond', keywords: 'agg bond облигации aggregate' },
+  { symbol: 'HYG', name: 'iShares High Yield Corporate Bond ETF', assetClass: 'Bond', keywords: 'hyg high yield corporate bond облигации' },
+  { symbol: 'LQD', name: 'iShares Investment Grade Corp Bond ETF', assetClass: 'Bond', keywords: 'lqd corporate investment grade bond облигации' },
+  { symbol: 'TIP', name: 'iShares TIPS Inflation-Protected Bond ETF', assetClass: 'Bond', keywords: 'tip tips inflation bond облигации инфлация' },
+  { symbol: 'SGOV', name: 'iShares 0-3 Month Treasury Bill ETF', assetClass: 'Bond', keywords: 'sgov tbill cash bond облигации' },
+  { symbol: 'EUNA.DE', name: 'iShares Global Aggregate Bond EUR Hedged UCITS', assetClass: 'Bond', keywords: 'euna eur ucits bond облигации европа' },
+  { symbol: '^TNX', name: 'US 10-Year Treasury Yield (%)', assetClass: 'Bond', keywords: 'tnx us10y yield 10y облигации доходност' },
+  // Popular ETFs
+  { symbol: 'SPY', name: 'SPDR S&P 500 ETF Trust', assetClass: 'ETF', keywords: 'spy s&p 500 sp500 etf' },
+  { symbol: 'QQQ', name: 'Invesco QQQ Trust (Nasdaq 100)', assetClass: 'ETF', keywords: 'qqq nasdaq 100 etf' },
+  { symbol: 'VOO', name: 'Vanguard S&P 500 ETF', assetClass: 'ETF', keywords: 'voo vanguard s&p 500 etf' },
+  { symbol: 'VTI', name: 'Vanguard Total Stock Market ETF', assetClass: 'ETF', keywords: 'vti vanguard total market etf' },
+  { symbol: 'SCHD', name: 'Schwab US Dividend Equity ETF', assetClass: 'ETF', keywords: 'schd dividend etf' },
+  { symbol: 'SXR8.DE', name: 'iShares Core S&P 500 UCITS ETF (EUR)', assetClass: 'ETF', keywords: 'sxr8 s&p 500 ucits eur etf' },
+  { symbol: 'VWCE.DE', name: 'Vanguard FTSE All-World UCITS ETF (EUR)', assetClass: 'ETF', keywords: 'vwce all world vanguard ucits eur etf' },
+  { symbol: 'IWDA.AS', name: 'iShares Core MSCI World UCITS ETF', assetClass: 'ETF', keywords: 'iwda msci world ucits etf' },
+  { symbol: 'GLD', name: 'SPDR Gold Shares ETF', assetClass: 'Commodity', keywords: 'gld gold злато etf' },
+  { symbol: 'SLV', name: 'iShares Silver Trust ETF', assetClass: 'Commodity', keywords: 'slv silver сребро etf' },
+];
+
+function detectAssetClass(sym: string, quote: any): 'Stock' | 'ETF' | 'Commodity' | 'Crypto' | 'Bond' | 'Index' {
+  const up = sym.toUpperCase();
+  if (BOND_SYMBOLS.has(up)) return 'Bond';
+  if (up.endsWith('=F') || COMMODITY_SYMBOLS.has(up)) return 'Commodity';
+  const qt = String(quote?.quoteType || '').toUpperCase();
+  if (qt === 'CRYPTOCURRENCY' || /-(USD|EUR|GBP)$/.test(up)) return 'Crypto';
+  if (qt === 'FUTURE') return 'Commodity';
+  if (qt === 'ETF' || qt === 'MUTUALFUND') {
+    const nm = String(quote?.longName || quote?.shortName || '').toLowerCase();
+    if (/\b(bond|treasury|t-bill|tips|aggregate|corporate bond|high yield|fixed income|gilts|bund)\b/.test(nm)) {
+      return 'Bond';
+    }
+    if (/\b(gold|silver|oil|crude|commodity|commodities|copper|platinum|natural gas)\b/.test(nm)) {
+      return 'Commodity';
+    }
+    return 'ETF';
+  }
+  if (qt === 'INDEX' || up.startsWith('^')) return 'Index';
+  return 'Stock';
+}
+
+function computeReturnOverDays(points: Array<{ date: string; close: number }>, daysBack: number): number | null {
+  if (points.length < 2) return null;
+  const last = points[points.length - 1];
+  const lastMs = Date.parse(last.date);
+  const targetMs = lastMs - daysBack * 86400_000;
+  // Find earliest point on or after targetMs, or closest before targetMs
+  let ref = points[0];
+  if (Date.parse(ref.date) > targetMs + 25 * 86400_000) return null; // series doesn't go back far enough
+  for (let i = points.length - 1; i >= 0; i--) {
+    if (Date.parse(points[i].date) <= targetMs) {
+      ref = points[i];
+      break;
+    }
+  }
+  if (!ref || ref.close <= 0) return null;
+  return Number((((last.close - ref.close) / ref.close) * 100).toFixed(2));
+}
+
+function computeYtdReturn(points: Array<{ date: string; close: number }>): number | null {
+  if (points.length < 2) return null;
+  const last = points[points.length - 1];
+  const yr = last.date.slice(0, 4);
+  const yearStartIso = `${yr}-01-01`;
+  let ref: { date: string; close: number } | null = null;
+  for (let i = 0; i < points.length; i++) {
+    if (points[i].date <= yearStartIso) ref = points[i];
+    else {
+      if (!ref) ref = points[i];
+      break;
+    }
+  }
+  if (!ref || ref.close <= 0) return null;
+  return Number((((last.close - ref.close) / ref.close) * 100).toFixed(2));
+}
+
+function computeRiskStats(points: Array<{ date: string; close: number }>, interval: '1d' | '1wk' | '1mo') {
+  if (points.length < 3) {
+    return { cagrPct: null, volatilityPct: null, maxDrawdownPct: null, sharpeRatio: null };
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const years = Math.max(0.01, (Date.parse(last.date) - Date.parse(first.date)) / (365.25 * 86400_000));
+  const cagrPct =
+    years >= 0.24 && first.close > 0 && last.close > 0
+      ? Number(((Math.pow(last.close / first.close, 1 / years) - 1) * 100).toFixed(2))
+      : null;
+
+  let peak = points[0].close;
+  let maxDd = 0;
+  const returns: number[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const c = points[i].close;
+    if (c > peak) peak = c;
+    if (peak > 0) {
+      const dd = ((c - peak) / peak) * 100;
+      if (dd < maxDd) maxDd = dd;
+    }
+    if (i > 0 && points[i - 1].close > 0) {
+      returns.push((c - points[i - 1].close) / points[i - 1].close);
+    }
+  }
+
+  let volatilityPct: number | null = null;
+  if (returns.length >= 4) {
+    const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+    const variance = returns.reduce((a, b) => a + (b - mean) ** 2, 0) / (returns.length - 1);
+    const periodsPerYear = interval === '1d' ? 252 : interval === '1wk' ? 52 : 12;
+    volatilityPct = Number((Math.sqrt(variance * periodsPerYear) * 100).toFixed(2));
+  }
+
+  const sharpeRatio =
+    cagrPct !== null && volatilityPct !== null && volatilityPct > 0.1
+      ? Number(((cagrPct - 4.0) / volatilityPct).toFixed(2))
+      : null;
+
+  return {
+    cagrPct,
+    volatilityPct,
+    maxDrawdownPct: Number(maxDd.toFixed(2)),
+    sharpeRatio,
+  };
+}
+
 async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinance: any) {
-  const rawSymbols = String(req.query.symbols || 'AAPL,NVDA')
-    .split(',')
-    .map(s => s.trim().toUpperCase())
-    .filter(Boolean)
-    .slice(0, 6);
+  const rawSymbols = Array.from(new Set(
+    String(req.query.symbols || 'AAPL,NVDA')
+      .split(',')
+      .map(s => {
+        const clean = s.trim().toUpperCase();
+        return ASSET_ALIAS_MAP[clean] || clean;
+      })
+      .filter(Boolean)
+  )).slice(0, 6);
   const range = String(req.query.range || '1y').toLowerCase();
 
   if (rawSymbols.length === 0) {
@@ -632,41 +835,54 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     default: period1.setFullYear(period1.getFullYear() - 1); interval = '1d';
   }
 
-  // Resolve to Yahoo symbol for chart
+  const fiveYearsAgo = new Date(now);
+  fiveYearsAgo.setFullYear(fiveYearsAgo.getFullYear() - 5);
+  const needSeparate5y = range !== '5y' && range !== '10y';
+
+  // Resolve to Yahoo symbol for chart (supports Stocks, ETFs, UCITS, Commodities =F, Crypto -USD, Indices/Bonds ^)
   const toYf = (s: string) => {
     if (s.startsWith('ETR:')) return `${s.slice(4)}.DE`;
     if (s.startsWith('EPA:')) return `${s.slice(4)}.PA`;
     if (s.startsWith('SWX:')) return `${s.slice(4)}.SW`;
     if (s.startsWith('STO:')) return `${s.slice(4)}.ST`;
+    if (s.includes('=') || s.startsWith('^') || s.includes('-')) return s;
     if (s.includes('.') && !/\.(DE|PA|L|SW|ST|AS|TO|T|HK|MI|MC|AX)$/.test(s)) return s.replace(/\./g, '-');
     return s;
   };
 
-  // Fetch Yahoo charts + TradingView fundamentals in parallel
+  // Fetch Yahoo charts + 5Y multi-period performance + quote in parallel
   const chartResults = await Promise.all(rawSymbols.map(async (sym) => {
     const yfSym = toYf(sym);
     try {
-      const [chartRes, quoteRes] = await Promise.all([
+      const [chartRes, hist5yRes, quoteRes] = await Promise.all([
         yahooFinance.chart(yfSym, { period1, period2: now, interval }).catch(() => null),
+        needSeparate5y
+          ? yahooFinance.chart(yfSym, { period1: fiveYearsAgo, period2: now, interval: '1wk' }).catch(() => null)
+          : Promise.resolve(null),
         yahooFinance.quote(yfSym).catch(() => null),
       ]);
-      const quotesArr = (chartRes?.quotes || []).filter((q: any) => q?.date && (typeof q.adjclose === 'number' || typeof q.close === 'number'));
-      const points = quotesArr.map((q: any) => ({
-        date: new Date(q.date).toISOString().slice(0, 10),
-        close: Number((q.adjclose ?? q.close).toFixed(4)),
-        rawClose: Number((q.close ?? q.adjclose).toFixed(4)),
-      }));
-      return { sym, yfSym, points, quote: quoteRes };
+      const parsePts = (resObj: any) =>
+        (resObj?.quotes || [])
+          .filter((q: any) => q?.date && (typeof q.adjclose === 'number' || typeof q.close === 'number') && (q.adjclose ?? q.close) > 0)
+          .map((q: any) => ({
+            date: new Date(q.date).toISOString().slice(0, 10),
+            close: Number((q.adjclose ?? q.close).toFixed(4)),
+            rawClose: Number((q.close ?? q.adjclose).toFixed(4)),
+          }));
+      const points = parsePts(chartRes);
+      const hist5y = needSeparate5y ? parsePts(hist5yRes) : points;
+      return { sym, yfSym, points, hist5y, quote: quoteRes };
     } catch {
-      return { sym, yfSym, points: [], quote: null };
+      return { sym, yfSym, points: [], hist5y: [], quote: null };
     }
   }));
 
-  // Also fetch TradingView fundamentals for comparison table
+  // Also fetch TradingView fundamentals for equity/ETF symbols
   const tvLookup = new Map<string, HubStockRow>();
   try {
     const tvTickers: string[] = [];
     for (const s of rawSymbols) {
+      if (s.includes('=') || s.startsWith('^') || /-USD$|-EUR$/.test(s)) continue;
       if (s.includes(':')) tvTickers.push(s);
       else if (!s.includes('.')) {
         tvTickers.push(`NASDAQ:${s}`, `NYSE:${s}`, `AMEX:${s}`);
@@ -677,18 +893,20 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
       else if (s.endsWith('.T')) tvTickers.push(`TSE:${s.slice(0, -2)}`);
       else tvTickers.push(`NYSE:${s}`, `NASDAQ:${s}`);
     }
-    const { data: tvData } = await tvScan('global', {
-      symbols: { tickers: tvTickers },
-      filter: [],
-      range: [0, 50],
-    });
-    for (const item of tvData) {
-      const row = parseTvRow(item, 'america');
-      if (row) {
-        const keyA = row.rawTicker.toUpperCase();
-        const keyB = row.symbol.toUpperCase();
-        if (!tvLookup.has(keyB)) tvLookup.set(keyB, row);
-        if (!tvLookup.has(keyA)) tvLookup.set(keyA, row);
+    if (tvTickers.length > 0) {
+      const { data: tvData } = await tvScan('global', {
+        symbols: { tickers: tvTickers },
+        filter: [],
+        range: [0, 50],
+      });
+      for (const item of tvData) {
+        const row = parseTvRow(item, 'america');
+        if (row) {
+          const keyA = row.rawTicker.toUpperCase();
+          const keyB = row.symbol.toUpperCase();
+          if (!tvLookup.has(keyB)) tvLookup.set(keyB, row);
+          if (!tvLookup.has(keyA)) tvLookup.set(keyA, row);
+        }
       }
     }
   } catch {}
@@ -732,21 +950,27 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     const plain = cr.sym.replace(/^(ETR|EPA|SWX|STO):/, '').replace(/\.(DE|PA|L|SW|ST|AS|TO|T|HK)$/, '');
     const tv = tvLookup.get(cr.sym) || tvLookup.get(plain);
     const q = cr.quote;
+    const assetClass = detectAssetClass(cr.sym, q);
     const isPence = q?.currency === 'GBp' || q?.currency === 'GBX';
     const pDiv = isPence ? 100 : 1;
-    const price = q?.regularMarketPrice != null ? Number((q.regularMarketPrice / pDiv).toFixed(2)) : (tv?.price ?? null);
+    const price = q?.regularMarketPrice != null ? Number((q.regularMarketPrice / pDiv).toFixed(2)) : (tv?.price ?? (cr.points.length > 0 ? Number(cr.points[cr.points.length - 1].rawClose.toFixed(2)) : null));
     const totalReturnRange =
       cr.points.length >= 2 && cr.points[0].close > 0
         ? Number((((cr.points[cr.points.length - 1].close - cr.points[0].close) / cr.points[0].close) * 100).toFixed(2))
         : null;
 
+    const perfSource = cr.hist5y.length >= 2 ? cr.hist5y : cr.points;
+    const risk = computeRiskStats(cr.points, interval);
+    const curatedMeta = CURATED_MULTI_ASSETS.find(a => a.symbol === cr.sym);
+
     return {
       symbol: cr.sym,
-      name: tv?.name || q?.longName || q?.shortName || cr.sym,
+      assetClass,
+      name: curatedMeta?.name || tv?.name || q?.longName || q?.shortName || cr.sym,
       exchange: tv?.exchange || q?.fullExchangeName || '',
       currency: isPence ? 'GBP' : (q?.currency || tv?.currency || 'USD'),
-      sector: tv?.sector || '—',
-      industry: tv?.industry || '—',
+      sector: tv?.sector || assetClass,
+      industry: tv?.industry || assetClass,
       price,
       changePct: q?.regularMarketChangePercent != null ? Number(q.regularMarketChangePercent.toFixed(2)) : (tv?.changePct ?? null),
       marketCap: q?.marketCap ?? tv?.marketCap ?? null,
@@ -766,16 +990,27 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
       roe: tv?.roe ?? null,
       debtToEquity: tv?.debtToEquity ?? null,
       revGrowth: tv?.revGrowth ?? null,
-      divYield: tv?.divYield ?? (typeof q?.trailingAnnualDividendYield === 'number' ? Number((q.trailingAnnualDividendYield * 100).toFixed(2)) : null),
+      divYield:
+        tv?.divYield ??
+        (typeof q?.trailingAnnualDividendYield === 'number' && q.trailingAnnualDividendYield > 0
+          ? Number((q.trailingAnnualDividendYield * 100).toFixed(2))
+          : typeof q?.dividendYield === 'number' && q.dividendYield > 0
+            ? Number(q.dividendYield.toFixed(2))
+            : null),
       dividend: tv?.dividend ?? (typeof q?.trailingAnnualDividendRate === 'number' ? Number(q.trailingAnnualDividendRate.toFixed(2)) : null),
       payoutRatio: tv?.payoutRatio ?? null,
-      perf1W: tv?.perf1W ?? null,
-      perf1M: tv?.perf1M ?? null,
-      perf6M: tv?.perf6M ?? null,
-      perfYtd: tv?.perfYtd ?? null,
-      perf1Y: tv?.perf1Y ?? null,
-      perf5Y: tv?.perf5Y ?? null,
+      perf1W: tv?.perf1W ?? computeReturnOverDays(cr.points.length >= 6 && interval === '1d' ? cr.points : perfSource, 7),
+      perf1M: tv?.perf1M ?? computeReturnOverDays(perfSource, 30),
+      perf6M: tv?.perf6M ?? computeReturnOverDays(perfSource, 182),
+      perfYtd: tv?.perfYtd ?? computeYtdReturn(perfSource),
+      perf1Y: tv?.perf1Y ?? computeReturnOverDays(perfSource, 365),
+      perf3Y: computeReturnOverDays(perfSource, 365 * 3),
+      perf5Y: tv?.perf5Y ?? computeReturnOverDays(perfSource, 365 * 5 - 10),
       rangeReturnPct: totalReturnRange,
+      cagrPct: risk.cagrPct,
+      volatilityPct: risk.volatilityPct,
+      maxDrawdownPct: risk.maxDrawdownPct,
+      sharpeRatio: risk.sharpeRatio,
       low52: q?.fiftyTwoWeekLow != null ? Number((q.fiftyTwoWeekLow / pDiv).toFixed(2)) : (tv?.low52 ?? null),
       high52: q?.fiftyTwoWeekHigh != null ? Number((q.fiftyTwoWeekHigh / pDiv).toFixed(2)) : (tv?.high52 ?? null),
       employees: tv?.employees ?? null,
@@ -789,6 +1024,50 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     chartSeries,
     fetchedAt: new Date().toISOString(),
   };
+  setCached(cacheKey, payload);
+  return res.json(payload);
+}
+
+async function handleSearchAssets(req: VercelRequest, res: VercelResponse, yahooFinance: any) {
+  const q = String(req.query.q || '').trim();
+  if (!q) {
+    return res.json({ results: CURATED_MULTI_ASSETS.slice(0, 12) });
+  }
+  const cacheKey = `search-assets:${q.toLowerCase()}`;
+  const cached = getCached(cacheKey, 5 * 60 * 1000);
+  if (cached) return res.json(cached);
+
+  const ql = q.toLowerCase();
+  const curatedMatches = CURATED_MULTI_ASSETS.filter(
+    a => a.symbol.toLowerCase().includes(ql) || a.name.toLowerCase().includes(ql) || a.keywords.toLowerCase().includes(ql)
+  ).map(a => ({
+    symbol: a.symbol,
+    name: a.name,
+    assetClass: a.assetClass,
+    exchange: a.assetClass,
+  }));
+
+  const seen = new Set(curatedMatches.map(m => m.symbol.toUpperCase()));
+  const yahooMatches: Array<{ symbol: string; name: string; assetClass: string; exchange: string }> = [];
+
+  try {
+    const searchRes = await yahooFinance.search(q, { quotesCount: 12, newsCount: 0 });
+    for (const item of searchRes?.quotes || []) {
+      const sym = String(item?.symbol || '').toUpperCase();
+      if (!sym || seen.has(sym)) continue;
+      const qt = String(item?.quoteType || '').toUpperCase();
+      if (!['EQUITY', 'ETF', 'CRYPTOCURRENCY', 'FUTURE', 'INDEX', 'MUTUALFUND'].includes(qt)) continue;
+      seen.add(sym);
+      yahooMatches.push({
+        symbol: sym,
+        name: String(item.shortname || item.longname || sym),
+        assetClass: detectAssetClass(sym, item),
+        exchange: String(item.exchDisp || item.exchange || ''),
+      });
+    }
+  } catch {}
+
+  const payload = { results: [...curatedMatches, ...yahooMatches].slice(0, 14) };
   setCached(cacheKey, payload);
   return res.json(payload);
 }
@@ -1348,6 +1627,7 @@ export async function handleStocksHubRequest(req: VercelRequest, res: VercelResp
   try {
     if (url.includes('/stocks-hub/screener')) return await handleScreener(req, res);
     if (url.includes('/stocks-hub/compare')) return await handleCompare(req, res, yahooFinance);
+    if (url.includes('/stocks-hub/search-assets')) return await handleSearchAssets(req, res, yahooFinance);
     if (url.includes('/stocks-hub/industries')) return await handleIndustries(req, res);
     if (url.includes('/stocks-hub/countries')) return await handleCountries(req, res);
     if (url.includes('/stocks-hub/exchanges')) return await handleExchanges(req, res);
