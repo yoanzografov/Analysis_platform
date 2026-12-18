@@ -37,7 +37,6 @@ export const STOCKS_HUB_NAV_ITEMS: Array<{
   { id: 'all', label: 'All Stocks', icon: Table2 },
   { id: 'exchanges', label: 'Stock Exchanges', icon: Building2 },
   { id: 'countries', label: 'By Country', icon: Globe },
-  { id: 'compare', label: 'Comparison Tool', icon: ArrowLeftRight },
   { id: 'earnings', label: 'Earnings Calendar', icon: Calendar },
   { id: 'releases', label: 'Earnings Releases', badge: 'SEC', icon: FileText },
   { id: 'industry', label: 'By Industry', icon: Layers },

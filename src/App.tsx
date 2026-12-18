@@ -38,6 +38,7 @@ const PercentCalculatorModal = lazy(() => import('./components/PercentCalculator
 import WelcomeQuoteModal from './components/WelcomeQuoteModal';
 const StockAnalysisExplorer = lazy(() => import('./components/StockAnalysisExplorer'));
 const StocksHubContainer = lazy(() => import('./components/stocks-hub/StocksHubContainer'));
+const StockComparisonView = lazy(() => import('./components/stocks-hub/StockComparisonView'));
 import type { StocksHubSubView } from './components/stocks-hub/types';
 import StockAnalysisSearchCombobox from './components/StockAnalysisSearchCombobox';
 import { calculateBuySellStatus, calculateSignalStatus, calculateDifference } from './utils/stockCalculations';
@@ -83,7 +84,8 @@ import {
   BarChart2,
   Flame,
   Search,
-  DollarSign
+  DollarSign,
+  ArrowLeftRight
 } from 'lucide-react';
 
 export default function App() {
@@ -261,20 +263,21 @@ export default function App() {
     return 'explorer';
   };
 
-  const getInitialTab = (): 'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other' => {
+  const getInitialTab = (): 'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other' => {
     const hash = window.location.hash.toLowerCase().replace('#', '').split('?')[0];
+    if (hash === 'compare' || hash === 'stocks/compare') return 'compare';
     if (hash.startsWith('stocks/')) return 'stocks';
-    if (hash === 'home' || hash === 'table' || hash === 'stocks' || hash === 'etf' || hash === 'alerts' || hash === 'portfolio' || hash === 'news' || hash === 'ai' || hash === 'other') return hash;
+    if (hash === 'home' || hash === 'table' || hash === 'stocks' || hash === 'etf' || hash === 'compare' || hash === 'alerts' || hash === 'portfolio' || hash === 'news' || hash === 'ai' || hash === 'other') return hash;
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab')?.toLowerCase();
-    if (tabParam === 'home' || tabParam === 'table' || tabParam === 'stocks' || tabParam === 'etf' || tabParam === 'alerts' || tabParam === 'portfolio' || tabParam === 'news' || tabParam === 'ai' || tabParam === 'other') return tabParam;
+    if (tabParam === 'home' || tabParam === 'table' || tabParam === 'stocks' || tabParam === 'etf' || tabParam === 'compare' || tabParam === 'alerts' || tabParam === 'portfolio' || tabParam === 'news' || tabParam === 'ai' || tabParam === 'other') return tabParam;
     return 'home';
   };
 
-  const [activeMainTab, setActiveMainTab] = useState<'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(getInitialTab);
+  const [activeMainTab, setActiveMainTab] = useState<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(getInitialTab);
   const [stocksSubView, setStocksSubView] = useState<StocksHubSubView>(getInitialStocksSubView);
   const [isStocksMenuOpen, setIsStocksMenuOpen] = useState<boolean>(() => getInitialTab() === 'stocks');
-  const activeMainTabRef = useRef<'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(activeMainTab);
+  const activeMainTabRef = useRef<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(activeMainTab);
   activeMainTabRef.current = activeMainTab;
 
   const [selectedStockForStocksTab, setSelectedStockForStocksTab] = useState<Stock | null>(null);
@@ -331,7 +334,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const switchTab = (tab: 'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other') => {
+  const switchTab = (tab: 'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other') => {
     setActiveMainTab(tab);
     activeMainTabRef.current = tab;
     if (tab === 'stocks') {
@@ -416,6 +419,9 @@ export default function App() {
           }
           setActiveMainTab('alerts');
           activeMainTabRef.current = 'alerts';
+        } else if (hash === 'compare' || hash === 'stocks/compare') {
+          setActiveMainTab('compare');
+          activeMainTabRef.current = 'compare';
         } else if (hash === 'stocks' || hash.startsWith('stocks/')) {
           setActiveMainTab('stocks');
           activeMainTabRef.current = 'stocks';
@@ -2371,7 +2377,6 @@ export default function App() {
                     { id: 'screener', label: 'Stock Screener' },
                     { id: 'exchanges', label: 'Stock Exchanges' },
                     { id: 'countries', label: 'By Country' },
-                    { id: 'compare', label: 'Comparison Tool' },
                     { id: 'earnings', label: 'Earnings Calendar' },
                     { id: 'releases', label: 'Earnings Releases', badge: 'SEC' },
                     { id: 'industry', label: 'By Industry' },
@@ -2425,6 +2430,27 @@ export default function App() {
               <div className="flex items-center gap-2.5 min-w-0">
                 <PieChart className={`w-4 h-4 shrink-0 ${activeMainTab === 'etf' ? 'text-white' : 'text-purple-400 group-hover:scale-110 transition-transform'}`} />
                 <span className="truncate">ETF</span>
+              </div>
+            </a>
+
+            {/* 4. COMPARISON TOOL (Multi-Asset: Stocks, ETF, Commodities, Crypto, Bonds) */}
+            <a
+              href="#compare"
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('compare');
+                setIsMobileNavOpen(false);
+              }}
+              className={`px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group ${
+                activeMainTab === 'compare'
+                  ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
+                  : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
+              }`}
+              title="Сравнение на Акции, ETF, Суровини, Крипто и Облигации"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ArrowLeftRight className={`w-4 h-4 shrink-0 ${activeMainTab === 'compare' ? 'text-white' : 'text-cyan-400 group-hover:scale-110 transition-transform'}`} />
+                <span className="truncate">COMPARISON TOOL</span>
               </div>
             </a>
 
@@ -2938,6 +2964,11 @@ export default function App() {
               switchTab('stocks');
             }}
           />
+        )}
+
+        {/* Comparison Tool Tab (Top-Level Multi-Asset Comparison) */}
+        {activeMainTab === 'compare' && (
+          <StockComparisonView onSelectSymbol={openSymbolInExplorer} />
         )}
 
         {/* Top Market Widgets: Top Gainer, Top Loser, Fear & Greed Index */}
