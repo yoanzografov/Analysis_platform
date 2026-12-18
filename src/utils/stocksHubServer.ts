@@ -976,14 +976,38 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
   const needDividends = metric === 'dividend_yield' || metric === 'dividends_ttm';
   const needFundamentals = FUNDAMENTAL_COMPARE_METRICS.has(metric);
 
-  // Resolve to Yahoo symbol for chart (supports Stocks, ETFs, UCITS, Commodities =F, Crypto -USD, Indices/Bonds ^)
+  // Resolve to Yahoo symbol for chart (supports Stocks, ETFs, UCITS, Commodities =F, Crypto -USD, Indices/Bonds ^, and EXCHANGE:TICKER)
   const toYf = (s: string) => {
-    if (s.startsWith('ETR:')) return `${s.slice(4)}.DE`;
-    if (s.startsWith('EPA:')) return `${s.slice(4)}.PA`;
-    if (s.startsWith('SWX:')) return `${s.slice(4)}.SW`;
-    if (s.startsWith('STO:')) return `${s.slice(4)}.ST`;
+    const prefixMap: Record<string, string> = {
+      'ETR:': '.DE',
+      'XETR:': '.DE',
+      'FRA:': '.F',
+      'EPA:': '.PA',
+      'SWX:': '.SW',
+      'STO:': '.ST',
+      'ASX:': '.AX',
+      'LON:': '.L',
+      'LSE:': '.L',
+      'AMS:': '.AS',
+      'TSX:': '.TO',
+      'TYO:': '.T',
+      'TSE:': '.T',
+      'HKG:': '.HK',
+      'HKEX:': '.HK',
+      'BIT:': '.MI',
+      'MIL:': '.MI',
+      'BME:': '.MC',
+      'NASDAQ:': '',
+      'NYSE:': '',
+      'AMEX:': '',
+    };
+    for (const [pref, suf] of Object.entries(prefixMap)) {
+      if (s.startsWith(pref)) {
+        return `${s.slice(pref.length).replace(/\.+$/, '')}${suf}`;
+      }
+    }
     if (s.includes('=') || s.startsWith('^') || s.includes('-')) return s;
-    if (s.includes('.') && !/\.(DE|PA|L|SW|ST|AS|TO|T|HK|MI|MC|AX)$/.test(s)) return s.replace(/\./g, '-');
+    if (s.includes('.') && !/\.(DE|PA|L|SW|ST|AS|TO|T|HK|MI|MC|AX|F)$/.test(s)) return s.replace(/\./g, '-');
     return s;
   };
 
