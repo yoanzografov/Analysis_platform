@@ -174,37 +174,9 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
         )}
       </div>
 
-      {/* Ticker Pill Bar + Multi-Asset Search + Quick-Add Categories */}
-      <div className="rounded-xl border border-border bg-card p-3.5 space-y-3">
+      {/* Multi-Asset Search (Left) + Active Asset Pills */}
+      <div className="rounded-xl border border-border bg-card p-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          {symbols.map((sym, idx) => {
-            const st = stocks.find(x => x.symbol === sym);
-            const meta = st?.assetClass ? ASSET_CLASS_META[st.assetClass as AssetClass] : null;
-            return (
-              <span
-                key={sym}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-black"
-                style={{
-                  borderColor: `${LINE_COLORS[idx % LINE_COLORS.length]}66`,
-                  backgroundColor: `${LINE_COLORS[idx % LINE_COLORS.length]}1a`,
-                  color: LINE_COLORS[idx % LINE_COLORS.length],
-                }}
-              >
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: LINE_COLORS[idx % LINE_COLORS.length] }} />
-                <span>{sym}</span>
-                {meta && <span className="text-[9px] opacity-80 font-sans uppercase">({meta.labelBg})</span>}
-                <button
-                  type="button"
-                  onClick={() => removeSymbol(sym)}
-                  className="hover:opacity-75 cursor-pointer"
-                  aria-label={`Премахни ${sym}`}
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            );
-          })}
-
           {symbols.length < 6 && (
             <div ref={searchWrapRef} className="relative">
               <form
@@ -265,6 +237,34 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
               )}
             </div>
           )}
+
+          {symbols.map((sym, idx) => {
+            const st = stocks.find(x => x.symbol === sym);
+            const meta = st?.assetClass ? ASSET_CLASS_META[st.assetClass as AssetClass] : null;
+            return (
+              <span
+                key={sym}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-black"
+                style={{
+                  borderColor: `${LINE_COLORS[idx % LINE_COLORS.length]}66`,
+                  backgroundColor: `${LINE_COLORS[idx % LINE_COLORS.length]}1a`,
+                  color: LINE_COLORS[idx % LINE_COLORS.length],
+                }}
+              >
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: LINE_COLORS[idx % LINE_COLORS.length] }} />
+                <span>{sym}</span>
+                {meta && <span className="text-[9px] opacity-80 font-sans uppercase">({meta.labelBg})</span>}
+                <button
+                  type="button"
+                  onClick={() => removeSymbol(sym)}
+                  className="hover:opacity-75 cursor-pointer"
+                  aria-label={`Премахни ${sym}`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            );
+          })}
         </div>
       </div>
 
