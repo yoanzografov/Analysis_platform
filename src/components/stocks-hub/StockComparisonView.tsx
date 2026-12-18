@@ -27,92 +27,6 @@ const ASSET_CLASS_META: Record<AssetClass, { labelBg: string; cls: string }> = {
   Index: { labelBg: 'Индекс', cls: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
 };
 
-const QUICK_ADD_CATEGORIES: Array<{
-  id: string;
-  label: string;
-  items: Array<{ symbol: string; label: string }>;
-}> = [
-  {
-    id: 'stocks',
-    label: 'Акции',
-    items: [
-      { symbol: 'NVDA', label: 'NVDA' },
-      { symbol: 'AAPL', label: 'AAPL' },
-      { symbol: 'MSFT', label: 'MSFT' },
-      { symbol: 'GOOGL', label: 'GOOGL' },
-      { symbol: 'AMZN', label: 'AMZN' },
-      { symbol: 'BRK.B', label: 'BRK.B' },
-      { symbol: 'ETR:SAP', label: 'SAP (DE)' },
-      { symbol: 'ASML', label: 'ASML' },
-    ],
-  },
-  {
-    id: 'etfs',
-    label: 'ETF',
-    items: [
-      { symbol: 'SPY', label: 'SPY (S&P 500)' },
-      { symbol: 'QQQ', label: 'QQQ (Nasdaq)' },
-      { symbol: 'VOO', label: 'VOO' },
-      { symbol: 'SCHD', label: 'SCHD (Div)' },
-      { symbol: 'SXR8.DE', label: 'SXR8.DE (EUR)' },
-      { symbol: 'VWCE.DE', label: 'VWCE.DE (World)' },
-      { symbol: 'IWDA.AS', label: 'IWDA.AS' },
-    ],
-  },
-  {
-    id: 'commodities',
-    label: 'Суровини',
-    items: [
-      { symbol: 'GC=F', label: 'Злато (GC=F)' },
-      { symbol: 'SI=F', label: 'Сребро (SI=F)' },
-      { symbol: 'CL=F', label: 'Петрол WTI (CL=F)' },
-      { symbol: 'BZ=F', label: 'Brent (BZ=F)' },
-      { symbol: 'HG=F', label: 'Мед (HG=F)' },
-      { symbol: 'NG=F', label: 'Природен газ (NG=F)' },
-      { symbol: 'GLD', label: 'GLD (Gold ETF)' },
-    ],
-  },
-  {
-    id: 'crypto',
-    label: 'Крипто',
-    items: [
-      { symbol: 'BTC-USD', label: 'Bitcoin (BTC)' },
-      { symbol: 'ETH-USD', label: 'Ethereum (ETH)' },
-      { symbol: 'SOL-USD', label: 'Solana (SOL)' },
-      { symbol: 'BNB-USD', label: 'BNB' },
-      { symbol: 'XRP-USD', label: 'XRP' },
-      { symbol: 'ADA-USD', label: 'Cardano (ADA)' },
-    ],
-  },
-  {
-    id: 'bonds',
-    label: 'Облигации',
-    items: [
-      { symbol: 'TLT', label: 'TLT (US 20Y+)' },
-      { symbol: 'IEF', label: 'IEF (US 7-10Y)' },
-      { symbol: 'SHY', label: 'SHY (US 1-3Y)' },
-      { symbol: 'BND', label: 'BND (Total Bond)' },
-      { symbol: 'AGG', label: 'AGG (US Agg)' },
-      { symbol: 'HYG', label: 'HYG (High Yield)' },
-      { symbol: 'LQD', label: 'LQD (Corp IG)' },
-      { symbol: 'TIP', label: 'TIP (TIPS)' },
-      { symbol: 'EUNA.DE', label: 'EUNA.DE (EUR Bond)' },
-      { symbol: '^TNX', label: 'US 10Y Yield' },
-    ],
-  },
-];
-
-const POPULAR_COMPARISONS: Array<{ label: string; symbols: string[] }> = [
-  { label: 'SPY vs Злато vs BTC vs Облигации (TLT)', symbols: ['SPY', 'GC=F', 'BTC-USD', 'TLT'] },
-  { label: 'All-Weather: SPY vs GC=F vs TLT', symbols: ['SPY', 'GC=F', 'TLT'] },
-  { label: 'NVDA vs SPY vs BTC-USD', symbols: ['NVDA', 'SPY', 'BTC-USD'] },
-  { label: 'EU Портфолио: SXR8 vs VWCE vs EUNA', symbols: ['SXR8.DE', 'VWCE.DE', 'EUNA.DE'] },
-  { label: 'Крипто vs Злато: BTC vs ETH vs GC=F', symbols: ['BTC-USD', 'ETH-USD', 'GC=F'] },
-  { label: 'Облигации: TLT vs BND vs HYG vs SPY', symbols: ['TLT', 'BND', 'HYG', 'SPY'] },
-  { label: 'Суровини: Злато vs Сребро vs Петрол', symbols: ['GC=F', 'SI=F', 'CL=F'] },
-  { label: 'AAPL vs NVDA', symbols: ['AAPL', 'NVDA'] },
-];
-
 type ChartMode = 'return' | '10k' | 'price';
 type CompareTab = 'overview' | 'risk' | 'performance' | 'valuation' | 'financials' | 'dividends';
 
@@ -132,7 +46,6 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
   const [tickerInput, setTickerInput] = useState('');
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [activeQuickCat, setActiveQuickCat] = useState<string>('commodities');
   const [range, setRange] = useState<'1m' | '3m' | '6m' | 'ytd' | '1y' | '3y' | '5y' | '10y'>('1y');
   const [chartMode, setChartMode] = useState<ChartMode>('return');
   const [tableTab, setTableTab] = useState<CompareTab>('overview');
@@ -216,8 +129,6 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
     '5Y': s.perf5Y ?? 0,
     color: LINE_COLORS[idx % LINE_COLORS.length],
   }));
-
-  const currentQuickCat = QUICK_ADD_CATEGORIES.find(c => c.id === activeQuickCat) || QUICK_ADD_CATEGORIES[0];
 
   const renderAssetBadge = (cls?: string) => {
     const key = (cls as AssetClass) || 'Stock';
@@ -354,63 +265,6 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
               )}
             </div>
           )}
-        </div>
-
-        {/* 5-Asset-Class Quick Add Picker */}
-        <div className="pt-2 border-t border-border/50 space-y-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-ink-faint mr-1">Бързо добавяне:</span>
-            {QUICK_ADD_CATEGORIES.map(cat => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setActiveQuickCat(cat.id)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
-                  activeQuickCat === cat.id
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-bg border border-border text-ink-muted hover:text-ink'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {currentQuickCat.items.map(it => {
-              const active = symbols.includes(it.symbol);
-              return (
-                <button
-                  key={it.symbol}
-                  type="button"
-                  disabled={!active && symbols.length >= 6}
-                  onClick={() => (active ? removeSymbol(it.symbol) : addSymbol(it.symbol))}
-                  className={`px-2.5 py-1 rounded-md border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 ${
-                    active
-                      ? 'border-indigo-500 bg-indigo-500/20 text-indigo-300'
-                      : 'border-border bg-bg hover:border-indigo-500/40 text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {active ? '✓ ' : '+ '}{it.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Popular Cross-Asset Presets */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-ink-faint mr-1">Готови сравнения:</span>
-          {POPULAR_COMPARISONS.map(preset => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => setSymbols(preset.symbols)}
-              className="px-2 py-0.5 rounded-md border border-border bg-bg hover:border-indigo-500/50 hover:text-indigo-400 text-[11px] font-bold text-ink-muted transition-colors cursor-pointer"
-            >
-              {preset.label}
-            </button>
-          ))}
         </div>
       </div>
 
