@@ -651,7 +651,7 @@ export default function App() {
   const eurUsdStock = useMemo(() => {
     return stocks.find(s => s.ticker === 'EURUSD=X' || s.ticker === 'EURUSD');
   }, [stocks]);
-  const eurUsdRate = eurUsdStock?.currentPrice || eurUsdStock?.priceOfCalc || 1.08;
+  const eurUsdRate = eurUsdStock?.currentPrice || eurUsdStock?.priceOfCalc || fxRates.EUR_USD || 1.08;
 
   const [portfolioPrices, setPortfolioPrices] = useState<Record<string, { currentPrice: number; dailyChangePct: number; companyName?: string; currency?: string }>>(() => {
     try {

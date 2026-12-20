@@ -48,7 +48,7 @@ export default function DataSourcesStatusPill({
       setData({
         overall: 'down',
         okCount: 0,
-        totalCount: 5,
+        totalCount: 8,
         checkedAt: new Date().toISOString(),
         sources: [],
       });
@@ -177,7 +177,7 @@ export default function DataSourcesStatusPill({
             </button>
           </div>
 
-          <div className="space-y-1.5 max-h-64 overflow-y-auto">
+          <div className="space-y-1.5 max-h-72 overflow-y-auto">
             {(data?.sources || []).map(src => {
               const Icon =
                 src.status === 'ok'

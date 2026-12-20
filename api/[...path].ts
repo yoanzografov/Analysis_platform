@@ -19,7 +19,8 @@ import {
   cleanTickerSymbol,
   resolveYahooSymbol,
   isEtpTrackerName,
-  crossValidateQuote
+  crossValidateQuote,
+  resolveConsensusPrice
 } from '../src/utils/quoteValidator.js';
 import { PLATFORM_KNOWLEDGE } from '../src/data/platformKnowledge.js';
 import {
@@ -47,6 +48,35 @@ const yahooTsCache = new Map<string, {
 const yahooProfileCache = new Map<string, { profile: any; summary?: any; ts: number }>();
 const quotesRamCache = new Map<string, { payload: any; ts: number }>();
 const detailsRamCache = new Map<string, { payload: any; ts: number }>();
+const finnhubQuoteRamCache = new Map<string, { c: number; dp?: number; d?: number; o?: number; h?: number; l?: number; pc?: number; ts: number }>();
+const FINNHUB_API_KEY = process.env.FINNHUB_API_KEY || "d9jqo91r01qr77bnqkc0d9jqo91r01qr77bnqkcg";
+
+/**
+ * Fetches official European Central Bank (ECB) daily reference FX rates (100% free, no API key).
+ * Base currency in ECB XML is EUR (1 EUR = rate[CCY]).
+ */
+async function fetchEcbReferenceRates(): Promise<{ asOfDate: string | null; eurRates: Record<string, number> } | null> {
+  return getCachedOrFetch("ecb_eurofxref_daily_v1", 15 * 60_000, async () => {
+    const r = await fetch("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml", {
+      headers: { "User-Agent": "RayVesCapital/1.0" },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!r.ok) return null;
+    const xml = await r.text();
+    const timeMatch = xml.match(/time=['"](\d{4}-\d{2}-\d{2})['"]/);
+    const eurRates: Record<string, number> = { EUR: 1, BGN: 1.95583 };
+    const cubeRegex = /currency=['"]([A-Z]{3})['"]\s+rate=['"]([0-9.]+)['"]/g;
+    let m: RegExpExecArray | null;
+    while ((m = cubeRegex.exec(xml)) !== null) {
+      const val = parseFloat(m[2]);
+      if (Number.isFinite(val) && val > 0) {
+        eurRates[m[1]] = val;
+      }
+    }
+    if (!eurRates.USD) return null;
+    return { asOfDate: timeMatch ? timeMatch[1] : null, eurRates };
+  });
+}
 
 const EXCHANGE_MAP: Record<string, string> = SHARED_EXCHANGE_MAP;
 const PLAIN_EUROPEAN_MAP: Record<string, string> = SHARED_PLAIN_EUROPEAN_MAP;
@@ -897,7 +927,7 @@ async function fetchTickerRssNews(ticker: string, companyName?: string): Promise
     { url: `https://seekingalpha.com/api/sa/combined/${encodeURIComponent(cleanTicker)}.xml`, src: "Seeking Alpha" }
   ];
 
-  const finnhubKey = process.env.FINNHUB_API_KEY;
+  const finnhubKey = FINNHUB_API_KEY;
   const fetchFinnhubCompanyNews = async (): Promise<any[]> => {
     if (!finnhubKey || !/^[A-Z]{1,5}$/.test(cleanTicker)) return [];
     try {
@@ -1589,6 +1619,94 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
     }
   }
 
+  if (url.includes("fx-rates")) {
+    const force = req.query.force === "1" || req.query.force === "true";
+    try {
+      const fxPayload = await getCachedOrFetch(
+        "live_fx_rates_ecb_yahoo_v1",
+        5 * 60_000,
+        async () => {
+          const [ecb, yfQuotes] = await Promise.all([
+            fetchEcbReferenceRates().catch(() => null),
+            yahooFinance
+              .quote([
+                "EURUSD=X", "USDCNY=X", "GBPUSD=X", "USDHKD=X", "USDJPY=X",
+                "USDCHF=X", "USDSEK=X", "USDDKK=X", "USDNOK=X", "USDCAD=X", "USDAUD=X", "USDPLN=X",
+              ])
+              .catch(() => [] as any[]),
+          ]);
+
+          const yfMap: Record<string, number> = {};
+          const qArr = Array.isArray(yfQuotes) ? yfQuotes : yfQuotes ? [yfQuotes] : [];
+          for (const q of qArr) {
+            if (q?.symbol && typeof q?.regularMarketPrice === "number" && q.regularMarketPrice > 0) {
+              yfMap[q.symbol] = q.regularMarketPrice;
+            }
+          }
+
+          const eurUsdEcb = ecb?.eurRates?.USD ?? null;
+          const ecbCross = (ccy: string): number | null => {
+            if (!eurUsdEcb || !ecb?.eurRates?.[ccy]) return null;
+            return ecb.eurRates[ccy] / eurUsdEcb; // 1 USD = X CCY
+          };
+          const gbpUsdEcb = eurUsdEcb && ecb?.eurRates?.GBP ? eurUsdEcb / ecb.eurRates.GBP : null;
+
+          const pairs: Array<{ key: string; yfSym: string; ecbVal: number | null; fallback: number }> = [
+            { key: "EUR_USD", yfSym: "EURUSD=X", ecbVal: eurUsdEcb, fallback: 1.08 },
+            { key: "USD_CNY", yfSym: "USDCNY=X", ecbVal: ecbCross("CNY"), fallback: 7.24 },
+            { key: "GBP_USD", yfSym: "GBPUSD=X", ecbVal: gbpUsdEcb, fallback: 1.27 },
+            { key: "USD_HKD", yfSym: "USDHKD=X", ecbVal: ecbCross("HKD"), fallback: 7.78 },
+            { key: "USD_JPY", yfSym: "USDJPY=X", ecbVal: ecbCross("JPY"), fallback: 154.5 },
+            { key: "USD_CHF", yfSym: "USDCHF=X", ecbVal: ecbCross("CHF"), fallback: 0.88 },
+            { key: "USD_SEK", yfSym: "USDSEK=X", ecbVal: ecbCross("SEK"), fallback: 10.6 },
+            { key: "USD_DKK", yfSym: "USDDKK=X", ecbVal: ecbCross("DKK"), fallback: 6.9 },
+            { key: "USD_NOK", yfSym: "USDNOK=X", ecbVal: ecbCross("NOK"), fallback: 10.8 },
+            { key: "USD_CAD", yfSym: "USDCAD=X", ecbVal: ecbCross("CAD"), fallback: 1.38 },
+            { key: "USD_AUD", yfSym: "USDAUD=X", ecbVal: ecbCross("AUD"), fallback: 1.52 },
+            { key: "USD_PLN", yfSym: "USDPLN=X", ecbVal: ecbCross("PLN"), fallback: 3.98 },
+          ];
+
+          const rates: Record<string, number> = {};
+          let verifiedPairs = 0;
+          for (const p of pairs) {
+            const yfVal = yfMap[p.yfSym] ?? null;
+            if (yfVal && p.ecbVal) {
+              const diffPct = (Math.abs(yfVal - p.ecbVal) / p.ecbVal) * 100;
+              // Guard against Yahoo FX glitches (>3% deviation from ECB official daily rate)
+              rates[p.key] = parseFloat((diffPct <= 3.0 ? yfVal : p.ecbVal).toFixed(5));
+              if (diffPct <= 3.0) verifiedPairs++;
+            } else if (yfVal) {
+              rates[p.key] = parseFloat(yfVal.toFixed(5));
+            } else if (p.ecbVal) {
+              rates[p.key] = parseFloat(p.ecbVal.toFixed(5));
+              verifiedPairs++;
+            } else {
+              rates[p.key] = p.fallback;
+            }
+          }
+
+          return {
+            rates,
+            source: ecb && Object.keys(yfMap).length > 0
+              ? "ECB (Официален курс) + Yahoo Finance Spot"
+              : ecb
+                ? "ECB (Европейска централна банка)"
+                : "Yahoo Finance Spot",
+            asOfDate: ecb?.asOfDate || new Date().toISOString().split("T")[0],
+            verifiedPairs,
+            totalPairs: pairs.length,
+            fetchedAt: new Date().toISOString(),
+          };
+        },
+        force
+      );
+      res.setHeader("Cache-Control", "public, max-age=120, s-maxage=300");
+      return res.json(fxPayload);
+    } catch (e: any) {
+      return res.status(500).json({ error: e?.message || "Failed to fetch FX rates" });
+    }
+  }
+
   if (url.includes("sources-health")) {
     const force = req.query.force === "1" || req.query.force === "true";
     try {
@@ -1623,28 +1741,26 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
       };
 
       const health = await getCachedOrFetch(
-        "sources_health_v1",
+        "sources_health_v2",
         60_000,
         async () => {
           const sources = await Promise.all([
-            checkSource("yahoo", "Yahoo Finance", "Котировки, графики, Earnings, Forward EPS", async () => {
+            checkSource("yahoo", "Yahoo Finance", "Котировки, графики, отчети, Forward EPS", async () => {
               const q: any = await yahooFinance.quote("AAPL");
               return {
                 ok: typeof q?.regularMarketPrice === "number",
                 detail: typeof q?.regularMarketPrice === "number" ? `AAPL $${q.regularMarketPrice}` : "Няма цена",
               };
             }),
-            checkSource("justetf", "justETF", "UCITS ETF TER, AUM, Holdings, Доходност", async () => {
-              const r = await fetch("https://www.justetf.com/api/etfs/IE00B5BMR087/quote?locale=en&currency=EUR", {
-                headers: { "User-Agent": "Mozilla/5.0" },
+            checkSource("sec_edgar", "SEC EDGAR", "Официални 10-K / 10-Q XBRL отчети", async () => {
+              const r = await fetch("https://data.sec.gov/submissions/CIK0000320193.json", {
+                headers: { "User-Agent": "BulgarianStockPlatform/1.0 (contact@analysis-platform.app)" },
                 signal: AbortSignal.timeout(4500),
               });
               if (!r.ok) return { ok: false, detail: `HTTP ${r.status}` };
-              const j: any = await r.json().catch(() => null);
-              const val = j?.latestQuote?.raw;
-              return { ok: typeof val === "number", detail: typeof val === "number" ? `SXR8 €${val}` : "Празен отговор" };
+              return { ok: true, detail: "SEC XBRL достъпен" };
             }),
-            checkSource("tv_scanner", "TradingView Scanner", "Live P/E, EPS, Market Cap", async () => {
+            checkSource("tv_scanner", "TradingView Scanner", "Live P/E, EPS, Market Cap, скрийнър", async () => {
               const r = await fetch("https://scanner.tradingview.com/america/scan", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -1655,6 +1771,33 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
               const j: any = await r.json().catch(() => null);
               const px = j?.data?.[0]?.d?.[0];
               return { ok: typeof px === "number", detail: typeof px === "number" ? `AAPL $${px}` : "Празен отговор" };
+            }),
+            checkSource("finnhub", "Finnhub", "US котировки, EPS изненади, консенсус, новини", async () => {
+              const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=AAPL&token=${FINNHUB_API_KEY}`, {
+                signal: AbortSignal.timeout(4500),
+              });
+              if (!r.ok) return { ok: false, detail: `HTTP ${r.status}` };
+              const j: any = await r.json().catch(() => null);
+              return {
+                ok: typeof j?.c === "number" && j.c > 0,
+                detail: typeof j?.c === "number" && j.c > 0 ? `AAPL $${j.c}` : "Празен отговор",
+              };
+            }),
+            checkSource("fred", "FRED (Federal Reserve)", "US10Y, Fed Funds, Moody's AAA, CPI инфлация", async () => {
+              const fredRes = await serverlessFredFetch("DGS10", 3);
+              const val = fredRes.values?.[0];
+              return {
+                ok: typeof val === "number" && Number.isFinite(val),
+                detail: typeof val === "number" && Number.isFinite(val) ? `US10Y ${val.toFixed(2)}%` : "Няма данни",
+              };
+            }),
+            checkSource("ecb", "ECB (Централна банка)", "Официални референтни валутни курсове (EUR FX)", async () => {
+              const ecb = await fetchEcbReferenceRates();
+              const eurUsd = ecb?.eurRates?.USD;
+              return {
+                ok: typeof eurUsd === "number" && eurUsd > 0,
+                detail: typeof eurUsd === "number" && eurUsd > 0 ? `EUR/USD ${eurUsd.toFixed(4)}` : "Няма курс",
+              };
             }),
             checkSource("tv_calendar", "TradingView Calendar", "Икономически календар (Actual / Forecast)", async () => {
               const now = new Date();
@@ -1674,13 +1817,15 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
               const count = j.result.length;
               return { ok: count > 0, detail: `${count} събития (7д)` };
             }),
-            checkSource("sec_edgar", "SEC EDGAR", "10-K / 10-Q финансови отчети", async () => {
-              const r = await fetch("https://data.sec.gov/submissions/CIK0000320193.json", {
-                headers: { "User-Agent": "BulgarianStockPlatform/1.0 (contact@analysis-platform.app)" },
+            checkSource("justetf", "justETF", "UCITS ETF TER, AUM, Holdings, Доходност", async () => {
+              const r = await fetch("https://www.justetf.com/api/etfs/IE00B5BMR087/quote?locale=en&currency=EUR", {
+                headers: { "User-Agent": "Mozilla/5.0" },
                 signal: AbortSignal.timeout(4500),
               });
               if (!r.ok) return { ok: false, detail: `HTTP ${r.status}` };
-              return { ok: true, detail: "SEC XBRL достъпен" };
+              const j: any = await r.json().catch(() => null);
+              const val = j?.latestQuote?.raw;
+              return { ok: typeof val === "number", detail: typeof val === "number" ? `SXR8 €${val}` : "Празен отговор" };
             }),
           ]);
 
@@ -1699,7 +1844,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
       );
       return res.json(health);
     } catch (e: any) {
-      return res.status(500).json({ overall: "down", okCount: 0, totalCount: 5, sources: [], error: e?.message });
+      return res.status(500).json({ overall: "down", okCount: 0, totalCount: 8, sources: [], error: e?.message });
     }
   }
 
@@ -5433,7 +5578,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
     let cleanTicker = parsed.cleanTicker;
     let market = parsed.market;
 
-    const finnhubKey = process.env.FINNHUB_API_KEY || "d9jqo91r01qr77bnqkc0d9jqo91r01qr77bnqkcg";
+    const finnhubKey = FINNHUB_API_KEY;
 
     try {
       // 1. TradingView scanner fundamentals
@@ -5707,26 +5852,39 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         })()
       ]);
 
-      // Compute core numbers with rock-solid fallbacks (prioritize real-time live quote)
+      // Compute core numbers with 3-Source Consensus Price Guard (Yahoo Finance + TradingView + Finnhub)
       const yfQPrice = typeof yfQuote?.regularMarketPrice === 'number' && yfQuote.regularMarketPrice > 0 ? yfQuote.regularMarketPrice : null;
       const yfQPrev = typeof yfQuote?.regularMarketPreviousClose === 'number' && yfQuote.regularMarketPreviousClose > 0 ? yfQuote.regularMarketPreviousClose : null;
       const yfQChangePct = typeof yfQuote?.regularMarketChangePercent === 'number' ? yfQuote.regularMarketChangePercent : null;
 
-      let currentPrice = (fhQuote?.c && fhQuote.c > 0)
-        ? fhQuote.c
-        : (yfQPrice ?? tv?.close ?? (fhMetrics?.['52WeekHigh'] && fhMetrics?.['52WeekLow'] ? (fhMetrics['52WeekHigh'] + fhMetrics['52WeekLow']) / 2 : 0));
+      const rawCurrencyHint = yfQuote?.currency || ((tv?.currency && tv.currency !== 'USD') ? tv.currency : undefined) || parsed.currency || fhProfile?.currency || 'USD';
+      const isPenceHint = rawCurrencyHint === 'GBp' || rawCurrencyHint === 'GBX';
+      const priceConsensus = resolveConsensusPrice({
+        yahoo: yfQPrice,
+        tradingView: typeof tv?.close === 'number' && tv.close > 0 ? tv.close : null,
+        finnhub: typeof fhQuote?.c === 'number' && fhQuote.c > 0 ? fhQuote.c : null,
+        isPenceCurrency: isPenceHint,
+      });
 
-      let prevClose = (fhQuote?.pc && fhQuote.pc > 0)
-        ? fhQuote.pc
-        : (yfQPrev ?? (tv?.change != null && currentPrice > 0 ? (currentPrice / (1 + (tv.change / 100))) : currentPrice));
+      let currentPrice = priceConsensus.price > 0
+        ? priceConsensus.price
+        : (fhMetrics?.['52WeekHigh'] && fhMetrics?.['52WeekLow'] ? (fhMetrics['52WeekHigh'] + fhMetrics['52WeekLow']) / 2 : 0);
 
-      let dailyChangePct = fhQuote?.dp != null
-        ? fhQuote.dp
-        : (yfQChangePct ?? tv?.change ?? (prevClose > 0 && currentPrice > 0 ? ((currentPrice - prevClose) / prevClose) * 100 : 0));
+      let prevClose = (yfQPrev && yfQPrev > 0)
+        ? yfQPrev
+        : (fhQuote?.pc && fhQuote.pc > 0)
+          ? fhQuote.pc
+          : (tv?.change != null && currentPrice > 0 ? (currentPrice / (1 + (tv.change / 100))) : currentPrice);
 
-      let dailyChangeAmount = fhQuote?.d != null
-        ? fhQuote.d
-        : ((tv?.change != null || yfQChangePct != null) ? (currentPrice - prevClose) : 0);
+      let dailyChangePct = yfQChangePct != null
+        ? yfQChangePct
+        : (fhQuote?.dp != null
+          ? fhQuote.dp
+          : (tv?.change ?? (prevClose > 0 && currentPrice > 0 ? ((currentPrice - prevClose) / prevClose) * 100 : 0)));
+
+      let dailyChangeAmount = (prevClose > 0 && currentPrice > 0)
+        ? (currentPrice - prevClose)
+        : (fhQuote?.d ?? 0);
 
       let dayOpen = (fhQuote?.o && fhQuote.o > 0) ? fhQuote.o : (tv?.open ?? yfQuote?.regularMarketOpen ?? prevClose);
       let dayHigh = (fhQuote?.h && fhQuote.h > 0) ? fhQuote.h : (tv?.high ?? yfQuote?.regularMarketDayHigh ?? currentPrice);
@@ -6379,7 +6537,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         isPenceQuote: isPenceCurrency,
       });
 
-      // Independent TTM cross-source verification + accounting sanity checks
+      // Independent TTM cross-source verification + accounting sanity checks (SEC EDGAR + Yahoo + TradingView + Finnhub)
       const ttmVerification = verifyTtmIntegrity({
         incomeStatement,
         balanceSheet,
@@ -6392,6 +6550,12 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           totalRevenue: tv.totalRevenue,
           netIncome: tv.netIncome,
           freeCashFlow: tv.freeCashFlow,
+        } : null,
+        finnhubReference: fhMetrics ? {
+          epsTTM: typeof fhMetrics.epsTTM === 'number' ? fhMetrics.epsTTM : null,
+          peTTM: typeof fhMetrics.peTTM === 'number' ? fhMetrics.peTTM : null,
+          psTTM: typeof fhMetrics.psTTM === 'number' ? fhMetrics.psTTM : null,
+          roeTTM: typeof fhMetrics.roeTTM === 'number' ? fhMetrics.roeTTM : null,
         } : null,
         marketCap: realMarketCap || mCap,
         finToTradeFx,
@@ -6406,13 +6570,15 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         dataSources: [
           yfQuote ? 'Yahoo Finance' : null,
           tv ? 'TradingView' : null,
+          (fhQuote?.c > 0 || fhMetrics || fhProfile) ? 'Finnhub' : null,
           (secLatestTtm || secLatestBs || (yfAnnual.length > 0 && !parsed.isEuropean)) ? 'SEC EDGAR' : null
         ].filter(Boolean),
-        priceVerified: Boolean(
-          yfQuote?.regularMarketPrice > 0 &&
-          tv?.close > 0 &&
-          Math.abs(currentPrice - (isPenceCurrency && tv.close > currentPrice * 20 ? tv.close / 100 : tv.close)) / Math.max(currentPrice, 0.01) <= 0.03
-        ),
+        priceVerified: priceConsensus.verified,
+        priceVerification: {
+          agreeingSources: priceConsensus.agreeingSources,
+          outlierSources: priceConsensus.outlierSources,
+          spreadPct: priceConsensus.spreadPct,
+        },
         ttmVerification,
         overview: {
           currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
@@ -6751,38 +6917,69 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       }));
     }
 
-    // --- Step 3: Finnhub real-time price override for plain US tickers ---
-    const finnhubKey = process.env.FINNHUB_API_KEY;
-    if (finnhubKey) {
+    // --- Step 3: Finnhub real-time cross-check (with 60s per-ticker RAM cache + rate-limit guard) ---
+    const finnhubQuotes: Record<string, { c: number; dp?: number }> = {};
+    if (FINNHUB_API_KEY) {
       const usStocks = tickers.filter(t => /^[A-Z]{1,5}$/.test(t));
-      await Promise.allSettled(usStocks.map(async (t) => {
+      const nowMs = Date.now();
+      const uncached: string[] = [];
+      for (const t of usStocks) {
+        const hit = finnhubQuoteRamCache.get(t);
+        if (hit && nowMs - hit.ts < 60_000) {
+          finnhubQuotes[t] = { c: hit.c, dp: hit.dp };
+        } else {
+          uncached.push(t);
+        }
+      }
+      // Cap live Finnhub calls per batch to 15 to respect free-tier 60 req/min limit smoothly
+      await Promise.allSettled(uncached.slice(0, 15).map(async (t) => {
         try {
-          const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=${t}&token=${finnhubKey}`);
+          const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=${t}&token=${FINNHUB_API_KEY}`, {
+            signal: AbortSignal.timeout(2500),
+          });
           if (!r.ok) return;
           const data = await r.json();
           if (data && typeof data.c === "number" && data.c > 0) {
-            if (!results[t]) results[t] = { currentPrice: 0, dailyChangePct: 0 };
-            results[t].currentPrice = parseFloat(data.c.toFixed(2));
-            if (typeof data.dp === "number") results[t].dailyChangePct = parseFloat(data.dp.toFixed(2));
+            finnhubQuoteRamCache.set(t, { c: data.c, dp: data.dp, d: data.d, o: data.o, h: data.h, l: data.l, pc: data.pc, ts: Date.now() });
+            finnhubQuotes[t] = { c: data.c, dp: data.dp };
           }
         } catch {}
       }));
     }
 
-    // --- Step 4: Cross-validate & enrich with TradingView Scanner (live P/E, EPS, Market Cap, price verification) ---
+    // --- Step 4: Cross-validate & enrich with TradingView Scanner + Finnhub 3-Source Consensus ---
     try {
       const tvData = await fetchTradingViewScanner(tickers);
       for (const t of tickers) {
         const upper = cleanTickerInput(t);
         const plain = upper.split('.')[0].split(':')[1] || upper.split('.')[0];
         const tv = tvData[upper] || tvData[t] || tvData[plain];
+        const fh = finnhubQuotes[t] || finnhubQuotes[plain];
         const validated = crossValidateQuote(results[t], tv, t);
         if (validated) {
+          if (fh && fh.c > 0) {
+            const consensus = resolveConsensusPrice({
+              yahoo: results[t]?.currentPrice ?? null,
+              tradingView: tv?.currentPrice ?? null,
+              finnhub: fh.c,
+              isPenceCurrency: validated.currency === 'GBP',
+            });
+            if (consensus.price > 0) {
+              validated.currentPrice = parseFloat(consensus.price.toFixed(2));
+              if (consensus.verified) validated.verified = true;
+            }
+          }
           results[t] = validated;
           const baseSym = t.split('.')[0].split(':')[1] || t.split('.')[0];
           if (!t.includes(':') && baseSym !== t && (!results[baseSym] || results[baseSym].currentPrice === validated.currentPrice)) {
             results[baseSym] = validated;
           }
+        } else if (fh && fh.c > 0) {
+          results[t] = {
+            currentPrice: parseFloat(fh.c.toFixed(2)),
+            dailyChangePct: typeof fh.dp === "number" ? parseFloat(fh.dp.toFixed(2)) : 0,
+            verified: false,
+          };
         }
       }
     } catch (e: any) {

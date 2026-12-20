@@ -12,6 +12,13 @@ export interface FxRates {
   USD_JPY: number; // 1 USD = X JPY (e.g. 154.5)
   USD_CHF?: number; // 1 USD = X CHF (e.g. 0.88)
   USD_SEK?: number; // 1 USD = X SEK (e.g. 10.6)
+  USD_DKK?: number; // 1 USD = X DKK (e.g. 6.9)
+  USD_NOK?: number; // 1 USD = X NOK (e.g. 10.8)
+  USD_CAD?: number; // 1 USD = X CAD (e.g. 1.38)
+  USD_AUD?: number; // 1 USD = X AUD (e.g. 1.52)
+  USD_PLN?: number; // 1 USD = X PLN (e.g. 3.98)
+  source?: string;
+  asOfDate?: string;
 }
 
 export const DEFAULT_FX_RATES: FxRates = {
@@ -22,15 +29,46 @@ export const DEFAULT_FX_RATES: FxRates = {
   USD_JPY: 154.5,
   USD_CHF: 0.88,
   USD_SEK: 10.6,
+  USD_DKK: 6.90,
+  USD_NOK: 10.80,
+  USD_CAD: 1.38,
+  USD_AUD: 1.52,
+  USD_PLN: 3.98,
 };
 
 let cachedLiveFxRates: FxRates = { ...DEFAULT_FX_RATES };
 
 /**
- * Fetch live FX rates from the API endpoint
+ * Fetch live FX rates from the cross-validated ECB + Yahoo Finance endpoint (/api/fx-rates),
+ * with automatic fallback to /api/stock-quotes if needed.
  */
 export async function fetchLiveFxRates(): Promise<FxRates> {
   try {
+    const fxRes = await fetch('/api/fx-rates', { cache: 'no-store' });
+    if (fxRes.ok) {
+      const fxData = await fxRes.json();
+      const r = fxData?.rates;
+      if (r && typeof r.EUR_USD === 'number' && r.EUR_USD > 0.5) {
+        cachedLiveFxRates = {
+          EUR_USD: r.EUR_USD,
+          USD_CNY: typeof r.USD_CNY === 'number' && r.USD_CNY > 4.0 ? r.USD_CNY : cachedLiveFxRates.USD_CNY,
+          GBP_USD: typeof r.GBP_USD === 'number' && r.GBP_USD > 0.7 ? r.GBP_USD : cachedLiveFxRates.GBP_USD,
+          USD_HKD: typeof r.USD_HKD === 'number' && r.USD_HKD > 5.0 ? r.USD_HKD : cachedLiveFxRates.USD_HKD,
+          USD_JPY: typeof r.USD_JPY === 'number' && r.USD_JPY > 80.0 ? r.USD_JPY : cachedLiveFxRates.USD_JPY,
+          USD_CHF: typeof r.USD_CHF === 'number' && r.USD_CHF > 0.5 ? r.USD_CHF : cachedLiveFxRates.USD_CHF,
+          USD_SEK: typeof r.USD_SEK === 'number' && r.USD_SEK > 5.0 ? r.USD_SEK : cachedLiveFxRates.USD_SEK,
+          USD_DKK: typeof r.USD_DKK === 'number' && r.USD_DKK > 4.0 ? r.USD_DKK : cachedLiveFxRates.USD_DKK,
+          USD_NOK: typeof r.USD_NOK === 'number' && r.USD_NOK > 5.0 ? r.USD_NOK : cachedLiveFxRates.USD_NOK,
+          USD_CAD: typeof r.USD_CAD === 'number' && r.USD_CAD > 0.8 ? r.USD_CAD : cachedLiveFxRates.USD_CAD,
+          USD_AUD: typeof r.USD_AUD === 'number' && r.USD_AUD > 0.8 ? r.USD_AUD : cachedLiveFxRates.USD_AUD,
+          USD_PLN: typeof r.USD_PLN === 'number' && r.USD_PLN > 2.0 ? r.USD_PLN : cachedLiveFxRates.USD_PLN,
+          source: fxData?.source || 'ECB + Yahoo Finance',
+          asOfDate: fxData?.asOfDate,
+        };
+        return cachedLiveFxRates;
+      }
+    }
+
     const res = await fetch('/api/stock-quotes?symbols=EURUSD=X,USDCNY=X,GBPUSD=X,USDHKD=X,USDJPY=X,USDCHF=X,USDSEK=X', { cache: 'no-store' });
     if (!res.ok) return cachedLiveFxRates;
     const data = await res.json();
@@ -45,6 +83,7 @@ export async function fetchLiveFxRates(): Promise<FxRates> {
     const usdSek = q['USDSEK=X']?.currentPrice;
 
     cachedLiveFxRates = {
+      ...cachedLiveFxRates,
       EUR_USD: typeof eurUsd === 'number' && eurUsd > 0.5 ? eurUsd : cachedLiveFxRates.EUR_USD,
       USD_CNY: typeof usdCny === 'number' && usdCny > 4.0 ? usdCny : cachedLiveFxRates.USD_CNY,
       GBP_USD: typeof gbpUsd === 'number' && gbpUsd > 0.7 ? gbpUsd : cachedLiveFxRates.GBP_USD,
@@ -213,6 +252,18 @@ export function convertCurrency(
     valInUsd = val / (rates.USD_CHF || 0.88);
   } else if (from === 'SEK') {
     valInUsd = val / (rates.USD_SEK || 10.6);
+  } else if (from === 'DKK') {
+    valInUsd = val / (rates.USD_DKK || 6.9);
+  } else if (from === 'NOK') {
+    valInUsd = val / (rates.USD_NOK || 10.8);
+  } else if (from === 'CAD') {
+    valInUsd = val / (rates.USD_CAD || 1.38);
+  } else if (from === 'AUD') {
+    valInUsd = val / (rates.USD_AUD || 1.52);
+  } else if (from === 'PLN') {
+    valInUsd = val / (rates.USD_PLN || 3.98);
+  } else if (from === 'BGN') {
+    valInUsd = (val / 1.95583) * rates.EUR_USD;
   }
 
   // 2. Convert USD to target currency

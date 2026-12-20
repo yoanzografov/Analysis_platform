@@ -451,7 +451,7 @@ export async function toolGetMarketBriefAndCalendar() {
 
   return getCachedOrFetch(cacheKey, 15 * 60_000, async () => {
     const finnhubKey = process.env.FINNHUB_API_KEY || 'd9jqo91r01qr77bnqkc0d9jqo91r01qr77bnqkcg';
-    const fredKey = process.env.FRED_API_KEY;
+    const fredKey = process.env.FRED_API_KEY || '3938201ae2a80f23c7e6985993840e4c';
 
     const macroTickers = ['^GSPC', '^IXIC', '^NDX', '^DJI', '^VIX', 'BZ=F', 'CL=F', '^TNX', 'GC=F'];
     const [quotesRes, fred10Y, marketNewsRes, ipoRes] = await Promise.all([

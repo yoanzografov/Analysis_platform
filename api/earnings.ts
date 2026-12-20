@@ -10,7 +10,10 @@ export default async function handler(req: any, res: any) {
       `AMEX:${cleanTicker}`
     ]));
 
-    const [yfSummary, tvRes] = await Promise.all([
+    const finnhubKey = process.env.FINNHUB_API_KEY || 'd9jqo91r01qr77bnqkc0d9jqo91r01qr77bnqkcg';
+    const isPlainUsTicker = /^[A-Z]{1,5}$/.test(cleanTicker);
+
+    const [yfSummary, tvRes, fhEarningsRes] = await Promise.all([
       (async () => {
         try {
           const yfMod: any = await import('yahoo-finance2');
@@ -46,55 +49,71 @@ export default async function handler(req: any, res: any) {
           ],
         }),
       }).catch(() => null),
+      isPlainUsTicker
+        ? fetch(`https://finnhub.io/api/v1/stock/earnings?symbol=${encodeURIComponent(cleanTicker)}&token=${finnhubKey}`, {
+            signal: AbortSignal.timeout(3500),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
     ]);
 
     const tvData = tvRes && tvRes.ok ? await tvRes.json().catch(() => null) : null;
     const matchedItem = tvData?.data?.find((item: any) => item && item.d && item.d.some((v: any) => v !== null));
     const row = matchedItem?.d || [];
+    const fhLatest = Array.isArray(fhEarningsRes) && fhEarningsRes.length > 0 ? fhEarningsRes[0] : null;
 
     const historyArr: any[] = Array.isArray(yfSummary?.earningsHistory?.history)
       ? yfSummary.earningsHistory.history
       : [];
     const latestHist = historyArr.length > 0 ? historyArr[historyArr.length - 1] : null;
 
-    if (!latestHist && !matchedItem) {
+    if (!latestHist && !matchedItem && !fhLatest) {
       return res.status(404).json({ error: 'Ticker data not found' });
     }
 
     const reportedEpsVal =
       typeof latestHist?.epsActual === 'number'
         ? latestHist.epsActual
-        : typeof row[1] === 'number'
-          ? row[1]
-          : null;
+        : typeof fhLatest?.actual === 'number'
+          ? fhLatest.actual
+          : typeof row[1] === 'number'
+            ? row[1]
+            : null;
 
     // IMPORTANT: Never compare reported FQ EPS against next_fq forecast.
-    // Use Yahoo Finance earningsHistory.epsEstimate for the SAME reported quarter,
+    // Use Yahoo Finance earningsHistory.epsEstimate or Finnhub earnings.estimate for the SAME reported quarter,
     // or back-calculate from TradingView's actual surprise if present.
     const estimateEpsVal =
       typeof latestHist?.epsEstimate === 'number'
         ? latestHist.epsEstimate
-        : typeof row[1] === 'number' && typeof row[3] === 'number'
-          ? row[1] - row[3]
-          : null;
+        : typeof fhLatest?.estimate === 'number'
+          ? fhLatest.estimate
+          : typeof row[1] === 'number' && typeof row[3] === 'number'
+            ? row[1] - row[3]
+            : null;
 
     const surpriseEpsVal =
       typeof latestHist?.epsDifference === 'number'
         ? latestHist.epsDifference
-        : typeof row[3] === 'number'
-          ? row[3]
-          : reportedEpsVal !== null && estimateEpsVal !== null
-            ? reportedEpsVal - estimateEpsVal
-            : null;
+        : typeof fhLatest?.surprise === 'number'
+          ? fhLatest.surprise
+          : typeof row[3] === 'number'
+            ? row[3]
+            : reportedEpsVal !== null && estimateEpsVal !== null
+              ? reportedEpsVal - estimateEpsVal
+              : null;
 
     const surpriseEpsPctVal =
       typeof latestHist?.surprisePercent === 'number'
         ? latestHist.surprisePercent * 100
-        : typeof row[4] === 'number'
-          ? row[4]
-          : surpriseEpsVal !== null && estimateEpsVal !== null && estimateEpsVal !== 0
-            ? (surpriseEpsVal / Math.abs(estimateEpsVal)) * 100
-            : null;
+        : typeof fhLatest?.surprisePercent === 'number'
+          ? fhLatest.surprisePercent
+          : typeof row[4] === 'number'
+            ? row[4]
+            : surpriseEpsVal !== null && estimateEpsVal !== null && estimateEpsVal !== 0
+              ? (surpriseEpsVal / Math.abs(estimateEpsVal)) * 100
+              : null;
 
     const reportedRevVal = typeof row[5] === 'number' ? row[5] : null;
     const surpriseRevVal = typeof row[7] === 'number' ? row[7] : null;
@@ -122,6 +141,14 @@ export default async function handler(req: any, res: any) {
     }
     if (latestHist?.quarter) {
       const qd = new Date(latestHist.quarter);
+      if (!isNaN(qd.getTime())) {
+        periodEndingStr = qd.toLocaleDateString('en-US', {
+          month: 'short',
+          year: '2-digit',
+        });
+      }
+    } else if (fhLatest?.period) {
+      const qd = new Date(fhLatest.period);
       if (!isNaN(qd.getTime())) {
         periodEndingStr = qd.toLocaleDateString('en-US', {
           month: 'short',
@@ -163,6 +190,12 @@ export default async function handler(req: any, res: any) {
 
     const aiSummaryText = `${cleanTicker} (${periodEndingStr}): ${epsBeatText}${reportedRevVal !== null ? `, Приходи: ${reportedRevStr}` : ''}.`;
 
+    const sources = [
+      latestHist ? 'Yahoo Finance' : null,
+      fhLatest ? 'Finnhub' : null,
+      matchedItem ? 'TradingView' : null,
+    ].filter(Boolean);
+
     return res.status(200).json({
       ticker: cleanTicker,
       dateStr,
@@ -178,6 +211,7 @@ export default async function handler(req: any, res: any) {
       surpriseRev: surpriseRevStr,
       surpriseRevPct: surpriseRevPctStr,
       aiSummary: aiSummaryText,
+      sources,
     });
   } catch (error: any) {
     console.error('Earnings API error:', error);

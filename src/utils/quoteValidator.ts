@@ -209,3 +209,104 @@ export function crossValidateQuote(
 
   return merged.currentPrice > 0 ? merged : undefined;
 }
+
+export interface ConsensusPriceInput {
+  yahoo?: number | null;
+  tradingView?: number | null;
+  finnhub?: number | null;
+  isPenceCurrency?: boolean;
+}
+
+export interface ConsensusPriceResult {
+  price: number;
+  verified: boolean;
+  agreeingSources: string[];
+  outlierSources: string[];
+  spreadPct: number;
+}
+
+/**
+ * 3-Source Consensus Price Guard (Yahoo Finance + TradingView + Finnhub).
+ * Prevents any single stale, halted, or malformed feed from distorting prices:
+ * - Normalizes GBp/GBX 100x pence mismatches automatically.
+ * - With 3 valid prices: takes the median (if 2 agree within 2% and the 3rd deviates >3%, rejects the outlier).
+ * - With 2 valid prices: verifies agreement within 2.5% and prefers Yahoo/Finnhub real-time price.
+ */
+export function resolveConsensusPrice(input: ConsensusPriceInput): ConsensusPriceResult {
+  const rawEntries: Array<{ source: string; value: number }> = [];
+  if (typeof input.yahoo === 'number' && Number.isFinite(input.yahoo) && input.yahoo > 0) {
+    rawEntries.push({ source: 'Yahoo Finance', value: input.yahoo });
+  }
+  if (typeof input.tradingView === 'number' && Number.isFinite(input.tradingView) && input.tradingView > 0) {
+    rawEntries.push({ source: 'TradingView', value: input.tradingView });
+  }
+  if (typeof input.finnhub === 'number' && Number.isFinite(input.finnhub) && input.finnhub > 0) {
+    rawEntries.push({ source: 'Finnhub', value: input.finnhub });
+  }
+
+  if (rawEntries.length === 0) {
+    return { price: 0, verified: false, agreeingSources: [], outlierSources: [], spreadPct: 0 };
+  }
+
+  // Normalize potential 100x GBp/GBX scale mismatches against Yahoo when pence currency is detected
+  const anchor = rawEntries[0].value;
+  const entries = rawEntries.map((e) => {
+    if (input.isPenceCurrency && e.value > 0 && anchor > 0) {
+      const ratio = e.value / anchor;
+      if (ratio > 80 && ratio < 125) return { ...e, value: e.value / 100 };
+      if (ratio > 0.008 && ratio < 0.0125) return { ...e, value: e.value * 100 };
+    }
+    return e;
+  });
+
+  if (entries.length === 1) {
+    return {
+      price: entries[0].value,
+      verified: false,
+      agreeingSources: [entries[0].source],
+      outlierSources: [],
+      spreadPct: 0,
+    };
+  }
+
+  if (entries.length === 2) {
+    const [a, b] = entries;
+    const avg = (a.value + b.value) / 2;
+    const spreadPct = (Math.abs(a.value - b.value) / Math.max(avg, 0.0001)) * 100;
+    const verified = spreadPct <= 2.5;
+    // Prefer Finnhub or Yahoo live quote when agreeing; prefer Yahoo if diverging
+    const finnhubEntry = entries.find((e) => e.source === 'Finnhub');
+    const yahooEntry = entries.find((e) => e.source === 'Yahoo Finance');
+    const chosen = verified ? (yahooEntry?.value ?? finnhubEntry?.value ?? a.value) : (yahooEntry?.value ?? a.value);
+    return {
+      price: chosen,
+      verified,
+      agreeingSources: verified ? [a.source, b.source] : [a.source],
+      outlierSources: verified ? [] : [b.source],
+      spreadPct: parseFloat(spreadPct.toFixed(2)),
+    };
+  }
+
+  // 3 sources: check pairwise agreement and use median to eliminate single-source glitches
+  const sorted = [...entries].sort((x, y) => x.value - y.value);
+  const median = sorted[1].value;
+  const agreeing: string[] = [];
+  const outliers: string[] = [];
+  for (const e of entries) {
+    const diffPct = (Math.abs(e.value - median) / Math.max(median, 0.0001)) * 100;
+    if (diffPct <= 2.5) {
+      agreeing.push(e.source);
+    } else {
+      outliers.push(e.source);
+    }
+  }
+
+  const maxSpread = ((sorted[2].value - sorted[0].value) / Math.max(median, 0.0001)) * 100;
+  return {
+    price: median,
+    verified: agreeing.length >= 2,
+    agreeingSources: agreeing,
+    outlierSources: outliers,
+    spreadPct: parseFloat(maxSpread.toFixed(2)),
+  };
+}

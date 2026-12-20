@@ -43,6 +43,12 @@ export function verifyTtmIntegrity(params: {
     netIncome?: number | null;
     freeCashFlow?: number | null;
   } | null;
+  finnhubReference?: {
+    epsTTM?: number | null;
+    peTTM?: number | null;
+    psTTM?: number | null;
+    roeTTM?: number | null;
+  } | null;
   marketCap?: number | null;
   finToTradeFx?: number;
 }): TtmVerificationResult {
@@ -55,6 +61,7 @@ export function verifyTtmIntegrity(params: {
     secTtmUpgraded = false,
     secBsUpgraded = false,
     tvReference,
+    finnhubReference,
     marketCap,
     finToTradeFx = 1,
   } = params;
@@ -235,27 +242,67 @@ export function verifyTtmIntegrity(params: {
     }
   }
 
+  // Independent 3rd/4th source check via Finnhub (US stocks EPS TTM / P/S / ROE sanity)
+  let finnhubMatchedCount = 0;
+  if (finnhubReference) {
+    const epsDiluted = getFirstPeriodVal(incomeStatement, 'eps_diluted');
+    if (
+      typeof finnhubReference.epsTTM === 'number' &&
+      Number.isFinite(finnhubReference.epsTTM) &&
+      epsDiluted !== null
+    ) {
+      if (!checkedMetrics.includes('EPS (TTM)')) checkedMetrics.push('EPS (TTM)');
+      if (approxMatch(epsDiluted, finnhubReference.epsTTM, 5.0)) {
+        if (!verifiedMetrics.includes('EPS (TTM)')) verifiedMetrics.push('EPS (TTM)');
+        finnhubMatchedCount++;
+      }
+    }
+    if (
+      typeof finnhubReference.psTTM === 'number' &&
+      Number.isFinite(finnhubReference.psTTM) &&
+      finnhubReference.psTTM > 0 &&
+      marketCap != null &&
+      marketCap > 0 &&
+      rev != null &&
+      rev > 0
+    ) {
+      const oursPs = marketCap / rev;
+      if (!checkedMetrics.includes('P/S (TTM)')) checkedMetrics.push('P/S (TTM)');
+      if (approxMatch(oursPs, finnhubReference.psTTM, 6.0)) {
+        if (!verifiedMetrics.includes('P/S (TTM)')) verifiedMetrics.push('P/S (TTM)');
+        finnhubMatchedCount++;
+      }
+    }
+    if (finnhubMatchedCount > 0 && !sources.includes('Finnhub')) {
+      sources.push('Finnhub');
+    }
+  }
+
   let status: TtmVerificationResult['status'] = 'single_source';
   let label = 'TTM · Yahoo Finance';
   const usedSec = secMatchedCount > 0 || secTtmUpgraded || secBsUpgraded;
   const usedTv = tvMatchedCount > 0;
+  const usedFh = finnhubMatchedCount > 0;
+
+  const sourceSummary = [
+    usedSec ? 'SEC' : null,
+    'Yahoo',
+    usedTv ? 'TV' : null,
+    usedFh ? 'Finnhub' : null,
+  ].filter(Boolean).join(' + ');
 
   if (failedInvariants.length > 0) {
     status = 'warning';
     label = `TTM · ${invariantsPassed}/${invariantsTotal} проверки`;
   } else if (secTtmUpgraded || secBsUpgraded) {
     status = 'sec_primary';
-    label = 'TTM Проверено (SEC 10-Q + Yahoo)';
+    label = usedFh ? 'TTM Проверено (SEC 10-Q + Yahoo + Finnhub)' : 'TTM Проверено (SEC 10-Q + Yahoo)';
   } else if (verifiedMetrics.length >= 2) {
     status = 'verified';
-    label = usedSec && !usedTv
-      ? 'TTM Проверено (SEC + Yahoo)'
-      : 'TTM Проверено (Yahoo + TV)';
+    label = `TTM Проверено (${sourceSummary})`;
   } else if (verifiedMetrics.length === 1 && checkedMetrics.length === 1) {
     status = 'verified';
-    label = usedSec && !usedTv
-      ? 'TTM Проверено (SEC + Yahoo)'
-      : 'TTM Проверено (Yahoo + TV)';
+    label = `TTM Проверено (${sourceSummary})`;
   }
 
   return {
