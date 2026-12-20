@@ -1705,38 +1705,59 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
 
   if (url.includes("economic-calendar")) {
     try {
-      const data = await getCachedOrFetch("economic_calendar_tv_v2", 5 * 60_000, async () => {
+      const force = url.includes("force=1");
+      const data = await getCachedOrFetch("economic_calendar_tv_v3", 3 * 60_000, async () => {
+        const PREFIX_UNITS = new Set(["$", "€", "£", "¥", "A$", "C$", "NZ$"]);
         const formatVal = (val: unknown, unit?: string, scale?: string): string => {
           if (val === null || val === undefined || val === "") return "";
-          const numStr = typeof val === "number" ? String(val) : String(val).trim();
-          if (!numStr) return "";
+          const num = typeof val === "number" ? val : Number(String(val).trim());
+          const rawStr = typeof val === "number" ? String(val) : String(val).trim();
+          if (!rawStr) return "";
+          const isNeg = Number.isFinite(num) ? num < 0 : rawStr.startsWith("-");
+          const absStr = isNeg && rawStr.startsWith("-") ? rawStr.slice(1) : rawStr;
+          const sign = isNeg ? "-" : "";
           const s = scale ? String(scale).trim() : "";
           const u = unit ? String(unit).trim() : "";
-          if (u === "%") return `${numStr}${s}%`;
-          if (u && u.length <= 4 && u !== "Index") return `${numStr}${s} ${u}`.trim();
-          return `${numStr}${s}`;
+          if (u === "%") return `${sign}${absStr}${s}%`;
+          if (PREFIX_UNITS.has(u)) return `${sign}${u}${absStr}${s}`;
+          if (u && u.length <= 5 && u !== "Index") return `${sign}${absStr}${s} ${u}`.trim();
+          return `${sign}${absStr}${s}`;
+        };
+
+        const toRawNum = (raw: unknown, fallback: unknown): number | null => {
+          if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+          if (typeof fallback === "number" && Number.isFinite(fallback)) return fallback;
+          return null;
         };
 
         const countryToCurrency: Record<string, string> = {
           US: "USD", EU: "EUR", DE: "EUR", FR: "EUR", IT: "EUR", ES: "EUR",
           GB: "GBP", JP: "JPY", CN: "CNY", CA: "CAD", AU: "AUD", NZ: "NZD",
-          CH: "CHF", BG: "BGN",
+          CH: "CHF", BG: "EUR",
         };
 
         let events: Array<{
           title: string;
           country: string;
+          countryCode: string;
           date: string;
           impact: string;
           actual: string;
           forecast: string;
           previous: string;
+          actualRaw: number | null;
+          forecastRaw: number | null;
+          previousRaw: number | null;
+          period: string;
+          source: string;
         }> = [];
 
         try {
+          // Cover full current ISO week (Mon-Sun) minus 1 day buffer through end of next week + 1 day buffer
           const now = new Date();
-          const fromDate = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
-          const toDate = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+          const dayOfWeek = (now.getUTCDay() + 6) % 7; // Mon=0..Sun=6
+          const fromDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - dayOfWeek - 1, 0, 0, 0));
+          const toDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - dayOfWeek + 15, 23, 59, 59));
           const tvUrl = `https://economic-calendar.tradingview.com/events?from=${encodeURIComponent(fromDate.toISOString())}&to=${encodeURIComponent(toDate.toISOString())}&countries=US,EU,DE,FR,IT,ES,GB,JP,CN,CA,AU,NZ,CH,BG`;
           const tvRes = await fetch(tvUrl, {
             headers: {
@@ -1744,35 +1765,53 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
               "Referer": "https://www.tradingview.com/",
               "User-Agent": "Mozilla/5.0",
             },
-            signal: AbortSignal.timeout(7000),
+            signal: AbortSignal.timeout(8000),
           });
           if (tvRes.ok) {
             const tvJson = await tvRes.json();
             const rows = Array.isArray(tvJson?.result) ? tvJson.result : [];
-            const seen = new Set<string>();
-            events = rows
-              .filter((ev: any) => {
-                if (!ev?.title || !ev?.date) return false;
-                const ccy = String(ev.currency || countryToCurrency[String(ev.country || "").toUpperCase()] || ev.country || "").toUpperCase();
-                const key = `${ev.date}|${ccy}|${ev.title}`;
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-              })
-              .map((ev: any) => {
-                const ccy = String(ev.currency || countryToCurrency[String(ev.country || "").toUpperCase()] || ev.country || "").toUpperCase();
+            // Deduplicate per (date, countryCode, title) — never collapse DE/FR/IT/ES/EU together!
+            // When TradingView returns two provider feeds for the same country/event, keep the richer row.
+            const bestByKey = new Map<string, { ev: any; score: number }>();
+            for (const ev of rows) {
+              if (!ev?.title || !ev?.date) continue;
+              const countryCode = String(ev.country || "").toUpperCase();
+              const normTitle = String(ev.title).trim().toLowerCase();
+              const key = `${ev.date}|${countryCode}|${normTitle}`;
+              const score =
+                (ev.actual !== null && ev.actual !== undefined ? 4 : 0) +
+                (ev.forecast !== null && ev.forecast !== undefined ? 3 : 0) +
+                (ev.previous !== null && ev.previous !== undefined ? 2 : 0) +
+                (ev.importance === 1 ? 2 : ev.importance === 0 ? 1 : 0) +
+                (ev.source ? 1 : 0);
+              const prev = bestByKey.get(key);
+              if (!prev || score > prev.score) {
+                bestByKey.set(key, { ev, score });
+              }
+            }
+            events = Array.from(bestByKey.values())
+              .map(({ ev }) => {
+                const countryCode = String(ev.country || "").toUpperCase();
+                const ccy = String(ev.currency || countryToCurrency[countryCode] || countryCode || "").toUpperCase();
                 const impact = ev.importance === 1 ? "High" : ev.importance === 0 ? "Medium" : "Low";
+                const rawPeriod = String(ev.referencePeriod || ev.period || "").replace(/\.\s+/g, " ").trim();
                 return {
-                  title: String(ev.title),
+                  title: String(ev.title).trim(),
                   country: ccy,
+                  countryCode,
                   date: String(ev.date),
                   impact,
                   actual: formatVal(ev.actual, ev.unit, ev.scale),
                   forecast: formatVal(ev.forecast, ev.unit, ev.scale),
                   previous: formatVal(ev.previous, ev.unit, ev.scale),
+                  actualRaw: toRawNum(ev.actualRaw, ev.actual),
+                  forecastRaw: toRawNum(ev.forecastRaw, ev.forecast),
+                  previousRaw: toRawNum(ev.previousRaw, ev.previous),
+                  period: rawPeriod,
+                  source: ev.source ? String(ev.source).trim() : "",
                 };
               })
-              .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+              .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           }
         } catch {
           // Fall back to ForexFactory below
@@ -1799,13 +1838,19 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
               .map((ev: any) => ({
                 title: String(ev.title),
                 country: String(ev.country || "").toUpperCase(),
+                countryCode: "",
                 date: String(ev.date),
                 impact: String(ev.impact || "Low"),
                 actual: ev.actual != null ? String(ev.actual) : "",
                 forecast: ev.forecast != null ? String(ev.forecast) : "",
                 previous: ev.previous != null ? String(ev.previous) : "",
+                actualRaw: null,
+                forecastRaw: null,
+                previousRaw: null,
+                period: "",
+                source: "ForexFactory",
               }))
-              .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+              .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           }
         }
 
@@ -1814,7 +1859,7 @@ LIVE DATA: ${JSON.stringify({ macro: macroData.macro, topNews: macroData.topMark
         }
 
         return { events, fallbackUsed, updatedAt: new Date().toISOString() };
-      }, false);
+      }, force);
       return res.json(data);
     } catch (e: any) {
       return res.status(500).json({ error: e?.message || "Failed to fetch economic calendar", events: [] });

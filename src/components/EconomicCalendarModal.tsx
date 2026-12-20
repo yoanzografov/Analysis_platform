@@ -4,11 +4,17 @@ import { Calendar, X, RefreshCw, Filter, Clock, Flame, Search } from 'lucide-rea
 interface CalendarEvent {
   title: string;
   country: string;
+  countryCode?: string;
   date: string;
   impact: 'High' | 'Medium' | 'Low' | 'Holiday' | string;
   actual: string;
   forecast: string;
   previous: string;
+  actualRaw?: number | null;
+  forecastRaw?: number | null;
+  previousRaw?: number | null;
+  period?: string;
+  source?: string;
 }
 
 interface Props {
@@ -29,15 +35,58 @@ const CURRENCY_FLAGS: Record<string, string> = {
   CAD: '🇨🇦',
   AUD: '🇦🇺',
   NZD: '🇳🇿',
+  BGN: '🇧🇬',
+};
+
+const COUNTRY_CODE_FLAGS: Record<string, string> = {
+  US: '🇺🇸',
+  EU: '🇪🇺',
+  DE: '🇩🇪',
+  FR: '🇫🇷',
+  IT: '🇮🇹',
+  ES: '🇪🇸',
+  GB: '🇬🇧',
+  JP: '🇯🇵',
+  CH: '🇨🇭',
+  CN: '🇨🇳',
+  CA: '🇨🇦',
+  AU: '🇦🇺',
+  NZ: '🇳🇿',
+  BG: '🇧🇬',
+};
+
+const COUNTRY_CODE_NAMES: Record<string, string> = {
+  DE: 'Германия',
+  FR: 'Франция',
+  IT: 'Италия',
+  ES: 'Испания',
+  EU: 'Еврозона',
+  BG: 'България',
 };
 
 const POPULAR_CURRENCIES = ['ALL', 'USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CNY', 'CAD', 'AUD'];
 
-function parseNumericVal(s: string): number | null {
+const INVERSE_INDICATOR_RX = /\b(unemployment|jobless|continuing claims|initial claims|claimant count|bankruptc)/i;
+
+function parseScaledVal(s: string): number | null {
   if (!s) return null;
-  const cleaned = s.replace(/[^0-9.-]/g, '');
-  const n = parseFloat(cleaned);
-  return Number.isFinite(n) ? n : null;
+  const m = s.match(/-?\d+(?:[.,]\d+)?/);
+  if (!m) return null;
+  const n = parseFloat(m[0].replace(',', '.'));
+  if (!Number.isFinite(n)) return null;
+  const after = s.slice((m.index || 0) + m[0].length).trim().toUpperCase();
+  if (after.startsWith('T')) return n * 1e12;
+  if (after.startsWith('B')) return n * 1e9;
+  if (after.startsWith('M')) return n * 1e6;
+  if (after.startsWith('K')) return n * 1e3;
+  return n;
+}
+
+function getDefaultDateTab(): DateTab {
+  const day = new Date().getDay();
+  if (day === 0) return 'next_week'; // Sunday -> upcoming trading week
+  if (day === 6) return 'this_week'; // Saturday -> finished trading week
+  return 'today';
 }
 
 function getLocalDayKey(d: Date): string {
@@ -50,18 +99,20 @@ function getLocalDayKey(d: Date): string {
 export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
-  const [dateTab, setDateTab] = useState<DateTab>('today');
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [dateTab, setDateTab] = useState<DateTab>(getDefaultDateTab);
   const [impactFilter, setImpactFilter] = useState<ImpactFilter>('all');
   const [currencyFilter, setCurrencyFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchCalendar = async () => {
+  const fetchCalendar = async (force = false) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/economic-calendar');
+      const res = await fetch(force ? '/api/economic-calendar?force=1' : '/api/economic-calendar');
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json.events)) setEvents(json.events);
+        if (json.updatedAt) setUpdatedAt(json.updatedAt);
       }
     } catch {
       // ignore
@@ -72,7 +123,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
 
   useEffect(() => {
     if (isOpen && events.length === 0) {
-      fetchCalendar();
+      fetchCalendar(false);
     }
   }, [isOpen]);
 
@@ -120,7 +171,10 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
 
       if (impactFilter !== 'all' && ev.impact !== impactFilter) return false;
       if (currencyFilter !== 'ALL' && ev.country !== currencyFilter) return false;
-      if (q && !ev.title.toLowerCase().includes(q) && !ev.country.toLowerCase().includes(q)) return false;
+      if (q) {
+        const hay = `${ev.title} ${ev.country} ${ev.countryCode || ''} ${ev.period || ''} ${ev.countryCode ? (COUNTRY_CODE_NAMES[ev.countryCode] || '') : ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
 
       return true;
     });
@@ -194,13 +248,21 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
               <h3 className="text-base sm:text-lg font-black text-ink leading-tight uppercase tracking-tight truncate">
                 Economic Calendar
               </h3>
-              <div className="text-[11px] text-ink-faint flex items-center gap-2 mt-0.5">
+              <div className="text-[11px] text-ink-faint flex items-center flex-wrap gap-2 mt-0.5">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3 h-3" />
                   Локално време ({Intl.DateTimeFormat().resolvedOptions().timeZone})
                 </span>
                 <span>•</span>
                 <span>{filteredEvents.length} събития</span>
+                {updatedAt && (
+                  <>
+                    <span>•</span>
+                    <span>
+                      Актуално към {new Date(updatedAt).toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -208,10 +270,10 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={fetchCalendar}
+              onClick={() => fetchCalendar(true)}
               disabled={loading}
               className="p-2 rounded-xl bg-bg border border-border text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer disabled:opacity-50"
-              title="Опресни календара"
+              title="Опресни календара на живо"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-amber-400' : ''}`} />
             </button>
@@ -346,31 +408,43 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
                     {group.items.map((ev, idx) => {
                       const dt = new Date(ev.date);
                       const timeStr = dt.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
-                      const actNum = parseNumericVal(ev.actual);
-                      const fcstNum = parseNumericVal(ev.forecast);
+                      const actNum = typeof ev.actualRaw === 'number' ? ev.actualRaw : parseScaledVal(ev.actual);
+                      const fcstNum = typeof ev.forecastRaw === 'number' ? ev.forecastRaw : parseScaledVal(ev.forecast);
+                      const isInverse = INVERSE_INDICATOR_RX.test(ev.title);
                       let actualClass = 'text-ink font-bold';
-                      if (actNum !== null && fcstNum !== null) {
-                        if (actNum > fcstNum) actualClass = 'text-emerald-400 font-black';
-                        else if (actNum < fcstNum) actualClass = 'text-rose-400 font-black';
+                      if (actNum !== null && fcstNum !== null && actNum !== fcstNum) {
+                        const isBetter = isInverse ? actNum < fcstNum : actNum > fcstNum;
+                        actualClass = isBetter ? 'text-emerald-400 font-black' : 'text-rose-400 font-black';
                       }
+                      const flag = (ev.countryCode && COUNTRY_CODE_FLAGS[ev.countryCode]) || CURRENCY_FLAGS[ev.country] || '🌐';
+                      const showCountryTag = Boolean(ev.countryCode && ev.country === 'EUR' && ev.countryCode !== 'EU');
 
                       return (
                         <tr
                           key={`${group.dayKey}-${idx}`}
                           className="border-b border-border/40 hover:bg-indigo-500/10 transition-colors"
+                          title={ev.source ? `Източник: ${ev.source}` : undefined}
                         >
                           <td className="py-2.5 px-4 font-mono text-ink-muted whitespace-nowrap">
                             {timeStr}
                           </td>
-                          <td className="py-2.5 px-3 font-bold whitespace-nowrap">
-                            <span className="mr-1">{CURRENCY_FLAGS[ev.country] || '🌐'}</span>
+                          <td className="py-2.5 px-3 font-bold whitespace-nowrap" title={ev.countryCode ? COUNTRY_CODE_NAMES[ev.countryCode] || ev.countryCode : ev.country}>
+                            <span className="mr-1">{flag}</span>
                             <span className="text-ink">{ev.country}</span>
+                            {showCountryTag && (
+                              <span className="ml-1 text-[10px] font-mono text-ink-faint">({ev.countryCode})</span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             {renderImpactBulls(ev.impact)}
                           </td>
                           <td className="py-2.5 px-4 font-semibold text-ink">
-                            {ev.title}
+                            <span>{ev.title}</span>
+                            {ev.period && (
+                              <span className="ml-1.5 text-[10.5px] font-mono font-normal text-ink-faint">
+                                ({ev.period})
+                              </span>
+                            )}
                           </td>
                           <td className={`py-2.5 px-3 text-right font-mono whitespace-nowrap ${actualClass}`}>
                             {ev.actual || '—'}
