@@ -20,6 +20,8 @@ interface Props {
   ticker: string;
   companyName: string;
   ratiosTable: FinancialStatementTable | null | undefined;
+  annualRatiosTable?: FinancialStatementTable | null;
+  quarterlyRatiosTable?: FinancialStatementTable | null;
   currencySymbol: string;
   activeCurrency: string;
   fxMultiplier: number;
@@ -30,6 +32,8 @@ type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | '
 
 const VALUATION_RANGES: ValuationRange[] = ['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y', '5Y', '10Y', 'Max'];
 
+const INTRADAY_RANGES = new Set<ValuationRange>(['1D', '5D']);
+const DAILY_RANGES = new Set<ValuationRange>(['1M', 'YTD', '3M', '6M', '1Y']);
 const PRICE_BASED_RANGES = new Set<ValuationRange>(['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y']);
 
 interface MetricSpec {
@@ -86,7 +90,14 @@ interface PricePoint {
   price: number;
 }
 
-// Client-side cache for chart-history per ticker+range
+interface DatedSnapshot {
+  period: string;
+  ts: number; // Unix seconds
+  anchorPrice: number;
+  values: Record<string, number | null>;
+}
+
+// Client-side cache for chart-history per ticker+fetchKey
 const priceSeriesCache = new Map<string, PricePoint[]>();
 
 function formatCompactMoney(val: number, sym: string): string {
@@ -151,10 +162,52 @@ function formatPriceTimestamp(ts: number, range: ValuationRange): { short: strin
   };
 }
 
+function parsePeriodEndTimestamp(dateStr: string | undefined): number | null {
+  if (!dateStr) return null;
+  const parsed = Date.parse(dateStr);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.round(parsed / 1000);
+}
+
+function findNearestPrice(points: PricePoint[], targetTs: number, maxDriftDays = 18): number | null {
+  if (points.length === 0) return null;
+  let bestIdx = 0;
+  let bestDiff = Math.abs(points[0].ts - targetTs);
+  for (let i = 1; i < points.length; i++) {
+    const diff = Math.abs(points[i].ts - targetTs);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+  if (bestDiff > maxDriftDays * 86400) return null;
+  return points[bestIdx].price;
+}
+
+function getDisplayWindowStartTs(latestTs: number, range: ValuationRange): number {
+  const latestDate = new Date(latestTs * 1000);
+  switch (range) {
+    case '1M':
+      return latestTs - 31 * 86400;
+    case '3M':
+      return latestTs - 92 * 86400;
+    case '6M':
+      return latestTs - 183 * 86400;
+    case 'YTD':
+      return Math.floor(Date.UTC(latestDate.getUTCFullYear(), 0, 1) / 1000);
+    case '1Y':
+      return latestTs - 366 * 86400;
+    default:
+      return 0;
+  }
+}
+
 export default function StockValuationChartsView({
   ticker,
   companyName,
   ratiosTable,
+  annualRatiosTable,
+  quarterlyRatiosTable,
   currencySymbol,
   activeCurrency,
   fxMultiplier,
@@ -168,9 +221,11 @@ export default function StockValuationChartsView({
   const [loadingPrices, setLoadingPrices] = useState(false);
 
   const isPriceDrivenRange = PRICE_BASED_RANGES.has(selectedRange);
+  const isDailyRange = DAILY_RANGES.has(selectedRange);
   const isQuarterly = frequency === 'quarterly';
 
-  // Fetch real intraday/daily prices for 1D, 5D, 1M, YTD, 3M, 6M, 1Y
+  // Fetch real intraday prices for 1D/5D, or 2Y unadjusted-for-dividends daily closes once for 1M/3M/6M/YTD/1Y
+  // (2Y covers Q3/Q4 of the prior year so every quarterly fundamental snapshot has an exact anchor price!)
   useEffect(() => {
     if (!isPriceDrivenRange || !ticker) {
       setPricePoints(null);
@@ -178,8 +233,9 @@ export default function StockValuationChartsView({
       return;
     }
 
-    const rangeParam = selectedRange.toLowerCase();
-    const cacheKey = `${ticker.toUpperCase()}:${rangeParam}`;
+    const fetchRange = isDailyRange ? '2y' : selectedRange.toLowerCase();
+    const rawCloseParam = isDailyRange ? '&rawClose=1' : '';
+    const cacheKey = `${ticker.toUpperCase()}:${fetchRange}${rawCloseParam}`;
     const cached = priceSeriesCache.get(cacheKey);
     if (cached && cached.length >= 2) {
       setPricePoints(cached);
@@ -190,7 +246,7 @@ export default function StockValuationChartsView({
     let active = true;
     setLoadingPrices(true);
 
-    fetch(`/api/chart-history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(rangeParam)}`)
+    fetch(`/api/chart-history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(fetchRange)}${rawCloseParam}`)
       .then(r => (r.ok ? r.json() : null))
       .then(json => {
         if (!active) return;
@@ -221,85 +277,184 @@ export default function StockValuationChartsView({
     return () => {
       active = false;
     };
-  }, [ticker, selectedRange, isPriceDrivenRange]);
+  }, [ticker, selectedRange, isPriceDrivenRange, isDailyRange]);
 
   const computedSeriesList = useMemo<ComputedSeries[]>(() => {
-    if (!ratiosTable || !Array.isArray(ratiosTable.rows) || !Array.isArray(ratiosTable.periods)) {
+    const primaryTable = ratiosTable || annualRatiosTable;
+    if (!primaryTable || !Array.isArray(primaryTable.rows) || !Array.isArray(primaryTable.periods)) {
       return [];
     }
 
-    const rawPeriods = [...ratiosTable.periods];
-    const hasTtm = rawPeriods.includes('TTM');
-    const nonTtm = rawPeriods.filter(p => p !== 'TTM');
-    const allChronoNonTtm = [...nonTtm].reverse();
+    const annTable = annualRatiosTable || primaryTable;
+    const qtrTable = quarterlyRatiosTable || null;
 
-    const rowByKey = new Map<string, FinancialStatementRow>();
-    for (const r of ratiosTable.rows) {
-      if (r.key) rowByKey.set(r.key, r);
-    }
-
-    // Helper: pick the most recent valid numeric value (TTM first, then newest period)
-    const getLatestVal = (row: FinancialStatementRow | undefined): { value: number; period: string } | null => {
-      if (!row) return null;
-      const ordered = hasTtm ? ['TTM', ...nonTtm] : nonTtm;
-      for (const p of ordered) {
-        const v = row.values?.[p];
-        if (typeof v === 'number' && Number.isFinite(v)) {
-          return { value: v, period: p };
-        }
+    const buildRowMap = (tbl: FinancialStatementTable | null | undefined) => {
+      const m = new Map<string, FinancialStatementRow>();
+      for (const r of tbl?.rows || []) {
+        if (r.key) m.set(r.key, r);
       }
-      return null;
+      return m;
     };
 
-    const mCapLatest = getLatestVal(rowByKey.get('market_cap'));
-    const evLatest = getLatestVal(rowByKey.get('ev'));
-    const netDebtLatest =
-      mCapLatest && evLatest ? evLatest.value - mCapLatest.value : 0;
+    const primaryRowMap = buildRowMap(primaryTable);
+    const annRowMap = buildRowMap(annTable);
 
-    // Mode A: Price-driven intraday/daily ranges (1D, 5D, 1M, YTD, 3M, 6M, 1Y)
+    // Helper: extract snapshot values object for a given period from a table
+    const extractSnapshotValues = (tbl: FinancialStatementTable, period: string): Record<string, number | null> => {
+      const vals: Record<string, number | null> = {};
+      for (const r of tbl.rows || []) {
+        if (!r.key) continue;
+        const v = r.values?.[period];
+        vals[r.key] = typeof v === 'number' && Number.isFinite(v) ? v : null;
+      }
+      return vals;
+    };
+
+    // Helper: pick the latest valid TTM/recent values from annualRatiosTable (or primaryTable)
+    const getLiveTtmValues = (): { period: string; values: Record<string, number | null> } => {
+      const periods = annTable.periods || [];
+      const preferred = periods.includes('TTM') ? 'TTM' : periods[0];
+      const base = preferred ? extractSnapshotValues(annTable, preferred) : {};
+      // Backfill any null key from the next most recent period if needed
+      for (const p of periods) {
+        if (p === preferred) continue;
+        for (const r of annTable.rows || []) {
+          if (!r.key || base[r.key] != null) continue;
+          const v = r.values?.[p];
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            base[r.key] = v;
+          }
+        }
+      }
+      return { period: preferred || 'TTM', values: base };
+    };
+
+    // ─── Mode A: Price-driven intraday/daily ranges (1D, 5D, 1M, YTD, 3M, 6M, 1Y) ───
     if (isPriceDrivenRange && pricePoints && pricePoints.length >= 2) {
-      const lastPrice = pricePoints[pricePoints.length - 1].price;
-      if (!Number.isFinite(lastPrice) || lastPrice <= 0) return [];
+      const lastPoint = pricePoints[pricePoints.length - 1];
+      if (!Number.isFinite(lastPoint.price) || lastPoint.price <= 0) return [];
 
-      // Downsample slightly only for bar mode or huge intraday arrays while preserving endpoints
+      const liveTtm = getLiveTtmValues();
+
+      // Build dated quarterly fundamental snapshots (for 1M/3M/6M/YTD/1Y) so earnings releases step accurately!
+      const datedSnapshots: DatedSnapshot[] = [];
+      if (isDailyRange) {
+        const seenTs: number[] = [];
+        const addTableSnapshots = (tbl: FinancialStatementTable | null | undefined) => {
+          if (!tbl?.periodEndDates) return;
+          for (const p of tbl.periods || []) {
+            if (p === 'TTM') continue;
+            const ts = parsePeriodEndTimestamp(tbl.periodEndDates[p]);
+            if (!ts) continue;
+            // Avoid duplicates within 25 days (quarterly takes priority over annual)
+            if (seenTs.some(prevTs => Math.abs(prevTs - ts) < 25 * 86400)) continue;
+            const anchorPrice = findNearestPrice(pricePoints, ts, 18);
+            if (!anchorPrice || anchorPrice <= 0) continue;
+            seenTs.push(ts);
+            datedSnapshots.push({
+              period: p,
+              ts,
+              anchorPrice,
+              values: extractSnapshotValues(tbl, p),
+            });
+          }
+        };
+        addTableSnapshots(qtrTable);
+        addTableSnapshots(annTable);
+        datedSnapshots.sort((a, b) => a.ts - b.ts);
+      }
+
+      const liveSnapshot: DatedSnapshot = {
+        period: liveTtm.period,
+        ts: lastPoint.ts,
+        anchorPrice: lastPoint.price,
+        values: liveTtm.values,
+      };
+
+      const latestQuarterEndTs =
+        datedSnapshots.length > 0 ? datedSnapshots[datedSnapshots.length - 1].ts : 0;
+
+      // Slice pricePoints to the exact requested display window
+      const windowStartTs = INTRADAY_RANGES.has(selectedRange)
+        ? 0
+        : getDisplayWindowStartTs(lastPoint.ts, selectedRange);
+      const windowPts = windowStartTs > 0
+        ? pricePoints.filter(p => p.ts >= windowStartTs)
+        : pricePoints;
+      const sourcePts = windowPts.length >= 2 ? windowPts : pricePoints;
+
+      // Downsample cleanly while preserving endpoints
       const maxPts = 160;
-      const step = pricePoints.length > maxPts ? Math.ceil(pricePoints.length / maxPts) : 1;
+      const step = sourcePts.length > maxPts ? Math.ceil(sourcePts.length / maxPts) : 1;
       const sampled: PricePoint[] = [];
-      for (let i = 0; i < pricePoints.length; i += step) {
-        sampled.push(pricePoints[i]);
+      for (let i = 0; i < sourcePts.length; i += step) {
+        sampled.push(sourcePts[i]);
       }
-      if (sampled[sampled.length - 1] !== pricePoints[pricePoints.length - 1]) {
-        sampled.push(pricePoints[pricePoints.length - 1]);
+      if (sampled[sampled.length - 1] !== sourcePts[sourcePts.length - 1]) {
+        sampled.push(sourcePts[sourcePts.length - 1]);
       }
+
+      // Resolve the active fundamental snapshot for timestamp ts and metric key
+      const resolveSnapshot = (ts: number, metricKey: string): DatedSnapshot | null => {
+        if (!isDailyRange || datedSnapshots.length === 0) {
+          return liveSnapshot.values[metricKey] != null ? liveSnapshot : null;
+        }
+        // After the latest reported quarter-end date, live TTM is the active trailing denominator
+        if (ts >= latestQuarterEndTs && liveSnapshot.values[metricKey] != null) {
+          return liveSnapshot;
+        }
+        // Otherwise pick the most recent quarter ended at or before ts that has this metric
+        let chosen: DatedSnapshot | null = null;
+        for (const snap of datedSnapshots) {
+          if (snap.ts <= ts && snap.values[metricKey] != null) {
+            chosen = snap;
+          }
+        }
+        if (chosen) return chosen;
+        // If ts is earlier than the earliest available quarterly snapshot, use the earliest snapshot that has this metric
+        for (const snap of datedSnapshots) {
+          if (snap.values[metricKey] != null) return snap;
+        }
+        return liveSnapshot.values[metricKey] != null ? liveSnapshot : null;
+      };
 
       const out: ComputedSeries[] = [];
 
       for (const spec of VALUATION_METRICS) {
-        const row = rowByKey.get(spec.key);
-        const anchor = getLatestVal(row);
-        if (!anchor) continue;
-        if (spec.kind === 'multiple' && anchor.value <= 0) continue;
-        if (spec.kind === 'percent' && anchor.value <= 0) continue;
+        if (liveSnapshot.values[spec.key] == null && !datedSnapshots.some(s => s.values[spec.key] != null)) {
+          continue;
+        }
 
         const points: SeriesPoint[] = [];
         for (const pt of sampled) {
-          const priceRatio = pt.price / lastPrice;
-          let val: number;
+          const snap = resolveSnapshot(pt.ts, spec.key);
+          if (!snap) continue;
+          const anchorVal = snap.values[spec.key];
+          if (typeof anchorVal !== 'number' || !Number.isFinite(anchorVal)) continue;
+          if (spec.kind === 'multiple' && anchorVal <= 0) continue;
+          if (spec.kind === 'percent' && anchorVal <= 0) continue;
 
+          const priceRatio = pt.price / snap.anchorPrice;
+          if (!Number.isFinite(priceRatio) || priceRatio <= 0) continue;
+
+          const snapMc = snap.values['market_cap'];
+          const snapEv = snap.values['ev'];
+          const snapNetDebt =
+            typeof snapMc === 'number' && typeof snapEv === 'number' ? snapEv - snapMc : 0;
+
+          let val: number;
           if (spec.key === 'market_cap') {
-            val = anchor.value * priceRatio * fxMultiplier;
+            val = anchorVal * priceRatio * fxMultiplier;
           } else if (spec.key === 'ev') {
-            const mcAtT = (mCapLatest ? mCapLatest.value : anchor.value) * priceRatio;
-            val = (mcAtT + netDebtLatest) * fxMultiplier;
-          } else if (spec.isEvBased && mCapLatest && evLatest && evLatest.value > 0) {
-            const evAtT = mCapLatest.value * priceRatio + netDebtLatest;
-            val = anchor.value * (evAtT / evLatest.value);
+            const mcAtT = (typeof snapMc === 'number' ? snapMc : anchorVal) * priceRatio;
+            val = (mcAtT + snapNetDebt) * fxMultiplier;
+          } else if (spec.isEvBased && typeof snapMc === 'number' && typeof snapEv === 'number' && snapEv > 0) {
+            const evAtT = snapMc * priceRatio + snapNetDebt;
+            val = anchorVal * (evAtT / snapEv);
           } else if (spec.kind === 'percent') {
-            // Yields (FCF Yield, Earnings Yield, Dividend Yield, Buyback Yield) move inversely to price
-            val = anchor.value / priceRatio;
+            val = anchorVal / priceRatio;
           } else {
-            // Price multiples (P/E, Forward P/E, P/S, P/B, P/FCF, P/OCF, PEG) move linearly with price
-            val = anchor.value * priceRatio;
+            val = anchorVal * priceRatio;
           }
 
           if (!Number.isFinite(val)) continue;
@@ -320,7 +475,7 @@ export default function StockValuationChartsView({
           spec,
           points,
           latest: latestPt.value,
-          latestPeriod: anchor.period,
+          latestPeriod: liveTtm.period,
           avg,
           median,
           min,
@@ -332,7 +487,12 @@ export default function StockValuationChartsView({
       return out;
     }
 
-    // Mode B: Historical fundamental periods (5Y, 10Y & Max)
+    // ─── Mode B: Historical fundamental periods (5Y, 10Y & Max) ───
+    const rawPeriods = [...primaryTable.periods];
+    const hasTtm = rawPeriods.includes('TTM');
+    const nonTtm = rawPeriods.filter(p => p !== 'TTM');
+    const allChronoNonTtm = [...nonTtm].reverse();
+
     const sliceCount =
       selectedRange === '5Y'
         ? (isQuarterly ? 20 : 5)
@@ -347,7 +507,7 @@ export default function StockValuationChartsView({
     const out: ComputedSeries[] = [];
 
     for (const spec of VALUATION_METRICS) {
-      const row = rowByKey.get(spec.key);
+      const row = primaryRowMap.get(spec.key) || annRowMap.get(spec.key);
       if (!row) continue;
 
       const points: SeriesPoint[] = [];
@@ -384,7 +544,17 @@ export default function StockValuationChartsView({
     }
 
     return out;
-  }, [ratiosTable, fxMultiplier, selectedRange, isPriceDrivenRange, pricePoints, isQuarterly]);
+  }, [
+    ratiosTable,
+    annualRatiosTable,
+    quarterlyRatiosTable,
+    fxMultiplier,
+    selectedRange,
+    isPriceDrivenRange,
+    isDailyRange,
+    pricePoints,
+    isQuarterly,
+  ]);
 
   const activeSeries = useMemo(() => {
     return (
@@ -523,7 +693,7 @@ export default function StockValuationChartsView({
             </div>
           </div>
 
-          {/* Timeframe Selector (1D, 5D, 1M, YTD, 3M, 6M, 1Y, 5Y, Max) + Area/Bar Toggle */}
+          {/* Timeframe Selector (1D, 5D, 1M, YTD, 3M, 6M, 1Y, 5Y, 10Y, Max) + Area/Bar Toggle */}
           <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
             <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold overflow-x-auto max-w-full no-scrollbar">
               {VALUATION_RANGES.map(r => (

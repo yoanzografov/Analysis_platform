@@ -5138,6 +5138,11 @@ ${JSON.stringify(verifiedData)}
         yahooInterval = "1d"; 
         period1Date = new Date(Date.now() - 370 * 86400 * 1000);
         break;
+      case "2y":
+        yahooRange = "2y";
+        yahooInterval = "1d";
+        period1Date = new Date(Date.now() - 735 * 86400 * 1000);
+        break;
       case "5y": 
         yahooRange = "5y"; 
         yahooInterval = "1wk"; 
@@ -5168,8 +5173,9 @@ ${JSON.stringify(verifiedData)}
           const div = isPence ? 100 : 1;
           const validTimestamps: number[] = [];
           const validPrices: number[] = [];
+          const preferRawClose = String(req.query.rawClose || "") === "1";
           for (const q of yfRes.quotes) {
-            const pr = q.adjclose ?? q.close ?? q.open;
+            const pr = preferRawClose ? (q.close ?? q.adjclose ?? q.open) : (q.adjclose ?? q.close ?? q.open);
             if (pr != null && !isNaN(pr) && q.date) {
               validTimestamps.push(Math.round(new Date(q.date).getTime() / 1000));
               validPrices.push(parseFloat((Number(pr) / div).toFixed(2)));

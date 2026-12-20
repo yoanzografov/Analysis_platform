@@ -2067,6 +2067,8 @@ export default function StockAnalysisExplorer({
                             ticker={cleanTicker}
                             companyName={data?.companyName || stock.companyName}
                             ratiosTable={financialStatementsBundle?.ratios}
+                            annualRatiosTable={data?.financials?.ratios}
+                            quarterlyRatiosTable={data?.financials?.quarterlyRatios}
                             currencySymbol={currencySymbol}
                             activeCurrency={activeCurrency}
                             fxMultiplier={fxMultiplier}
