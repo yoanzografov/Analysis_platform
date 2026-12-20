@@ -126,7 +126,12 @@ export default function App() {
 
  useEffect(() => {
    const handleClickOutside = (e: MouseEvent) => {
-     if (settingsMenuRef.current && !settingsMenuRef.current.contains(e.target as Node)) {
+     const target = e.target as HTMLElement | null;
+     if (
+       settingsMenuRef.current &&
+       !settingsMenuRef.current.contains(e.target as Node) &&
+       !target?.closest?.('[data-settings-menu="true"]')
+     ) {
        setIsSettingsMenuOpen(false);
      }
      if (usefulLinksMenuRef.current && !usefulLinksMenuRef.current.contains(e.target as Node)) {
@@ -2311,7 +2316,7 @@ export default function App() {
                 className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/25 font-mono font-bold cursor-pointer active:scale-95 transition-transform"
                 aria-expanded={isMobileNavOpen}
               >
-                <span>{isMobileNavOpen ? 'Скрий' : 'Меню'}</span>
+                <span>{isMobileNavOpen ? 'Скрий' : 'Статус'}</span>
                 <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isMobileNavOpen ? 'rotate-180' : ''}`} />
               </button>
             </div>
@@ -2364,7 +2369,14 @@ export default function App() {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setIsStocksMenuOpen(prev => !prev);
+                    const next = !isStocksMenuOpen;
+                    setIsStocksMenuOpen(next);
+                    if (next && typeof window !== 'undefined' && window.innerWidth < 1024) {
+                      setIsSidebarFairValueOpen(false);
+                      setIsSidebarToolsOpen(false);
+                      setIsSettingsMenuOpen(false);
+                      setIsSidebarOtherOpen(false);
+                    }
                   }}
                   className={`px-2.5 py-2.5 border-l cursor-pointer transition-colors ${
                     activeMainTab === 'stocks'
@@ -2574,6 +2586,331 @@ export default function App() {
                 <span className="truncate">AI Анализ</span>
               </div>
             </a>
+
+            {/* 9. Fair Value Calculators */}
+            <div className="shrink-0 lg:w-full space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isSidebarFairValueOpen;
+                  setIsSidebarFairValueOpen(next);
+                  if (next && typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setIsStocksMenuOpen(false);
+                    setIsSidebarToolsOpen(false);
+                    setIsSettingsMenuOpen(false);
+                    setIsSidebarOtherOpen(false);
+                  }
+                }}
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
+                  isSidebarFairValueOpen
+                    ? 'bg-card-hover text-ink border-border font-black'
+                    : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
+                }`}
+                title="Отвори / затвори падащо меню Fair Value Calculators"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Scale className="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform shrink-0" />
+                  <span className="truncate">Fair Value Calculators</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-mono font-bold">
+                    3
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSidebarFairValueOpen ? 'rotate-180 text-blue-400' : ''}`} />
+                </div>
+              </button>
+
+              {isSidebarFairValueOpen && (
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowDcfModal(true)}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                    title="Отвори DCF Calculator"
+                  >
+                    <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                    <span className="truncate">DCF Calculator</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFairValueModal(true)}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                    title="Отвори Fair Value (P/E)"
+                  >
+                    <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <span className="truncate">Fair Value (P/E)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowChecklistModal(true)}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                    title="Отвори Stock Check List"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span className="truncate">Stock Check List</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 10. Tools */}
+            <div className="shrink-0 lg:w-full space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isSidebarToolsOpen;
+                  setIsSidebarToolsOpen(next);
+                  if (next && typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setIsStocksMenuOpen(false);
+                    setIsSidebarFairValueOpen(false);
+                    setIsSettingsMenuOpen(false);
+                    setIsSidebarOtherOpen(false);
+                  }
+                }}
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
+                  isSidebarToolsOpen
+                    ? 'bg-card-hover text-ink border-border font-black'
+                    : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
+                }`}
+                title="Отвори / затвори падащо меню Tools"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Wrench className="w-4 h-4 text-emerald-400 group-hover:rotate-45 transition-transform shrink-0" />
+                  <span className="truncate">Tools</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-mono font-bold">
+                    6
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSidebarToolsOpen ? 'rotate-180 text-emerald-400' : ''}`} />
+                </div>
+              </button>
+
+              {isSidebarToolsOpen && (
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
+                  <a
+                    href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#percent-calculator`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                    title="Отвори Percentage Calculator в нов прозорец"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Percent className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                      <span className="truncate">Percent Calculator</span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-cyan-400 transition-colors shrink-0" />
+                  </a>
+                  <a
+                    href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#stock-profit-calculator`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                    title="Отвори Stock Profit Calculator в нов прозорец"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="truncate">Profit Calculator</span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-amber-400 transition-colors shrink-0" />
+                  </a>
+                  <a
+                    href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#cagr-calculator`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                    title="Отвори CAGR Calculator в нов прозорец"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="truncate">CAGR Calculator</span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
+                  </a>
+                  <a
+                    href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#investment-calculator`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                    title="Отвори Сложна Лихва & Растеж в нов прозорец"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <span className="truncate">Сложна Лихва</span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-purple-400 transition-colors shrink-0" />
+                  </a>
+                  <a
+                    href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#dividend-calculator`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                    title="Отвори Dividend & DRIP Калкулатор в нов прозорец"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="truncate">Dividend Calculator</span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
+                  </a>
+                  <a
+                    href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#inflation-calculator`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
+                    title="Отвори Inflation Calculator (Реален CPI) в нов прозорец"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      <span className="truncate">Inflation Calculator</span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-rose-400 transition-colors shrink-0" />
+                  </a>
+                </div>
+              )}
+            </div>
+
+            {/* 11. Настройки */}
+            <div ref={settingsMenuRef} className="relative shrink-0 lg:w-full space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isSettingsMenuOpen;
+                  setIsSettingsMenuOpen(next);
+                  if (next && typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setIsStocksMenuOpen(false);
+                    setIsSidebarFairValueOpen(false);
+                    setIsSidebarToolsOpen(false);
+                    setIsSidebarOtherOpen(false);
+                  }
+                }}
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
+                  isSettingsMenuOpen
+                    ? 'bg-card-hover text-ink border-border font-black'
+                    : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
+                }`}
+                title="Отвори системни настройки и операции"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Settings2 className="w-4 h-4 text-indigo-400 group-hover:rotate-90 transition-transform duration-300 shrink-0" />
+                  <span className="truncate">Настройки</span>
+                </div>
+                <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSettingsMenuOpen ? 'rotate-180 text-indigo-400' : ''}`} />
+              </button>
+
+              {isSettingsMenuOpen && (
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
+                  <button
+                    type="button"
+                    onClick={() => { exportCSVFile(); setIsSettingsMenuOpen(false); }}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <span className="truncate">Експорт CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { handleRestoreDefaults(); setIsSettingsMenuOpen(false); }}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                    title="Върнете началните фабрични данни"
+                  >
+                    <ArchiveRestore className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="truncate">Фабрични данни</span>
+                  </button>
+                  <div className="h-px bg-border/40 my-1 mx-2" />
+                  <button
+                    type="button"
+                    onClick={() => { setShowNewUserModal(true); setIsSettingsMenuOpen(false); }}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    title="Изтрийте всичко и започнете начисто"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <span className="truncate">Нов потребител (Изчисти)</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 12. Other */}
+            <div className="shrink-0 lg:w-full space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isSidebarOtherOpen;
+                  setIsSidebarOtherOpen(next);
+                  switchTab('other');
+                  if (next && typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setIsStocksMenuOpen(false);
+                    setIsSidebarFairValueOpen(false);
+                    setIsSidebarToolsOpen(false);
+                    setIsSettingsMenuOpen(false);
+                  }
+                }}
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
+                  activeMainTab === 'other'
+                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
+                    : isSidebarOtherOpen
+                      ? 'bg-card-hover text-ink border-border font-black'
+                      : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
+                }`}
+                title="Отвори категория Other"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Layers className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${activeMainTab === 'other' ? 'text-white' : 'text-purple-400'}`} />
+                  <span className="truncate">Other</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold ${
+                    activeMainTab === 'other' ? 'bg-white/20 text-white' : 'bg-purple-500/10 text-purple-400'
+                  }`}>
+                    4
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 shrink-0 ${
+                    activeMainTab === 'other' ? 'text-white' : 'text-ink-muted group-hover:text-ink'
+                  } ${isSidebarOtherOpen ? 'rotate-180' : ''}`} />
+                </div>
+              </button>
+
+              {isSidebarOtherOpen && (
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
+                  <button
+                    type="button"
+                    onClick={() => switchTab('other')}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                  >
+                    <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="truncate">Лог на известията</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      switchTab('other');
+                      setIsCsvUploaderOpen(true);
+                    }}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="truncate">Google Sheets & CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsQuoteModalOpen(true)}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="truncate">Цитат на Деня</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFinancialFlagsModal(true)}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="truncate">Financial Flags 🟢🟡🔴</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </nav>
 
           {/* Mobile Stocks Submenu (Rendered cleanly below the horizontal bar so nav buttons never stretch) */}
@@ -2619,304 +2956,187 @@ export default function App() {
             </div>
           )}
 
-          {/* Secondary Navigation Sections (Collapsible on mobile via Меню toggle, always visible on desktop) */}
-          <div className={`${isMobileNavOpen ? 'flex' : 'hidden'} lg:flex flex-col gap-1`}>
-          {/* Fair Value Calculators Dropdown Menu (Directly below AI Анализ) */}
-          <div className="pt-1.5 mt-0.5 border-t border-border/50 flex flex-col">
-            <button
-              type="button"
-              onClick={() => setIsSidebarFairValueOpen(!isSidebarFairValueOpen)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tracking-wide transition-all cursor-pointer flex items-center justify-between gap-2 text-ink-muted hover:text-ink hover:bg-card-hover group select-none"
-              title="Отвори / затвори падащо меню Fair Value Calculators"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Scale className="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform shrink-0" />
-                <span className="truncate">Fair Value Calculators</span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-mono font-bold">
-                  3
+          {/* Mobile Fair Value Calculators Submenu */}
+          {isSidebarFairValueOpen && (
+            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+              <button
+                type="button"
+                onClick={() => { setShowDcfModal(true); setIsSidebarFairValueOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                <span className="truncate">DCF Calculator</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowFairValueModal(true); setIsSidebarFairValueOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="truncate">Fair Value (P/E)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowChecklistModal(true); setIsSidebarFairValueOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span className="truncate">Stock Check List</span>
+              </button>
+            </div>
+          )}
+
+          {/* Mobile Tools Submenu */}
+          {isSidebarToolsOpen && (
+            <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+              <a
+                href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#percent-calculator`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsSidebarToolsOpen(false)}
+                className="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Percent className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span className="truncate">Percent Calculator</span>
                 </span>
-                <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-200 shrink-0 ${isSidebarFairValueOpen ? 'rotate-180 text-blue-400' : ''}`} />
-              </div>
-            </button>
-
-            {isSidebarFairValueOpen && (
-              <div className="mt-1 pl-2 flex flex-col gap-1 text-xs font-bold animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  type="button"
-                  onClick={() => setShowDcfModal(true)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори DCF Calculator"
-                >
-                  <span className="flex items-center gap-2">
-                    <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>DCF Calculator</span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowFairValueModal(true)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Fair Value (P/E)"
-                >
-                  <span className="flex items-center gap-2">
-                    <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                    <span>Fair Value (P/E)</span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowChecklistModal(true)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Stock Check List"
-                >
-                  <span className="flex items-center gap-2">
-                    <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span>Stock Check List</span>
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Tools Dropdown Menu */}
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => setIsSidebarToolsOpen(!isSidebarToolsOpen)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tracking-wide transition-all cursor-pointer flex items-center justify-between gap-2 text-ink-muted hover:text-ink hover:bg-card-hover group select-none"
-              title="Отвори / затвори падащо меню Tools"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Wrench className="w-4 h-4 text-emerald-400 group-hover:rotate-45 transition-transform shrink-0" />
-                <span className="truncate">Tools</span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-mono font-bold">
-                  6
+                <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
+              </a>
+              <a
+                href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#stock-profit-calculator`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsSidebarToolsOpen(false)}
+                className="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="truncate">Profit Calculator</span>
                 </span>
-                <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-200 shrink-0 ${isSidebarToolsOpen ? 'rotate-180 text-emerald-400' : ''}`} />
-              </div>
-            </button>
-
-            {isSidebarToolsOpen && (
-              <div className="mt-1 pl-2 flex flex-col gap-1 text-xs font-bold animate-in fade-in zoom-in-95 duration-150">
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#percent-calculator`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMobileNavOpen(false)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Percentage Calculator в нов прозорец"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Percent className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span className="truncate">Percent Calculator</span>
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-cyan-400 transition-colors shrink-0" />
-                </a>
-
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#stock-profit-calculator`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMobileNavOpen(false)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Stock Profit Calculator в нов прозорец"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">Profit Calculator</span>
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-amber-400 transition-colors shrink-0" />
-                </a>
-
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#cagr-calculator`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMobileNavOpen(false)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори CAGR Calculator в нов прозорец"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="truncate">CAGR Calculator</span>
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
-                </a>
-
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#investment-calculator`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMobileNavOpen(false)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Сложна Лихва & Растеж в нов прозорец"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span className="truncate">Сложна Лихва</span>
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-purple-400 transition-colors shrink-0" />
-                </a>
-
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#dividend-calculator`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMobileNavOpen(false)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Dividend & DRIP Калкулатор в нов прозорец"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="truncate">Dividend Calculator</span>
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-emerald-400 transition-colors shrink-0" />
-                </a>
-
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#inflation-calculator`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMobileNavOpen(false)}
-                  className="w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                  title="Отвори Inflation Calculator (Реален CPI) в нов прозорец"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span className="truncate">Inflation Calculator</span>
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-rose-400 transition-colors shrink-0" />
-                </a>
-              </div>
-            )}
-          </div>
-
-          {/* System Settings Dropdown */}
-          <div ref={settingsMenuRef} className="relative flex flex-col">
-            <button
-              type="button"
-              onClick={() => setIsSettingsMenuOpen(!isSettingsMenuOpen)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tracking-wide transition-all cursor-pointer flex items-center justify-between gap-2 text-ink-muted hover:text-ink hover:bg-card-hover group select-none"
-              title="Отвори системни настройки и операции"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Settings2 className="w-4 h-4 text-indigo-400 group-hover:rotate-90 transition-transform duration-300 shrink-0" />
-                <span className="truncate">Настройки</span>
-              </div>
-              <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-200 shrink-0 ${isSettingsMenuOpen ? 'rotate-180 text-indigo-400' : ''}`} />
-            </button>
-
-            {isSettingsMenuOpen && (
-              <div className="mt-1 pl-2 flex flex-col gap-1 text-xs font-bold animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  type="button"
-                  onClick={() => { exportCSVFile(); setIsSettingsMenuOpen(false); }}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <Download className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                  <span>Експорт CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { handleRestoreDefaults(); setIsSettingsMenuOpen(false); }}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                  title="Върнете началните фабрични данни"
-                >
-                  <ArchiveRestore className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>Фабрични данни</span>
-                </button>
-                <div className="h-px bg-border/40 my-0.5 mx-1" />
-                <button
-                  type="button"
-                  onClick={() => { setShowNewUserModal(true); setIsSettingsMenuOpen(false); }}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer group"
-                  title="Изтрийте всичко и започнете начисто"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                  <span>Нов потребител (Изчисти)</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Other Category Dropdown */}
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => {
-                setIsSidebarOtherOpen(!isSidebarOtherOpen);
-                switchTab('other');
-              }}
-              className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tracking-wide transition-all cursor-pointer flex items-center justify-between gap-2 group select-none ${
-                activeMainTab === 'other'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-ink-muted hover:text-ink hover:bg-card-hover'
-              }`}
-              title="Отвори категория Other"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Layers className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${activeMainTab === 'other' ? 'text-white' : 'text-purple-400'}`} />
-                <span className="truncate">Other</span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold ${
-                  activeMainTab === 'other' ? 'bg-white/20 text-white' : 'bg-purple-500/10 text-purple-400'
-                }`}>
-                  4
+                <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
+              </a>
+              <a
+                href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#cagr-calculator`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsSidebarToolsOpen(false)}
+                className="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">CAGR Calculator</span>
                 </span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${
-                  activeMainTab === 'other' ? 'text-white' : 'text-ink-muted group-hover:text-ink'
-                } ${isSidebarOtherOpen ? 'rotate-180' : ''}`} />
-              </div>
-            </button>
+                <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
+              </a>
+              <a
+                href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#investment-calculator`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsSidebarToolsOpen(false)}
+                className="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span className="truncate">Сложна Лихва</span>
+                </span>
+                <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
+              </a>
+              <a
+                href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#dividend-calculator`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsSidebarToolsOpen(false)}
+                className="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Dividend Calculator</span>
+                </span>
+                <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
+              </a>
+              <a
+                href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#inflation-calculator`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsSidebarToolsOpen(false)}
+                className="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  <span className="truncate">Inflation Calculator</span>
+                </span>
+                <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
+              </a>
+            </div>
+          )}
 
-            {isSidebarOtherOpen && (
-              <div className="mt-1 pl-2 flex flex-col gap-1 text-xs font-bold animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  type="button"
-                  onClick={() => switchTab('other')}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="truncate">Лог на известията</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    switchTab('other');
-                    setIsCsvUploaderOpen(true);
-                  }}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">Google Sheets & CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsQuoteModalOpen(true)}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="truncate">Цитат на Деня</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowFinancialFlagsModal(true); setIsMobileNavOpen(false); }}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">Financial Flags 🟢🟡🔴</span>
-                </button>
-              </div>
-            )}
-          </div>
-          </div>
+          {/* Mobile Settings Submenu */}
+          {isSettingsMenuOpen && (
+            <div data-settings-menu="true" className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+              <button
+                type="button"
+                onClick={() => { exportCSVFile(); setIsSettingsMenuOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="truncate">Експорт CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { handleRestoreDefaults(); setIsSettingsMenuOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <ArchiveRestore className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">Фабрични данни</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowNewUserModal(true); setIsSettingsMenuOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                <span className="truncate">Нов потребител (Изчисти)</span>
+              </button>
+            </div>
+          )}
+
+          {/* Mobile Other Submenu */}
+          {isSidebarOtherOpen && (
+            <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+              <button
+                type="button"
+                onClick={() => { switchTab('other'); setIsSidebarOtherOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">Лог на известията</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { switchTab('other'); setIsCsvUploaderOpen(true); setIsSidebarOtherOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">Google Sheets & CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setIsQuoteModalOpen(true); setIsSidebarOtherOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">Цитат на Деня</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowFinancialFlagsModal(true); setIsSidebarOtherOpen(false); }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">Financial Flags 🟢🟡🔴</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Market Status Quick Glance Card (StockAnalysis Style - desktop only) */}
