@@ -5244,6 +5244,7 @@ ${JSON.stringify(verifiedData)}
     const range = ((req.query.range as string) || "1y").toLowerCase();
     const currentPriceQuery = req.query.currentPrice ? parseFloat(req.query.currentPrice as string) : (cleanTicker === 'AAPL' ? 356.27 : 150);
 
+    const preferRawClose = String(req.query.rawClose || "") === "1";
     let yahooRange = "1y";
     let yahooInterval: '5m' | '15m' | '1d' | '1wk' | '1mo' = "1d";
     let period1Date = new Date(Date.now() - 365 * 86400 * 1000);
@@ -5291,12 +5292,17 @@ ${JSON.stringify(verifiedData)}
       case "5y": 
         yahooRange = "5y"; 
         yahooInterval = "1wk"; 
-        period1Date = new Date(Date.now() - 5 * 365 * 86400 * 1000);
+        period1Date = new Date(Date.now() - 6 * 365 * 86400 * 1000);
+        break;
+      case "10y":
+        yahooRange = "10y";
+        yahooInterval = "1wk";
+        period1Date = new Date(Date.now() - 11 * 365 * 86400 * 1000);
         break;
       case "all": case "max": 
-        yahooRange = "max"; 
-        yahooInterval = "1mo"; 
-        period1Date = new Date(Date.now() - 25 * 365 * 86400 * 1000);
+        yahooRange = preferRawClose ? "max" : "max"; 
+        yahooInterval = preferRawClose ? "1wk" : "1mo"; 
+        period1Date = new Date(Date.now() - (preferRawClose ? 15 : 25) * 365 * 86400 * 1000);
         break;
       default: 
         yahooRange = "1y"; 
@@ -5318,7 +5324,6 @@ ${JSON.stringify(verifiedData)}
           const div = isPence ? 100 : 1;
           const validTimestamps: number[] = [];
           const validPrices: number[] = [];
-          const preferRawClose = String(req.query.rawClose || "") === "1";
           for (const q of yfRes.quotes) {
             const pr = preferRawClose ? (q.close ?? q.adjclose ?? q.open) : (q.adjclose ?? q.close ?? q.open);
             if (pr != null && !isNaN(pr) && q.date) {
@@ -5348,13 +5353,15 @@ ${JSON.stringify(verifiedData)}
           const timestamps = result?.timestamp;
           const quotes = result?.indicators?.quote?.[0];
           const prices = quotes?.close || quotes?.open || quotes?.high;
+          const isPence = result?.meta?.currency === "GBp" || result?.meta?.currency === "GBX";
+          const div = isPence ? 100 : 1;
           if (timestamps && prices && timestamps.length > 0) {
             const validTimestamps: number[] = [];
             const validPrices: number[] = [];
             for (let i = 0; i < timestamps.length; i++) {
               if (timestamps[i] != null && prices[i] != null && !isNaN(prices[i])) {
                 validTimestamps.push(timestamps[i]);
-                validPrices.push(parseFloat(Number(prices[i]).toFixed(2)));
+                validPrices.push(parseFloat((Number(prices[i]) / div).toFixed(2)));
               }
             }
             if (validTimestamps.length > 0) {

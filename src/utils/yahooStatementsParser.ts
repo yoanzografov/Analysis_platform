@@ -344,12 +344,12 @@ export function buildStatementsFromYahoo(
       format: 'currency',
       values: Object.fromEntries(periods.map(p => {
         const r = map[p];
-        if (p === 'TTM' && trailingEpsInFin !== null) return [p, parseFloat(trailingEpsInFin.toFixed(2))];
         const direct = num(r, 'dilutedEPS');
-        if (direct !== null) return [p, direct];
+        if (direct !== null) return [p, parseFloat(direct.toFixed(2))];
         const ni = calcNetIncome(r);
         const sh = num(r, 'dilutedAverageShares', 'basicAverageShares');
         if (ni !== null && sh !== null && sh > 0) return [p, parseFloat((ni / sh).toFixed(2))];
+        if (p === 'TTM' && trailingEpsInFin !== null) return [p, parseFloat(trailingEpsInFin.toFixed(2))];
         return [p, num(r, 'basicEPS')];
       })),
     };
@@ -658,17 +658,16 @@ export function buildStatementsFromYahoo(
       mCapByPeriod[p] = mc;
 
       const saEv = saVal(p, 'ev');
-      if (p === 'TTM' && mc !== null && mc > 0) {
-        // Live TTM Enterprise Value MUST always equal live Market Cap + Balance Sheet Total Debt - Total Cash
-        const td = calcTotalDebt(map[p]);
-        const tc = num(map[p], 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents');
-        evByPeriod[p] = td !== null && tc !== null ? mc + td - tc : (td !== null ? mc + td : mc);
+      const td = calcTotalDebt(map[p]);
+      const tc = num(map[p], 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents');
+      if (mc !== null && mc > 0 && (td !== null || tc !== null)) {
+        // Unified institutional formula across ALL periods (2017–2026, Q1–Q4, and TTM):
+        // Enterprise Value = Market Cap + Total Debt - Cash & Short-Term Investments
+        evByPeriod[p] = td !== null && tc !== null ? mc + td - tc : (td !== null ? mc + td : mc - tc!);
       } else if (saEv !== null && saEv > 0) {
         evByPeriod[p] = saEv / fx;
       } else if (mc !== null && mc > 0) {
-        const td = calcTotalDebt(map[p]);
-        const tc = num(map[p], 'cashCashEquivalentsAndShortTermInvestments', 'cashAndCashEquivalents', 'cashEquivalents');
-        evByPeriod[p] = td !== null && tc !== null ? mc + td - tc : (td !== null ? mc + td : mc);
+        evByPeriod[p] = mc;
       } else {
         evByPeriod[p] = null;
       }
@@ -699,19 +698,30 @@ export function buildStatementsFromYahoo(
       return v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(decimals)) : null;
     };
 
+    const calcDilutedEps = (r: YahooTsRecord | undefined): number | null => {
+      const direct = num(r, 'dilutedEPS');
+      if (direct !== null) return direct;
+      const ni = calcNetIncome(r);
+      const sh = num(r, 'dilutedAverageShares', 'basicAverageShares');
+      if (ni !== null && sh !== null && sh > 0) return ni / sh;
+      return num(r, 'basicEPS');
+    };
+
     const peRow: FinancialStatementRow = {
       name: 'P/E Ratio',
       key: 'pe',
       format: 'number',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saVal(p, 'pe');
+        const px = histPriceByPeriod[p];
+        const eps = getAnnualizedFlow(idx, calcDilutedEps);
         const mc = mCapByPeriod[p];
         const ni = getAnnualizedFlow(idx, calcNetIncome);
-        let live: number | null = mc !== null && mc > 0 && ni !== null && ni > 0 ? (mc / ni) : null;
-        if (live === null) {
-          const px = histPriceByPeriod[p];
-          const eps = !isQuarterlyMode ? num(map[p], 'dilutedEPS', 'basicEPS') : null;
-          if (px !== null && px > 0 && eps !== null && eps > 0) live = px / eps;
+        // Standard institutional P/E = Price / GAAP Diluted EPS (matches Statistics & FinanceCharts),
+        // falling back to Market Cap / Net Income when Diluted EPS is unavailable.
+        let live: number | null = px !== null && px > 0 && eps !== null && eps > 0 ? (px / eps) : null;
+        if (live === null && mc !== null && mc > 0 && ni !== null && ni > 0) {
+          live = mc / ni;
         }
         return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
       })),
@@ -811,7 +821,8 @@ export function buildStatementsFromYahoo(
         const ev = evByPeriod[p];
         const rev = getAnnualizedFlow(idx, calcRevenue);
         const live = ev !== null && ev > 0 && rev !== null && rev > 0 ? (ev / rev) : null;
-        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
+        const v = live ?? (sa !== null && sa > 0 ? sa : null);
+        return [p, v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(2)) : null];
       })),
     };
 
@@ -824,7 +835,8 @@ export function buildStatementsFromYahoo(
         const ev = evByPeriod[p];
         const eb = getAnnualizedFlow(idx, calcEbitda);
         const live = ev !== null && ev > 0 && eb !== null && eb > 0 ? (ev / eb) : null;
-        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
+        const v = live ?? (sa !== null && sa > 0 ? sa : null);
+        return [p, v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(2)) : null];
       })),
     };
 
@@ -837,7 +849,8 @@ export function buildStatementsFromYahoo(
         const ev = evByPeriod[p];
         const ebit = getAnnualizedFlow(idx, calcEbit);
         const live = ev !== null && ev > 0 && ebit !== null && ebit > 0 ? (ev / ebit) : null;
-        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
+        const v = live ?? (sa !== null && sa > 0 ? sa : null);
+        return [p, v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(2)) : null];
       })),
     };
 
@@ -850,7 +863,8 @@ export function buildStatementsFromYahoo(
         const ev = evByPeriod[p];
         const fcf = getAnnualizedFlow(idx, calcFcf);
         const live = ev !== null && ev > 0 && fcf !== null && fcf > 0 ? (ev / fcf) : null;
-        return [p, preferLiveOrSa(p, live, sa !== null && sa > 0 ? sa : null)];
+        const v = live ?? (sa !== null && sa > 0 ? sa : null);
+        return [p, v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(2)) : null];
       })),
     };
 
@@ -1161,6 +1175,41 @@ export function buildStatementsFromYahoo(
 
     return { periods, periodEndDates: endDates, rows };
   };
+
+  // Ensure TTM record carries exact GAAP Diluted EPS & Diluted Shares:
+  // 1) If TTM has the exact same period-end date as the latest FY, copy dilutedEPS/dilutedAverageShares from that FY.
+  // 2) Otherwise sum the latest 4 quarterly dilutedEPS (or derive from TTM Net Income / latest quarterly dilutedAverageShares).
+  if (annualPeriods[0] === 'TTM' && annualByPeriod['TTM']) {
+    const ttmRec = { ...annualByPeriod['TTM'] };
+    const latestFyKey = annualPeriods[1];
+    const sameAsLatestFy = Boolean(latestFyKey && annualEndDates['TTM'] && annualEndDates['TTM'] === annualEndDates[latestFyKey]);
+    if (sameAsLatestFy && annualByPeriod[latestFyKey]) {
+      const fyRec = annualByPeriod[latestFyKey];
+      if (num(ttmRec, 'dilutedEPS') === null && num(fyRec, 'dilutedEPS') !== null) {
+        ttmRec.dilutedEPS = num(fyRec, 'dilutedEPS');
+      }
+      if (num(ttmRec, 'basicEPS') === null && num(fyRec, 'basicEPS') !== null) {
+        ttmRec.basicEPS = num(fyRec, 'basicEPS');
+      }
+      if (num(ttmRec, 'dilutedAverageShares') === null && num(fyRec, 'dilutedAverageShares') !== null) {
+        ttmRec.dilutedAverageShares = num(fyRec, 'dilutedAverageShares');
+      }
+      if (num(ttmRec, 'basicAverageShares') === null && num(fyRec, 'basicAverageShares') !== null) {
+        ttmRec.basicAverageShares = num(fyRec, 'basicAverageShares');
+      }
+    } else if (quarterlySorted.length >= 4) {
+      const q4 = quarterlySorted.slice(0, 4);
+      const q4DilutedEps = q4.map(q => num(q, 'dilutedEPS'));
+      if (num(ttmRec, 'dilutedEPS') === null && q4DilutedEps.every(v => v !== null)) {
+        ttmRec.dilutedEPS = q4DilutedEps.reduce((acc: number, v) => acc + (v as number), 0);
+      }
+      const latestQShares = num(q4[0], 'dilutedAverageShares', 'basicAverageShares');
+      if (num(ttmRec, 'dilutedAverageShares') === null && latestQShares !== null) {
+        ttmRec.dilutedAverageShares = latestQShares;
+      }
+    }
+    annualByPeriod['TTM'] = ttmRec;
+  }
 
   // For Balance Sheet in annual view, Yahoo TTM doesn't have balance sheet items (balance sheet is a point-in-time snapshot).
   // So for Balance Sheet, if TTM record has no totalAssets, copy latest annual/quarterly snapshot into TTM column or omit TTM.

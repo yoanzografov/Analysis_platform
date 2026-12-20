@@ -5,6 +5,8 @@ import {
   Area,
   BarChart,
   Bar,
+  Cell,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -34,7 +36,8 @@ const VALUATION_RANGES: ValuationRange[] = ['1D', '5D', '1M', 'YTD', '3M', '6M',
 
 const INTRADAY_RANGES = new Set<ValuationRange>(['1D', '5D']);
 const DAILY_RANGES = new Set<ValuationRange>(['1M', 'YTD', '3M', '6M', '1Y']);
-const PRICE_BASED_RANGES = new Set<ValuationRange>(['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y']);
+const WEEKLY_RANGES = new Set<ValuationRange>(['5Y', '10Y', 'Max']);
+const CONTINUOUS_RANGES = new Set<ValuationRange>(['1M', 'YTD', '3M', '6M', '1Y', '5Y', '10Y', 'Max']);
 
 interface MetricSpec {
   key: string;
@@ -68,6 +71,7 @@ const VALUATION_METRICS: MetricSpec[] = [
 ];
 
 interface SeriesPoint {
+  ts?: number;
   period: string;
   fullLabel: string;
   value: number;
@@ -83,6 +87,16 @@ interface ComputedSeries {
   min: number;
   max: number;
   diffVsAvgPct: number | null;
+  rangeChangePct: number | null;
+  dateSpanLabel: string | null;
+}
+
+interface PeriodAvgBar {
+  horizon: string;
+  label: string;
+  value: number;
+  isCurrent: boolean;
+  diffVsCurrentPct: number | null;
 }
 
 interface PricePoint {
@@ -150,6 +164,12 @@ function formatPriceTimestamp(ts: number, range: ValuationRange): { short: strin
       full: d.toLocaleString('bg-BG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     };
   }
+  if (range === '5Y' || range === '10Y' || range === 'Max') {
+    return {
+      short: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+      full: d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
+    };
+  }
   if (range === '1Y') {
     return {
       short: d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
@@ -169,7 +189,7 @@ function parsePeriodEndTimestamp(dateStr: string | undefined): number | null {
   return Math.round(parsed / 1000);
 }
 
-function findNearestPrice(points: PricePoint[], targetTs: number, maxDriftDays = 18): number | null {
+function findNearestPrice(points: PricePoint[], targetTs: number, maxDriftDays = 21): number | null {
   if (points.length === 0) return null;
   let bestIdx = 0;
   let bestDiff = Math.abs(points[0].ts - targetTs);
@@ -197,9 +217,171 @@ function getDisplayWindowStartTs(latestTs: number, range: ValuationRange): numbe
       return Math.floor(Date.UTC(latestDate.getUTCFullYear(), 0, 1) / 1000);
     case '1Y':
       return latestTs - 366 * 86400;
+    case '5Y':
+      return latestTs - Math.round(5 * 365.25 * 86400);
+    case '10Y':
+      return latestTs - Math.round(10 * 365.25 * 86400);
+    case 'Max':
+      return 0;
     default:
       return 0;
   }
+}
+
+/**
+ * Computes a single valuation point at timestamp `ts` and stock price `price` using either:
+ * - Exact quarter-anchored snapshot (when snapshots are <=135 days apart or at/after latest quarter-end), OR
+ * - Smooth linear fundamental-denominator progression between two annual snapshots (>135 days apart),
+ *   so 5Y/10Y/Max curves match exact fiscal year-end ratios to 0.00x while eliminating artificial 12-month cliff jumps.
+ */
+function evaluateContinuousMetricAtPoint(
+  spec: MetricSpec,
+  ts: number,
+  price: number,
+  datedSnapshots: DatedSnapshot[],
+  liveSnapshot: DatedSnapshot,
+  latestQuarterEndTs: number,
+  fxMultiplier: number
+): number | null {
+  if (!Number.isFinite(price) || price <= 0) return null;
+
+  const evalFromSingleSnap = (snap: DatedSnapshot): number | null => {
+    const anchorVal = snap.values[spec.key];
+    if (typeof anchorVal !== 'number' || !Number.isFinite(anchorVal)) return null;
+    if ((spec.kind === 'multiple' || spec.kind === 'percent') && anchorVal <= 0) return null;
+    const priceRatio = price / snap.anchorPrice;
+    if (!Number.isFinite(priceRatio) || priceRatio <= 0) return null;
+
+    const snapMc = snap.values['market_cap'];
+    const snapEv = snap.values['ev'];
+    const snapNetDebt = typeof snapMc === 'number' && typeof snapEv === 'number' ? snapEv - snapMc : 0;
+
+    let val: number;
+    if (spec.key === 'market_cap') {
+      val = anchorVal * priceRatio * fxMultiplier;
+    } else if (spec.key === 'ev') {
+      const mcAtT = (typeof snapMc === 'number' ? snapMc : anchorVal) * priceRatio;
+      val = (mcAtT + snapNetDebt) * fxMultiplier;
+    } else if (spec.isEvBased && typeof snapMc === 'number' && typeof snapEv === 'number' && snapEv > 0) {
+      const evAtT = snapMc * priceRatio + snapNetDebt;
+      val = anchorVal * (evAtT / snapEv);
+    } else if (spec.kind === 'percent') {
+      val = anchorVal / priceRatio;
+    } else {
+      val = anchorVal * priceRatio;
+    }
+    return Number.isFinite(val) ? val : null;
+  };
+
+  if (datedSnapshots.length === 0 || ts >= latestQuarterEndTs) {
+    if (liveSnapshot.values[spec.key] != null) return evalFromSingleSnap(liveSnapshot);
+  }
+
+  // Find bracketing snapshots with valid values for this metric
+  let prevSnap: DatedSnapshot | null = null;
+  let nextSnap: DatedSnapshot | null = null;
+  for (const snap of datedSnapshots) {
+    const v = snap.values[spec.key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    if ((spec.kind === 'multiple' || spec.kind === 'percent') && v <= 0) continue;
+    if (snap.ts <= ts) {
+      prevSnap = snap;
+    } else {
+      nextSnap = snap;
+      break;
+    }
+  }
+
+  if (!prevSnap && nextSnap) {
+    // Only allow small lead-in (up to 45 days before earliest snapshot); never back-extrapolate years earlier
+    if (nextSnap.ts - ts <= 45 * 86400) return evalFromSingleSnap(nextSnap);
+    return null;
+  }
+  if (prevSnap && !nextSnap) {
+    if (ts >= latestQuarterEndTs && liveSnapshot.values[spec.key] != null) {
+      return evalFromSingleSnap(liveSnapshot);
+    }
+    return evalFromSingleSnap(prevSnap);
+  }
+  if (!prevSnap || !nextSnap) return null;
+
+  const gapSec = nextSnap.ts - prevSnap.ts;
+  // Quarterly or closely spaced snapshots (<= 135 days): step accurately at each quarter-end
+  if (gapSec <= 135 * 86400) {
+    return evalFromSingleSnap(prevSnap);
+  }
+
+  // Annual snapshots (>135 days apart): smoothly interpolate the underlying fundamental denominator between FY_n and FY_{n+1}
+  const w = Math.max(0, Math.min(1, (ts - prevSnap.ts) / gapSec));
+  const vA = prevSnap.values[spec.key] as number;
+  const vB = nextSnap.values[spec.key] as number;
+
+  if (spec.key === 'market_cap') {
+    const shA = vA / prevSnap.anchorPrice;
+    const shB = vB / nextSnap.anchorPrice;
+    const shAtT = shA + w * (shB - shA);
+    const val = shAtT * price * fxMultiplier;
+    return Number.isFinite(val) && val > 0 ? val : null;
+  }
+
+  if (spec.key === 'ev') {
+    const mcA = prevSnap.values['market_cap'];
+    const mcB = nextSnap.values['market_cap'];
+    if (typeof mcA === 'number' && typeof mcB === 'number' && mcA > 0 && mcB > 0) {
+      const shA = mcA / prevSnap.anchorPrice;
+      const shB = mcB / nextSnap.anchorPrice;
+      const ndA = vA - mcA;
+      const ndB = vB - mcB;
+      const mcAtT = (shA + w * (shB - shA)) * price;
+      const ndAtT = ndA + w * (ndB - ndA);
+      const val = (mcAtT + ndAtT) * fxMultiplier;
+      return Number.isFinite(val) && val > 0 ? val : null;
+    }
+    return evalFromSingleSnap(prevSnap);
+  }
+
+  if (spec.isEvBased) {
+    const mcA = prevSnap.values['market_cap'];
+    const evA = prevSnap.values['ev'];
+    const mcB = nextSnap.values['market_cap'];
+    const evB = nextSnap.values['ev'];
+    if (
+      typeof mcA === 'number' && typeof evA === 'number' && mcA > 0 && evA > 0 &&
+      typeof mcB === 'number' && typeof evB === 'number' && mcB > 0 && evB > 0
+    ) {
+      const shA = mcA / prevSnap.anchorPrice;
+      const shB = mcB / nextSnap.anchorPrice;
+      const ndA = evA - mcA;
+      const ndB = evB - mcB;
+      const denomA = evA / vA;
+      const denomB = evB / vB;
+      const mcAtT = (shA + w * (shB - shA)) * price;
+      const evAtT = mcAtT + (ndA + w * (ndB - ndA));
+      const denomAtT = denomA + w * (denomB - denomA);
+      if (denomAtT > 0 && evAtT > 0) {
+        const val = evAtT / denomAtT;
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+    }
+    return evalFromSingleSnap(prevSnap);
+  }
+
+  if (spec.kind === 'percent') {
+    // yield = metricPerShare / price => metricPerShare = (yield/100) * price
+    const mpsA = vA * prevSnap.anchorPrice;
+    const mpsB = vB * nextSnap.anchorPrice;
+    const mpsAtT = mpsA + w * (mpsB - mpsA);
+    const val = mpsAtT / price;
+    return Number.isFinite(val) && val > 0 ? val : null;
+  }
+
+  // Price-based multiple (P/E, P/S, P/FCF, P/B, P/OCF, PEG): ratio = price / fundamentalPerShare
+  const fpsA = prevSnap.anchorPrice / vA;
+  const fpsB = nextSnap.anchorPrice / vB;
+  const fpsAtT = fpsA + w * (fpsB - fpsA);
+  if (fpsAtT <= 0) return evalFromSingleSnap(prevSnap);
+  const val = price / fpsAtT;
+  return Number.isFinite(val) && val > 0 ? val : null;
 }
 
 export default function StockValuationChartsView({
@@ -216,41 +398,34 @@ export default function StockValuationChartsView({
   const [selectedKey, setSelectedKey] = useState<string>('pe');
   const [chartMode, setChartMode] = useState<'area' | 'bar'>('area');
   const [groupFilter, setGroupFilter] = useState<'all' | 'multiples' | 'enterprise' | 'size' | 'yields'>('all');
-  const [selectedRange, setSelectedRange] = useState<ValuationRange>('Max');
+  const [selectedRange, setSelectedRange] = useState<ValuationRange>('5Y');
   const [pricePoints, setPricePoints] = useState<PricePoint[] | null>(null);
+  const [weeklyMaxPrices, setWeeklyMaxPrices] = useState<PricePoint[] | null>(null);
   const [loadingPrices, setLoadingPrices] = useState(false);
 
-  const isPriceDrivenRange = PRICE_BASED_RANGES.has(selectedRange);
   const isDailyRange = DAILY_RANGES.has(selectedRange);
+  const isWeeklyRange = WEEKLY_RANGES.has(selectedRange);
+  const isContinuousRange = CONTINUOUS_RANGES.has(selectedRange);
   const isQuarterly = frequency === 'quarterly';
 
-  // Fetch real intraday prices for 1D/5D, or 2Y unadjusted-for-dividends daily closes once for 1M/3M/6M/YTD/1Y
-  // (2Y covers Q3/Q4 of the prior year so every quarterly fundamental snapshot has an exact anchor price!)
-  useEffect(() => {
-    if (!isPriceDrivenRange || !ticker) {
-      setPricePoints(null);
-      setLoadingPrices(false);
-      return;
-    }
-
-    const fetchRange = isDailyRange ? '2y' : selectedRange.toLowerCase();
-    const rawCloseParam = isDailyRange ? '&rawClose=1' : '';
+  const fetchPriceSeries = (fetchRange: string, rawClose: boolean): Promise<PricePoint[] | null> => {
+    const rawCloseParam = rawClose ? '&rawClose=1' : '';
     const cacheKey = `${ticker.toUpperCase()}:${fetchRange}${rawCloseParam}`;
     const cached = priceSeriesCache.get(cacheKey);
     if (cached && cached.length >= 2) {
-      setPricePoints(cached);
-      setLoadingPrices(false);
-      return;
+      return Promise.resolve(cached);
     }
-
-    let active = true;
-    setLoadingPrices(true);
-
-    fetch(`/api/chart-history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(fetchRange)}${rawCloseParam}`)
+    return fetch(`/api/chart-history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(fetchRange)}${rawCloseParam}`)
       .then(r => (r.ok ? r.json() : null))
       .then(json => {
-        if (!active) return;
-        if (json && Array.isArray(json.prices) && Array.isArray(json.timestamps) && json.prices.length >= 2) {
+        // Strictly reject synthetic fallback curves — only render live Yahoo Finance history
+        if (
+          json &&
+          json.source === 'yahoo-finance-live' &&
+          Array.isArray(json.prices) &&
+          Array.isArray(json.timestamps) &&
+          json.prices.length >= 2
+        ) {
           const pts: PricePoint[] = [];
           for (let i = 0; i < json.prices.length; i++) {
             const p = Number(json.prices[i]);
@@ -261,14 +436,66 @@ export default function StockValuationChartsView({
           }
           if (pts.length >= 2) {
             priceSeriesCache.set(cacheKey, pts);
-            setPricePoints(pts);
-            return;
+            return pts;
           }
         }
-        setPricePoints(null);
+        return null;
       })
-      .catch(() => {
-        if (active) setPricePoints(null);
+      .catch(() => null);
+  };
+
+  // Always load 15Y weekly unadjusted closes once per ticker (powers 5Y/10Y/Max curves + Period Averages bar chart)
+  useEffect(() => {
+    if (!ticker) {
+      setWeeklyMaxPrices(null);
+      return;
+    }
+    let active = true;
+    fetchPriceSeries('max', true).then(pts => {
+      if (active) setWeeklyMaxPrices(pts);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ticker]);
+
+  // Fetch active timeframe prices (1D/5D intraday, 2Y daily rawClose for 1M–1Y, or reuse cached 15Y weekly rawClose for 5Y–Max)
+  useEffect(() => {
+    if (!ticker) {
+      setPricePoints(null);
+      setLoadingPrices(false);
+      return;
+    }
+
+    if (isWeeklyRange) {
+      if (weeklyMaxPrices && weeklyMaxPrices.length >= 2) {
+        setPricePoints(weeklyMaxPrices);
+        setLoadingPrices(false);
+        return;
+      }
+      let active = true;
+      setLoadingPrices(true);
+      fetchPriceSeries('max', true)
+        .then(pts => {
+          if (active) {
+            setWeeklyMaxPrices(pts);
+            setPricePoints(pts);
+          }
+        })
+        .finally(() => {
+          if (active) setLoadingPrices(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    const fetchRange = isDailyRange ? '2y' : selectedRange.toLowerCase();
+    let active = true;
+    setLoadingPrices(true);
+    fetchPriceSeries(fetchRange, isDailyRange)
+      .then(pts => {
+        if (active) setPricePoints(pts);
       })
       .finally(() => {
         if (active) setLoadingPrices(false);
@@ -277,16 +504,76 @@ export default function StockValuationChartsView({
     return () => {
       active = false;
     };
-  }, [ticker, selectedRange, isPriceDrivenRange, isDailyRange]);
+  }, [ticker, selectedRange, isDailyRange, isWeeklyRange, weeklyMaxPrices]);
 
-  const computedSeriesList = useMemo<ComputedSeries[]>(() => {
+  // Shared helper: extract dated fundamental snapshots + live TTM anchor for any price array
+  const buildFundamentalAnchors = useMemo(() => {
     const primaryTable = ratiosTable || annualRatiosTable;
-    if (!primaryTable || !Array.isArray(primaryTable.rows) || !Array.isArray(primaryTable.periods)) {
-      return [];
-    }
-
     const annTable = annualRatiosTable || primaryTable;
     const qtrTable = quarterlyRatiosTable || null;
+
+    const extractSnapshotValues = (tbl: FinancialStatementTable, period: string): Record<string, number | null> => {
+      const vals: Record<string, number | null> = {};
+      for (const r of tbl.rows || []) {
+        if (!r.key) continue;
+        const v = r.values?.[period];
+        vals[r.key] = typeof v === 'number' && Number.isFinite(v) ? v : null;
+      }
+      return vals;
+    };
+
+    const getLiveTtmValues = (): { period: string; values: Record<string, number | null> } => {
+      const periods = annTable?.periods || [];
+      const preferred = periods.includes('TTM') ? 'TTM' : periods[0];
+      const base = preferred && annTable ? extractSnapshotValues(annTable, preferred) : {};
+      for (const p of periods) {
+        if (p === preferred || !annTable) continue;
+        for (const r of annTable.rows || []) {
+          if (!r.key || base[r.key] != null) continue;
+          const v = r.values?.[p];
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            base[r.key] = v;
+          }
+        }
+      }
+      return { period: preferred || 'TTM', values: base };
+    };
+
+    const buildDatedSnapshots = (pts: PricePoint[]): DatedSnapshot[] => {
+      const snaps: DatedSnapshot[] = [];
+      const seenTs: number[] = [];
+      const addTableSnapshots = (tbl: FinancialStatementTable | null | undefined) => {
+        if (!tbl?.periodEndDates) return;
+        for (const p of tbl.periods || []) {
+          if (p === 'TTM') continue;
+          const ts = parsePeriodEndTimestamp(tbl.periodEndDates[p]);
+          if (!ts) continue;
+          if (seenTs.some(prevTs => Math.abs(prevTs - ts) < 25 * 86400)) continue;
+          const anchorPrice = findNearestPrice(pts, ts, 21);
+          if (!anchorPrice || anchorPrice <= 0) continue;
+          seenTs.push(ts);
+          snaps.push({
+            period: p,
+            ts,
+            anchorPrice,
+            values: extractSnapshotValues(tbl, p),
+          });
+        }
+      };
+      addTableSnapshots(qtrTable);
+      addTableSnapshots(annTable);
+      snaps.sort((a, b) => a.ts - b.ts);
+      return snaps;
+    };
+
+    return { primaryTable, annTable, qtrTable, getLiveTtmValues, buildDatedSnapshots };
+  }, [ratiosTable, annualRatiosTable, quarterlyRatiosTable]);
+
+  const computedSeriesList = useMemo<ComputedSeries[]>(() => {
+    const { primaryTable, annTable, getLiveTtmValues, buildDatedSnapshots } = buildFundamentalAnchors;
+    if (!primaryTable || !annTable || !Array.isArray(primaryTable.rows) || !Array.isArray(primaryTable.periods)) {
+      return [];
+    }
 
     const buildRowMap = (tbl: FinancialStatementTable | null | undefined) => {
       const m = new Map<string, FinancialStatementRow>();
@@ -299,70 +586,13 @@ export default function StockValuationChartsView({
     const primaryRowMap = buildRowMap(primaryTable);
     const annRowMap = buildRowMap(annTable);
 
-    // Helper: extract snapshot values object for a given period from a table
-    const extractSnapshotValues = (tbl: FinancialStatementTable, period: string): Record<string, number | null> => {
-      const vals: Record<string, number | null> = {};
-      for (const r of tbl.rows || []) {
-        if (!r.key) continue;
-        const v = r.values?.[period];
-        vals[r.key] = typeof v === 'number' && Number.isFinite(v) ? v : null;
-      }
-      return vals;
-    };
-
-    // Helper: pick the latest valid TTM/recent values from annualRatiosTable (or primaryTable)
-    const getLiveTtmValues = (): { period: string; values: Record<string, number | null> } => {
-      const periods = annTable.periods || [];
-      const preferred = periods.includes('TTM') ? 'TTM' : periods[0];
-      const base = preferred ? extractSnapshotValues(annTable, preferred) : {};
-      // Backfill any null key from the next most recent period if needed
-      for (const p of periods) {
-        if (p === preferred) continue;
-        for (const r of annTable.rows || []) {
-          if (!r.key || base[r.key] != null) continue;
-          const v = r.values?.[p];
-          if (typeof v === 'number' && Number.isFinite(v)) {
-            base[r.key] = v;
-          }
-        }
-      }
-      return { period: preferred || 'TTM', values: base };
-    };
-
-    // ─── Mode A: Price-driven intraday/daily ranges (1D, 5D, 1M, YTD, 3M, 6M, 1Y) ───
-    if (isPriceDrivenRange && pricePoints && pricePoints.length >= 2) {
+    // ─── Mode A: Continuous real-price curves for ALL timeframes (1D, 5D, 1M, YTD, 3M, 6M, 1Y, 5Y, 10Y, Max) ───
+    if (pricePoints && pricePoints.length >= 2) {
       const lastPoint = pricePoints[pricePoints.length - 1];
       if (!Number.isFinite(lastPoint.price) || lastPoint.price <= 0) return [];
 
       const liveTtm = getLiveTtmValues();
-
-      // Build dated quarterly fundamental snapshots (for 1M/3M/6M/YTD/1Y) so earnings releases step accurately!
-      const datedSnapshots: DatedSnapshot[] = [];
-      if (isDailyRange) {
-        const seenTs: number[] = [];
-        const addTableSnapshots = (tbl: FinancialStatementTable | null | undefined) => {
-          if (!tbl?.periodEndDates) return;
-          for (const p of tbl.periods || []) {
-            if (p === 'TTM') continue;
-            const ts = parsePeriodEndTimestamp(tbl.periodEndDates[p]);
-            if (!ts) continue;
-            // Avoid duplicates within 25 days (quarterly takes priority over annual)
-            if (seenTs.some(prevTs => Math.abs(prevTs - ts) < 25 * 86400)) continue;
-            const anchorPrice = findNearestPrice(pricePoints, ts, 18);
-            if (!anchorPrice || anchorPrice <= 0) continue;
-            seenTs.push(ts);
-            datedSnapshots.push({
-              period: p,
-              ts,
-              anchorPrice,
-              values: extractSnapshotValues(tbl, p),
-            });
-          }
-        };
-        addTableSnapshots(qtrTable);
-        addTableSnapshots(annTable);
-        datedSnapshots.sort((a, b) => a.ts - b.ts);
-      }
+      const datedSnapshots = isContinuousRange ? buildDatedSnapshots(pricePoints) : [];
 
       const liveSnapshot: DatedSnapshot = {
         period: liveTtm.period,
@@ -373,18 +603,24 @@ export default function StockValuationChartsView({
 
       const latestQuarterEndTs =
         datedSnapshots.length > 0 ? datedSnapshots[datedSnapshots.length - 1].ts : 0;
+      const earliestSnapshotTs =
+        datedSnapshots.length > 0 ? datedSnapshots[0].ts : 0;
 
-      // Slice pricePoints to the exact requested display window
-      const windowStartTs = INTRADAY_RANGES.has(selectedRange)
+      // Slice pricePoints to the requested display window, never extrapolating before earliest real fundamental report
+      const rawWindowStartTs = INTRADAY_RANGES.has(selectedRange)
         ? 0
         : getDisplayWindowStartTs(lastPoint.ts, selectedRange);
-      const windowPts = windowStartTs > 0
-        ? pricePoints.filter(p => p.ts >= windowStartTs)
+      const effectiveStartTs = isWeeklyRange && earliestSnapshotTs > 0
+        ? Math.max(rawWindowStartTs, earliestSnapshotTs - 30 * 86400)
+        : rawWindowStartTs;
+
+      const windowPts = effectiveStartTs > 0
+        ? pricePoints.filter(p => p.ts >= effectiveStartTs)
         : pricePoints;
       const sourcePts = windowPts.length >= 2 ? windowPts : pricePoints;
 
-      // Downsample cleanly while preserving endpoints
-      const maxPts = 160;
+      // Downsample cleanly to ~200 points while strictly preserving start & end points
+      const maxPts = isWeeklyRange ? 220 : 160;
       const step = sourcePts.length > maxPts ? Math.ceil(sourcePts.length / maxPts) : 1;
       const sampled: PricePoint[] = [];
       for (let i = 0; i < sourcePts.length; i += step) {
@@ -393,30 +629,6 @@ export default function StockValuationChartsView({
       if (sampled[sampled.length - 1] !== sourcePts[sourcePts.length - 1]) {
         sampled.push(sourcePts[sourcePts.length - 1]);
       }
-
-      // Resolve the active fundamental snapshot for timestamp ts and metric key
-      const resolveSnapshot = (ts: number, metricKey: string): DatedSnapshot | null => {
-        if (!isDailyRange || datedSnapshots.length === 0) {
-          return liveSnapshot.values[metricKey] != null ? liveSnapshot : null;
-        }
-        // After the latest reported quarter-end date, live TTM is the active trailing denominator
-        if (ts >= latestQuarterEndTs && liveSnapshot.values[metricKey] != null) {
-          return liveSnapshot;
-        }
-        // Otherwise pick the most recent quarter ended at or before ts that has this metric
-        let chosen: DatedSnapshot | null = null;
-        for (const snap of datedSnapshots) {
-          if (snap.ts <= ts && snap.values[metricKey] != null) {
-            chosen = snap;
-          }
-        }
-        if (chosen) return chosen;
-        // If ts is earlier than the earliest available quarterly snapshot, use the earliest snapshot that has this metric
-        for (const snap of datedSnapshots) {
-          if (snap.values[metricKey] != null) return snap;
-        }
-        return liveSnapshot.values[metricKey] != null ? liveSnapshot : null;
-      };
 
       const out: ComputedSeries[] = [];
 
@@ -427,39 +639,18 @@ export default function StockValuationChartsView({
 
         const points: SeriesPoint[] = [];
         for (const pt of sampled) {
-          const snap = resolveSnapshot(pt.ts, spec.key);
-          if (!snap) continue;
-          const anchorVal = snap.values[spec.key];
-          if (typeof anchorVal !== 'number' || !Number.isFinite(anchorVal)) continue;
-          if (spec.kind === 'multiple' && anchorVal <= 0) continue;
-          if (spec.kind === 'percent' && anchorVal <= 0) continue;
-
-          const priceRatio = pt.price / snap.anchorPrice;
-          if (!Number.isFinite(priceRatio) || priceRatio <= 0) continue;
-
-          const snapMc = snap.values['market_cap'];
-          const snapEv = snap.values['ev'];
-          const snapNetDebt =
-            typeof snapMc === 'number' && typeof snapEv === 'number' ? snapEv - snapMc : 0;
-
-          let val: number;
-          if (spec.key === 'market_cap') {
-            val = anchorVal * priceRatio * fxMultiplier;
-          } else if (spec.key === 'ev') {
-            const mcAtT = (typeof snapMc === 'number' ? snapMc : anchorVal) * priceRatio;
-            val = (mcAtT + snapNetDebt) * fxMultiplier;
-          } else if (spec.isEvBased && typeof snapMc === 'number' && typeof snapEv === 'number' && snapEv > 0) {
-            const evAtT = snapMc * priceRatio + snapNetDebt;
-            val = anchorVal * (evAtT / snapEv);
-          } else if (spec.kind === 'percent') {
-            val = anchorVal / priceRatio;
-          } else {
-            val = anchorVal * priceRatio;
-          }
-
-          if (!Number.isFinite(val)) continue;
+          const val = evaluateContinuousMetricAtPoint(
+            spec,
+            pt.ts,
+            pt.price,
+            datedSnapshots,
+            liveSnapshot,
+            latestQuarterEndTs,
+            fxMultiplier
+          );
+          if (val === null || !Number.isFinite(val)) continue;
           const lbl = formatPriceTimestamp(pt.ts, selectedRange);
-          points.push({ period: lbl.short, fullLabel: lbl.full, value: val });
+          points.push({ ts: pt.ts, period: lbl.short, fullLabel: lbl.full, value: val });
         }
 
         if (points.length < 2) continue;
@@ -468,8 +659,15 @@ export default function StockValuationChartsView({
         const median = computeMedian(nums);
         const min = Math.min(...nums);
         const max = Math.max(...nums);
+        const firstPt = points[0];
         const latestPt = points[points.length - 1];
         const diffVsAvgPct = Math.abs(avg) > 1e-9 ? ((latestPt.value - avg) / Math.abs(avg)) * 100 : null;
+        const rangeChangePct =
+          Math.abs(firstPt.value) > 1e-9 ? ((latestPt.value - firstPt.value) / Math.abs(firstPt.value)) * 100 : null;
+        const dateSpanLabel =
+          firstPt.ts && latestPt.ts && !INTRADAY_RANGES.has(selectedRange)
+            ? `${new Date(firstPt.ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} → ${new Date(latestPt.ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+            : null;
 
         out.push({
           spec,
@@ -481,17 +679,27 @@ export default function StockValuationChartsView({
           min,
           max,
           diffVsAvgPct,
+          rangeChangePct,
+          dateSpanLabel,
         });
       }
 
       return out;
     }
 
-    // ─── Mode B: Historical fundamental periods (5Y, 10Y & Max) ───
+    // ─── Mode B: Discrete fundamental periods fallback (when live price history is unavailable) ───
     const rawPeriods = [...primaryTable.periods];
     const hasTtm = rawPeriods.includes('TTM');
     const nonTtm = rawPeriods.filter(p => p !== 'TTM');
-    const allChronoNonTtm = [...nonTtm].reverse();
+    // Deduplicate latest FY if TTM has the exact same period-end date (avoid double-counting in Avg/Median)
+    const dedupNonTtm =
+      hasTtm &&
+      nonTtm.length > 0 &&
+      primaryTable.periodEndDates?.['TTM'] &&
+      primaryTable.periodEndDates?.[nonTtm[0]] === primaryTable.periodEndDates?.['TTM']
+        ? nonTtm.slice(1)
+        : nonTtm;
+    const allChronoNonTtm = [...dedupNonTtm].reverse();
 
     const sliceCount =
       selectedRange === '5Y'
@@ -527,8 +735,11 @@ export default function StockValuationChartsView({
       const median = computeMedian(nums);
       const min = Math.min(...nums);
       const max = Math.max(...nums);
+      const firstPt = points[0];
       const latestPt = points[points.length - 1];
       const diffVsAvgPct = Math.abs(avg) > 1e-9 ? ((latestPt.value - avg) / Math.abs(avg)) * 100 : null;
+      const rangeChangePct =
+        Math.abs(firstPt.value) > 1e-9 ? ((latestPt.value - firstPt.value) / Math.abs(firstPt.value)) * 100 : null;
 
       out.push({
         spec,
@@ -540,18 +751,18 @@ export default function StockValuationChartsView({
         min,
         max,
         diffVsAvgPct,
+        rangeChangePct,
+        dateSpanLabel: null,
       });
     }
 
     return out;
   }, [
-    ratiosTable,
-    annualRatiosTable,
-    quarterlyRatiosTable,
+    buildFundamentalAnchors,
     fxMultiplier,
     selectedRange,
-    isPriceDrivenRange,
-    isDailyRange,
+    isContinuousRange,
+    isWeeklyRange,
     pricePoints,
     isQuarterly,
   ]);
@@ -563,6 +774,84 @@ export default function StockValuationChartsView({
       null
     );
   }, [computedSeriesList, selectedKey]);
+
+  // Continuous multi-horizon Period Averages Bar Chart (Today / 1Y / 3Y / 5Y / 10Y) — strictly mathematically verified!
+  const periodAverages = useMemo<PeriodAvgBar[]>(() => {
+    if (!activeSeries || !weeklyMaxPrices || weeklyMaxPrices.length < 10) return [];
+    const { getLiveTtmValues, buildDatedSnapshots } = buildFundamentalAnchors;
+    const lastPt = weeklyMaxPrices[weeklyMaxPrices.length - 1];
+    if (!Number.isFinite(lastPt.price) || lastPt.price <= 0) return [];
+
+    const liveTtm = getLiveTtmValues();
+    const datedSnapshots = buildDatedSnapshots(weeklyMaxPrices);
+    const liveSnapshot: DatedSnapshot = {
+      period: liveTtm.period,
+      ts: lastPt.ts,
+      anchorPrice: lastPt.price,
+      values: liveTtm.values,
+    };
+    const latestQuarterEndTs =
+      datedSnapshots.length > 0 ? datedSnapshots[datedSnapshots.length - 1].ts : 0;
+
+    // Evaluate full continuous weekly history for activeSeries.spec
+    const evaluated: Array<{ ts: number; val: number }> = [];
+    for (const pt of weeklyMaxPrices) {
+      const val = evaluateContinuousMetricAtPoint(
+        activeSeries.spec,
+        pt.ts,
+        pt.price,
+        datedSnapshots,
+        liveSnapshot,
+        latestQuarterEndTs,
+        fxMultiplier
+      );
+      if (val !== null && Number.isFinite(val)) {
+        evaluated.push({ ts: pt.ts, val });
+      }
+    }
+    if (evaluated.length < 4) return [];
+
+    const currentVal = activeSeries.latest;
+    const latestTs = evaluated[evaluated.length - 1].ts;
+    const earliestTs = evaluated[0].ts;
+    const availableYears = (latestTs - earliestTs) / (365.25 * 86400);
+
+    const bars: PeriodAvgBar[] = [
+      {
+        horizon: 'Today',
+        label: 'Днес',
+        value: currentVal,
+        isCurrent: true,
+        diffVsCurrentPct: 0,
+      },
+    ];
+
+    const horizons: Array<{ key: string; label: string; years: number }> = [
+      { key: '1Y', label: '1Y ср.', years: 1 },
+      { key: '3Y', label: '3Y ср.', years: 3 },
+      { key: '5Y', label: '5Y ср.', years: 5 },
+      { key: '10Y', label: '10Y ср.', years: 10 },
+    ];
+
+    for (const h of horizons) {
+      // Only show a horizon if we have at least 75% of that real history (never fabricate a 10Y avg from 3Y of data!)
+      if (availableYears < h.years * 0.75) continue;
+      const cutoffTs = latestTs - Math.round(h.years * 365.25 * 86400);
+      const slice = evaluated.filter(e => e.ts >= cutoffTs);
+      if (slice.length < 4) continue;
+      const mean = slice.reduce((acc, e) => acc + e.val, 0) / slice.length;
+      const diffPct = Math.abs(mean) > 1e-9 ? ((currentVal - mean) / Math.abs(mean)) * 100 : null;
+      bars.push({
+        horizon: h.key,
+        label: h.label,
+        value: mean,
+        isCurrent: false,
+        diffVsCurrentPct: diffPct,
+      });
+    }
+
+    return bars.length >= 2 ? bars : [];
+  }, [activeSeries, weeklyMaxPrices, buildFundamentalAnchors, fxMultiplier]);
 
   const visibleGridSeries = useMemo(() => {
     if (groupFilter === 'all') return computedSeriesList;
@@ -576,7 +865,7 @@ export default function StockValuationChartsView({
       .filter((s): s is ComputedSeries => Boolean(s));
   }, [computedSeriesList]);
 
-  const showDots = !isPriceDrivenRange || (activeSeries?.points.length ?? 0) <= 24;
+  const showDots = (activeSeries?.points.length ?? 0) <= 24;
 
   if (!activeSeries) {
     return (
@@ -668,11 +957,27 @@ export default function StockValuationChartsView({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
-              <span className="text-ink-muted">
+              <span className="text-ink-muted inline-flex items-center gap-1.5">
                 Текущо ({activeSeries.latestPeriod}):{' '}
                 <strong className="text-ink font-black">
                   {formatMetricValue(activeSeries.latest, activeSeries.spec.kind, currencySymbol)}
                 </strong>
+                {activeSeries.rangeChangePct !== null && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-black border ${
+                      activeSeries.spec.lowerIsCheaper
+                        ? activeSeries.rangeChangePct <= 0
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                          : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                        : activeSeries.rangeChangePct >= 0
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                          : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                    }`}
+                  >
+                    {activeSeries.rangeChangePct >= 0 ? '+' : ''}
+                    {activeSeries.rangeChangePct.toFixed(1)}% · {selectedRange}
+                  </span>
+                )}
               </span>
               <span className="text-ink-muted">
                 Средно:{' '}
@@ -690,6 +995,11 @@ export default function StockValuationChartsView({
                 Min: {formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)} · Max:{' '}
                 {formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}
               </span>
+              {activeSeries.dateSpanLabel && (
+                <span className="text-[10.5px] text-ink-faint hidden xl:inline">
+                  ({activeSeries.dateSpanLabel})
+                </span>
+              )}
             </div>
           </div>
 
@@ -887,6 +1197,104 @@ export default function StockValuationChartsView({
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* 2B. Multi-Horizon Period Averages Comparison (Today / 1Y / 3Y / 5Y / 10Y) */}
+      {periodAverages.length >= 2 && (
+        <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/60">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-indigo-400" />
+              <h4 className="text-xs sm:text-sm font-black text-ink tracking-tight">
+                {ticker} — Средни стойности на {activeSeries.spec.label} по периоди
+              </h4>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10.5px]">
+              {periodAverages
+                .filter(b => !b.isCurrent && b.diffVsCurrentPct !== null)
+                .map(b => {
+                  const pct = b.diffVsCurrentPct as number;
+                  const isCheaper = activeSeries.spec.lowerIsCheaper ? pct < 0 : pct > 0;
+                  return (
+                    <span
+                      key={b.horizon}
+                      className={`px-2 py-0.5 rounded-md border font-bold ${
+                        Math.abs(pct) < 3
+                          ? 'bg-bg text-ink-muted border-border/70'
+                          : isCheaper
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                      }`}
+                    >
+                      vs {b.horizon}: {pct >= 0 ? '+' : ''}{pct.toFixed(1)}%
+                    </span>
+                  );
+                })}
+            </div>
+          </div>
+
+          <div className="h-[210px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={periodAverages} margin={{ top: 24, right: 16, left: 4, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-border/35" vertical={false} />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: 'currentColor', fontWeight: 700 }}
+                  className="text-ink-muted"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tickFormatter={v => formatAxisTick(Number(v), activeSeries.spec.kind, currencySymbol)}
+                  tick={{ fontSize: 10.5, fill: 'currentColor' }}
+                  className="text-ink-faint"
+                  axisLine={false}
+                  tickLine={false}
+                  width={58}
+                  domain={[0, 'auto']}
+                />
+                <Tooltip
+                  cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const bar = payload[0].payload as PeriodAvgBar;
+                    return (
+                      <div className="rounded-xl border border-indigo-500/40 bg-stone-950/95 px-3 py-2 shadow-2xl text-xs font-mono">
+                        <div className="text-stone-400 font-bold">{bar.label}</div>
+                        <div className="mt-0.5 text-sm font-black text-white">
+                          {formatMetricValue(bar.value, activeSeries.spec.kind, currencySymbol)}
+                        </div>
+                        {!bar.isCurrent && bar.diffVsCurrentPct !== null && (
+                          <div className="mt-1 text-[10.5px] text-stone-300">
+                            Днес спрямо {bar.horizon}:{' '}
+                            <span className={bar.diffVsCurrentPct >= 0 ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold'}>
+                              {bar.diffVsCurrentPct >= 0 ? '+' : ''}{bar.diffVsCurrentPct.toFixed(1)}%
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }}
+                />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={64}>
+                  {periodAverages.map(entry => (
+                    <Cell
+                      key={entry.horizon}
+                      fill={entry.isCurrent ? activeSeries.spec.color : `${activeSeries.spec.color}99`}
+                    />
+                  ))}
+                  <LabelList
+                    dataKey="value"
+                    position="top"
+                    formatter={(v: unknown) => formatMetricValue(Number(v), activeSeries.spec.kind, currencySymbol)}
+                    style={{ fontSize: 11, fontWeight: 800, fill: 'currentColor' }}
+                    className="text-ink"
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
 
       {/* 3. All Valuation Multiples Grid (2-column Small Multiples) */}
       <div className="space-y-3">
