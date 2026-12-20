@@ -5,8 +5,9 @@ import {
   ExternalLink,
   ArrowRight,
   AlertTriangle,
-  Info,
 } from 'lucide-react';
+import MetricTooltipLabel from './MetricTooltipLabel';
+import { lookupStatisticTooltip } from '../data/statisticsTooltips';
 import type {
   StatisticRow,
   StatisticSection,
@@ -110,21 +111,15 @@ const SectionCard: React.FC<SectionCardProps> = ({
               className="border-b last:border-b-0 border-border/40 odd:bg-bg/30 hover:bg-card-hover/50 transition-colors"
             >
               <td className="py-2 px-4 text-ink-muted font-medium">
-                <span className="inline-flex items-center gap-1">
-                  <span>{row.label}</span>
-                  {row.formulaHint && (
-                    <span
-                      title={row.formulaHint}
-                      className="text-ink-faint hover:text-indigo-400 cursor-help inline-flex"
-                    >
-                      <Info className="w-3 h-3" />
-                    </span>
-                  )}
-                </span>
+                <MetricTooltipLabel
+                  label={row.label}
+                  tooltip={lookupStatisticTooltip(row.label, row.formulaHint)}
+                  liveFormulaHint={row.formulaHint}
+                />
               </td>
               <td
                 className={`py-2 px-4 text-right font-mono font-bold whitespace-nowrap ${getValueColorClass(row.label, row.value)}`}
-                title={row.rawTitle || row.formulaHint || undefined}
+                title={row.rawTitle || undefined}
               >
                 {row.value}
               </td>
