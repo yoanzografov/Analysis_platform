@@ -26,9 +26,9 @@ interface Props {
   frequency: 'annual' | 'quarterly' | 'ttm';
 }
 
-type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | 'Max';
+type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | '10Y' | 'Max';
 
-const VALUATION_RANGES: ValuationRange[] = ['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y', '5Y', 'Max'];
+const VALUATION_RANGES: ValuationRange[] = ['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y', '5Y', '10Y', 'Max'];
 
 const PRICE_BASED_RANGES = new Set<ValuationRange>(['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y']);
 
@@ -332,8 +332,13 @@ export default function StockValuationChartsView({
       return out;
     }
 
-    // Mode B: Historical fundamental periods (5Y & Max)
-    const sliceCount = selectedRange === '5Y' ? (isQuarterly ? 20 : 5) : Infinity;
+    // Mode B: Historical fundamental periods (5Y, 10Y & Max)
+    const sliceCount =
+      selectedRange === '5Y'
+        ? (isQuarterly ? 20 : 5)
+        : selectedRange === '10Y'
+          ? (isQuarterly ? 40 : 10)
+          : Infinity;
     const slicedNonTtm = Number.isFinite(sliceCount)
       ? allChronoNonTtm.slice(-sliceCount)
       : allChronoNonTtm;
