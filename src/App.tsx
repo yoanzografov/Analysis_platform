@@ -2621,7 +2621,79 @@ export default function App() {
 
           {/* Secondary Navigation Sections (Collapsible on mobile via Меню toggle, always visible on desktop) */}
           <div className={`${isMobileNavOpen ? 'flex' : 'hidden'} lg:flex flex-col gap-1`}>
-          {/* Fair Value Calculators Dropdown Menu (Unified inside Navigation Card) */}
+          {/* Other Category Dropdown */}
+          <div className="pt-1.5 mt-0.5 border-t border-border/50 flex flex-col">
+            <button
+              type="button"
+              onClick={() => {
+                setIsSidebarOtherOpen(!isSidebarOtherOpen);
+                switchTab('other');
+              }}
+              className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tracking-wide transition-all cursor-pointer flex items-center justify-between gap-2 group select-none ${
+                activeMainTab === 'other'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                  : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+              }`}
+              title="Отвори категория Other"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Layers className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${activeMainTab === 'other' ? 'text-white' : 'text-purple-400'}`} />
+                <span className="truncate">Other</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold ${
+                  activeMainTab === 'other' ? 'bg-white/20 text-white' : 'bg-purple-500/10 text-purple-400'
+                }`}>
+                  4
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${
+                  activeMainTab === 'other' ? 'text-white' : 'text-ink-muted group-hover:text-ink'
+                } ${isSidebarOtherOpen ? 'rotate-180' : ''}`} />
+              </div>
+            </button>
+
+            {isSidebarOtherOpen && (
+              <div className="mt-1 pl-2 flex flex-col gap-1 text-xs font-bold animate-in fade-in zoom-in-95 duration-150">
+                <button
+                  type="button"
+                  onClick={() => switchTab('other')}
+                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
+                >
+                  <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="truncate">Лог на известията</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    switchTab('other');
+                    setIsCsvUploaderOpen(true);
+                  }}
+                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Google Sheets & CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsQuoteModalOpen(true)}
+                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="truncate">Цитат на Деня</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowFinancialFlagsModal(true); setIsMobileNavOpen(false); }}
+                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Financial Flags 🟢🟡🔴</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Fair Value Calculators Dropdown Menu (Bottom utility group in Navigation) */}
           <div className="pt-1.5 mt-0.5 border-t border-border/50 flex flex-col">
             <button
               type="button"
@@ -2840,78 +2912,6 @@ export default function App() {
                 >
                   <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                   <span>Нов потребител (Изчисти)</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Other Category Dropdown */}
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => {
-                setIsSidebarOtherOpen(!isSidebarOtherOpen);
-                switchTab('other');
-              }}
-              className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tracking-wide transition-all cursor-pointer flex items-center justify-between gap-2 group select-none ${
-                activeMainTab === 'other'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-ink-muted hover:text-ink hover:bg-card-hover'
-              }`}
-              title="Отвори категория Other"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Layers className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${activeMainTab === 'other' ? 'text-white' : 'text-purple-400'}`} />
-                <span className="truncate">Other</span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold ${
-                  activeMainTab === 'other' ? 'bg-white/20 text-white' : 'bg-purple-500/10 text-purple-400'
-                }`}>
-                  4
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${
-                  activeMainTab === 'other' ? 'text-white' : 'text-ink-muted group-hover:text-ink'
-                } ${isSidebarOtherOpen ? 'rotate-180' : ''}`} />
-              </div>
-            </button>
-
-            {isSidebarOtherOpen && (
-              <div className="mt-1 pl-2 flex flex-col gap-1 text-xs font-bold animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  type="button"
-                  onClick={() => switchTab('other')}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="truncate">Лог на известията</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    switchTab('other');
-                    setIsCsvUploaderOpen(true);
-                  }}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">Google Sheets & CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsQuoteModalOpen(true)}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="truncate">Цитат на Деня</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowFinancialFlagsModal(true); setIsMobileNavOpen(false); }}
-                  className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer group"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">Financial Flags 🟢🟡🔴</span>
                 </button>
               </div>
             )}
