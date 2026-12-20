@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -11,7 +11,7 @@ import {
   Tooltip,
   ReferenceLine,
 } from 'recharts';
-import { BarChart3, TrendingUp, Maximize2, Layers } from 'lucide-react';
+import { BarChart3, TrendingUp, Maximize2, Layers, Loader2 } from 'lucide-react';
 import type { FinancialStatementTable, FinancialStatementRow } from '../types/stockAnalysis';
 import MetricTooltipLabel from './MetricTooltipLabel';
 import { lookupStatisticTooltip } from '../data/statisticsTooltips';
@@ -26,6 +26,12 @@ interface Props {
   frequency: 'annual' | 'quarterly' | 'ttm';
 }
 
+type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | 'Max';
+
+const VALUATION_RANGES: ValuationRange[] = ['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y', '5Y', 'Max'];
+
+const PRICE_BASED_RANGES = new Set<ValuationRange>(['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y']);
+
 interface MetricSpec {
   key: string;
   label: string;
@@ -34,22 +40,23 @@ interface MetricSpec {
   color: string;
   group: 'multiples' | 'enterprise' | 'size' | 'yields';
   lowerIsCheaper?: boolean;
+  isEvBased?: boolean;
 }
 
 const VALUATION_METRICS: MetricSpec[] = [
   { key: 'pe', label: 'P/E Ratio', tooltipKey: 'PE Ratio', kind: 'multiple', color: '#6366f1', group: 'multiples', lowerIsCheaper: true },
   { key: 'pe_forward', label: 'Forward P/E', tooltipKey: 'Forward PE', kind: 'multiple', color: '#8b5cf6', group: 'multiples', lowerIsCheaper: true },
-  { key: 'ev_ebitda', label: 'EV / EBITDA', tooltipKey: 'EV / EBITDA', kind: 'multiple', color: '#0ea5e9', group: 'enterprise', lowerIsCheaper: true },
+  { key: 'ev_ebitda', label: 'EV / EBITDA', tooltipKey: 'EV / EBITDA', kind: 'multiple', color: '#0ea5e9', group: 'enterprise', lowerIsCheaper: true, isEvBased: true },
   { key: 'pfcf', label: 'P/FCF Ratio', tooltipKey: 'P/FCF Ratio', kind: 'multiple', color: '#10b981', group: 'multiples', lowerIsCheaper: true },
-  { key: 'ev_fcf', label: 'EV / FCF', tooltipKey: 'EV / FCF', kind: 'multiple', color: '#14b8a6', group: 'enterprise', lowerIsCheaper: true },
+  { key: 'ev_fcf', label: 'EV / FCF', tooltipKey: 'EV / FCF', kind: 'multiple', color: '#14b8a6', group: 'enterprise', lowerIsCheaper: true, isEvBased: true },
   { key: 'ps', label: 'P/S Ratio', tooltipKey: 'PS Ratio', kind: 'multiple', color: '#f59e0b', group: 'multiples', lowerIsCheaper: true },
-  { key: 'ev_sales', label: 'EV / Sales', tooltipKey: 'EV / Sales', kind: 'multiple', color: '#f97316', group: 'enterprise', lowerIsCheaper: true },
+  { key: 'ev_sales', label: 'EV / Sales', tooltipKey: 'EV / Sales', kind: 'multiple', color: '#f97316', group: 'enterprise', lowerIsCheaper: true, isEvBased: true },
   { key: 'pb', label: 'P/B Ratio', tooltipKey: 'PB Ratio', kind: 'multiple', color: '#ec4899', group: 'multiples', lowerIsCheaper: true },
-  { key: 'ev_ebit', label: 'EV / EBIT', tooltipKey: 'EV / EBIT', kind: 'multiple', color: '#3b82f6', group: 'enterprise', lowerIsCheaper: true },
+  { key: 'ev_ebit', label: 'EV / EBIT', tooltipKey: 'EV / EBIT', kind: 'multiple', color: '#3b82f6', group: 'enterprise', lowerIsCheaper: true, isEvBased: true },
   { key: 'pocf', label: 'P/OCF Ratio', tooltipKey: 'P/OCF Ratio', kind: 'multiple', color: '#06b6d4', group: 'multiples', lowerIsCheaper: true },
   { key: 'peg', label: 'PEG Ratio', tooltipKey: 'PEG Ratio', kind: 'multiple', color: '#a855f7', group: 'multiples', lowerIsCheaper: true },
   { key: 'market_cap', label: 'Market Cap', tooltipKey: 'Market Cap', kind: 'currency', color: '#6366f1', group: 'size' },
-  { key: 'ev', label: 'Enterprise Value', tooltipKey: 'Enterprise Value', kind: 'currency', color: '#0ea5e9', group: 'size' },
+  { key: 'ev', label: 'Enterprise Value', tooltipKey: 'Enterprise Value', kind: 'currency', color: '#0ea5e9', group: 'size', isEvBased: true },
   { key: 'fcf_yield', label: 'FCF Yield', tooltipKey: 'FCF Yield', kind: 'percent', color: '#10b981', group: 'yields', lowerIsCheaper: false },
   { key: 'earnings_yield', label: 'Earnings Yield', tooltipKey: 'Earnings Yield', kind: 'percent', color: '#22c55e', group: 'yields', lowerIsCheaper: false },
   { key: 'dividend_yield', label: 'Dividend Yield', tooltipKey: 'Dividend Yield', kind: 'percent', color: '#eab308', group: 'yields', lowerIsCheaper: false },
@@ -58,6 +65,7 @@ const VALUATION_METRICS: MetricSpec[] = [
 
 interface SeriesPoint {
   period: string;
+  fullLabel: string;
   value: number;
 }
 
@@ -72,6 +80,14 @@ interface ComputedSeries {
   max: number;
   diffVsAvgPct: number | null;
 }
+
+interface PricePoint {
+  ts: number;
+  price: number;
+}
+
+// Client-side cache for chart-history per ticker+range
+const priceSeriesCache = new Map<string, PricePoint[]>();
 
 function formatCompactMoney(val: number, sym: string): string {
   const abs = Math.abs(val);
@@ -109,6 +125,32 @@ function computeMedian(values: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
+function formatPriceTimestamp(ts: number, range: ValuationRange): { short: string; full: string } {
+  const d = new Date(ts * 1000);
+  if (range === '1D') {
+    return {
+      short: d.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' }),
+      full: d.toLocaleString('bg-BG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    };
+  }
+  if (range === '5D') {
+    return {
+      short: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      full: d.toLocaleString('bg-BG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    };
+  }
+  if (range === '1Y') {
+    return {
+      short: d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+      full: d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
+    };
+  }
+  return {
+    short: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    full: d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
+  };
+}
+
 export default function StockValuationChartsView({
   ticker,
   companyName,
@@ -121,59 +163,181 @@ export default function StockValuationChartsView({
   const [selectedKey, setSelectedKey] = useState<string>('pe');
   const [chartMode, setChartMode] = useState<'area' | 'bar'>('area');
   const [groupFilter, setGroupFilter] = useState<'all' | 'multiples' | 'enterprise' | 'size' | 'yields'>('all');
-  const [periodRange, setPeriodRange] = useState<'3' | '5' | '7' | '10' | 'MAX'>('MAX');
-  const [includeTtm, setIncludeTtm] = useState<boolean>(true);
+  const [selectedRange, setSelectedRange] = useState<ValuationRange>('Max');
+  const [pricePoints, setPricePoints] = useState<PricePoint[] | null>(null);
+  const [loadingPrices, setLoadingPrices] = useState(false);
 
+  const isPriceDrivenRange = PRICE_BASED_RANGES.has(selectedRange);
   const isQuarterly = frequency === 'quarterly';
 
-  const hasTtmAvailable = useMemo(
-    () => Boolean(ratiosTable?.periods?.includes('TTM')),
-    [ratiosTable]
-  );
-
-  const periodRangeOptions = useMemo(() => {
-    if (isQuarterly) {
-      return [
-        { id: '3' as const, label: '4Q', count: 4 },
-        { id: '5' as const, label: '8Q', count: 8 },
-        { id: '7' as const, label: '12Q', count: 12 },
-        { id: '10' as const, label: '20Q', count: 20 },
-        { id: 'MAX' as const, label: 'MAX', count: Infinity },
-      ];
+  // Fetch real intraday/daily prices for 1D, 5D, 1M, YTD, 3M, 6M, 1Y
+  useEffect(() => {
+    if (!isPriceDrivenRange || !ticker) {
+      setPricePoints(null);
+      setLoadingPrices(false);
+      return;
     }
-    return [
-      { id: '3' as const, label: '3Y', count: 3 },
-      { id: '5' as const, label: '5Y', count: 5 },
-      { id: '7' as const, label: '7Y', count: 7 },
-      { id: '10' as const, label: '10Y', count: 10 },
-      { id: 'MAX' as const, label: 'MAX', count: Infinity },
-    ];
-  }, [isQuarterly]);
 
-  const activeRangeCount = useMemo(() => {
-    return periodRangeOptions.find(o => o.id === periodRange)?.count ?? Infinity;
-  }, [periodRangeOptions, periodRange]);
+    const rangeParam = selectedRange.toLowerCase();
+    const cacheKey = `${ticker.toUpperCase()}:${rangeParam}`;
+    const cached = priceSeriesCache.get(cacheKey);
+    if (cached && cached.length >= 2) {
+      setPricePoints(cached);
+      setLoadingPrices(false);
+      return;
+    }
+
+    let active = true;
+    setLoadingPrices(true);
+
+    fetch(`/api/chart-history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(rangeParam)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(json => {
+        if (!active) return;
+        if (json && Array.isArray(json.prices) && Array.isArray(json.timestamps) && json.prices.length >= 2) {
+          const pts: PricePoint[] = [];
+          for (let i = 0; i < json.prices.length; i++) {
+            const p = Number(json.prices[i]);
+            const ts = Number(json.timestamps[i]);
+            if (Number.isFinite(p) && p > 0 && Number.isFinite(ts) && ts > 0) {
+              pts.push({ ts, price: p });
+            }
+          }
+          if (pts.length >= 2) {
+            priceSeriesCache.set(cacheKey, pts);
+            setPricePoints(pts);
+            return;
+          }
+        }
+        setPricePoints(null);
+      })
+      .catch(() => {
+        if (active) setPricePoints(null);
+      })
+      .finally(() => {
+        if (active) setLoadingPrices(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [ticker, selectedRange, isPriceDrivenRange]);
 
   const computedSeriesList = useMemo<ComputedSeries[]>(() => {
     if (!ratiosTable || !Array.isArray(ratiosTable.rows) || !Array.isArray(ratiosTable.periods)) {
       return [];
     }
 
-    // Build chronological order: Oldest -> Newest -> TTM (rightmost)
     const rawPeriods = [...ratiosTable.periods];
-    const hasTtm = rawPeriods.includes('TTM') && includeTtm;
+    const hasTtm = rawPeriods.includes('TTM');
     const nonTtm = rawPeriods.filter(p => p !== 'TTM');
-    // Periods in FinancialStatementTable are newest-first (e.g. ['TTM','2026','2025',...]), so reverse nonTtm
     const allChronoNonTtm = [...nonTtm].reverse();
-    const slicedNonTtm = Number.isFinite(activeRangeCount)
-      ? allChronoNonTtm.slice(-activeRangeCount)
-      : allChronoNonTtm;
-    const chronoPeriods = hasTtm ? [...slicedNonTtm, 'TTM'] : slicedNonTtm;
 
     const rowByKey = new Map<string, FinancialStatementRow>();
     for (const r of ratiosTable.rows) {
       if (r.key) rowByKey.set(r.key, r);
     }
+
+    // Helper: pick the most recent valid numeric value (TTM first, then newest period)
+    const getLatestVal = (row: FinancialStatementRow | undefined): { value: number; period: string } | null => {
+      if (!row) return null;
+      const ordered = hasTtm ? ['TTM', ...nonTtm] : nonTtm;
+      for (const p of ordered) {
+        const v = row.values?.[p];
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          return { value: v, period: p };
+        }
+      }
+      return null;
+    };
+
+    const mCapLatest = getLatestVal(rowByKey.get('market_cap'));
+    const evLatest = getLatestVal(rowByKey.get('ev'));
+    const netDebtLatest =
+      mCapLatest && evLatest ? evLatest.value - mCapLatest.value : 0;
+
+    // Mode A: Price-driven intraday/daily ranges (1D, 5D, 1M, YTD, 3M, 6M, 1Y)
+    if (isPriceDrivenRange && pricePoints && pricePoints.length >= 2) {
+      const lastPrice = pricePoints[pricePoints.length - 1].price;
+      if (!Number.isFinite(lastPrice) || lastPrice <= 0) return [];
+
+      // Downsample slightly only for bar mode or huge intraday arrays while preserving endpoints
+      const maxPts = 160;
+      const step = pricePoints.length > maxPts ? Math.ceil(pricePoints.length / maxPts) : 1;
+      const sampled: PricePoint[] = [];
+      for (let i = 0; i < pricePoints.length; i += step) {
+        sampled.push(pricePoints[i]);
+      }
+      if (sampled[sampled.length - 1] !== pricePoints[pricePoints.length - 1]) {
+        sampled.push(pricePoints[pricePoints.length - 1]);
+      }
+
+      const out: ComputedSeries[] = [];
+
+      for (const spec of VALUATION_METRICS) {
+        const row = rowByKey.get(spec.key);
+        const anchor = getLatestVal(row);
+        if (!anchor) continue;
+        if (spec.kind === 'multiple' && anchor.value <= 0) continue;
+        if (spec.kind === 'percent' && anchor.value <= 0) continue;
+
+        const points: SeriesPoint[] = [];
+        for (const pt of sampled) {
+          const priceRatio = pt.price / lastPrice;
+          let val: number;
+
+          if (spec.key === 'market_cap') {
+            val = anchor.value * priceRatio * fxMultiplier;
+          } else if (spec.key === 'ev') {
+            const mcAtT = (mCapLatest ? mCapLatest.value : anchor.value) * priceRatio;
+            val = (mcAtT + netDebtLatest) * fxMultiplier;
+          } else if (spec.isEvBased && mCapLatest && evLatest && evLatest.value > 0) {
+            const evAtT = mCapLatest.value * priceRatio + netDebtLatest;
+            val = anchor.value * (evAtT / evLatest.value);
+          } else if (spec.kind === 'percent') {
+            // Yields (FCF Yield, Earnings Yield, Dividend Yield, Buyback Yield) move inversely to price
+            val = anchor.value / priceRatio;
+          } else {
+            // Price multiples (P/E, Forward P/E, P/S, P/B, P/FCF, P/OCF, PEG) move linearly with price
+            val = anchor.value * priceRatio;
+          }
+
+          if (!Number.isFinite(val)) continue;
+          const lbl = formatPriceTimestamp(pt.ts, selectedRange);
+          points.push({ period: lbl.short, fullLabel: lbl.full, value: val });
+        }
+
+        if (points.length < 2) continue;
+        const nums = points.map(p => p.value);
+        const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+        const median = computeMedian(nums);
+        const min = Math.min(...nums);
+        const max = Math.max(...nums);
+        const latestPt = points[points.length - 1];
+        const diffVsAvgPct = Math.abs(avg) > 1e-9 ? ((latestPt.value - avg) / Math.abs(avg)) * 100 : null;
+
+        out.push({
+          spec,
+          points,
+          latest: latestPt.value,
+          latestPeriod: anchor.period,
+          avg,
+          median,
+          min,
+          max,
+          diffVsAvgPct,
+        });
+      }
+
+      return out;
+    }
+
+    // Mode B: Historical fundamental periods (5Y & Max)
+    const sliceCount = selectedRange === '5Y' ? (isQuarterly ? 20 : 5) : Infinity;
+    const slicedNonTtm = Number.isFinite(sliceCount)
+      ? allChronoNonTtm.slice(-sliceCount)
+      : allChronoNonTtm;
+    const chronoPeriods = hasTtm ? [...slicedNonTtm, 'TTM'] : slicedNonTtm;
 
     const out: ComputedSeries[] = [];
 
@@ -185,10 +349,9 @@ export default function StockValuationChartsView({
       for (const p of chronoPeriods) {
         const raw = row.values?.[p];
         if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
-        // Skip negative/extreme junk multiples on P/E, P/S, P/B, EV/Sales etc. only if clearly nonsensical
         if (spec.kind === 'multiple' && raw <= 0) continue;
         const val = spec.kind === 'currency' ? raw * fxMultiplier : raw;
-        points.push({ period: p, value: val });
+        points.push({ period: p, fullLabel: p, value: val });
       }
 
       if (points.length < 2) continue;
@@ -216,7 +379,7 @@ export default function StockValuationChartsView({
     }
 
     return out;
-  }, [ratiosTable, fxMultiplier, activeRangeCount, includeTtm]);
+  }, [ratiosTable, fxMultiplier, selectedRange, isPriceDrivenRange, pricePoints, isQuarterly]);
 
   const activeSeries = useMemo(() => {
     return (
@@ -238,13 +401,24 @@ export default function StockValuationChartsView({
       .filter((s): s is ComputedSeries => Boolean(s));
   }, [computedSeriesList]);
 
+  const showDots = !isPriceDrivenRange || (activeSeries?.points.length ?? 0) <= 24;
+
   if (!activeSeries) {
     return (
       <div className="rounded-xl border border-border/80 bg-card p-10 text-center space-y-2">
-        <div className="text-sm font-bold text-ink">Няма достатъчно исторически данни за Valuation Charts</div>
-        <p className="text-xs text-ink-muted">
-          За {companyName} ({ticker}) в момента няма достатъчно исторически периоди за построяване на оценъчни графики.
-        </p>
+        {loadingPrices ? (
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-ink-muted">
+            <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+            <span>Зареждане на данни за {selectedRange}...</span>
+          </div>
+        ) : (
+          <>
+            <div className="text-sm font-bold text-ink">Няма достатъчно исторически данни за Valuation Charts</div>
+            <p className="text-xs text-ink-muted">
+              За {companyName} ({ticker}) в момента няма достатъчно исторически периоди за построяване на оценъчни графики.
+            </p>
+          </>
+        )}
       </div>
     );
   }
@@ -314,6 +488,9 @@ export default function StockValuationChartsView({
                   tooltip={lookupStatisticTooltip(activeSeries.spec.tooltipKey)}
                 />
               </h4>
+              {loadingPrices && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400 shrink-0" />
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
               <span className="text-ink-muted">
@@ -341,38 +518,23 @@ export default function StockValuationChartsView({
             </div>
           </div>
 
-          {/* Period Selector + TTM Toggle + Area/Bar Toggle */}
+          {/* Timeframe Selector (1D, 5D, 1M, YTD, 3M, 6M, 1Y, 5Y, Max) + Area/Bar Toggle */}
           <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
-            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold">
-              {periodRangeOptions.map(opt => (
+            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold overflow-x-auto max-w-full no-scrollbar">
+              {VALUATION_RANGES.map(r => (
                 <button
-                  key={opt.id}
+                  key={r}
                   type="button"
-                  onClick={() => setPeriodRange(opt.id)}
-                  className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
-                    periodRange === opt.id
+                  onClick={() => setSelectedRange(r)}
+                  className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    selectedRange === r
                       ? 'bg-indigo-600 text-white shadow-2xs'
                       : 'text-ink-muted hover:text-ink hover:bg-card-hover'
                   }`}
-                  title={`Покажи последните ${opt.label === 'MAX' ? 'всички' : opt.label} периода`}
                 >
-                  {opt.label}
+                  {r}
                 </button>
               ))}
-              {hasTtmAvailable && (
-                <button
-                  type="button"
-                  onClick={() => setIncludeTtm(prev => !prev)}
-                  className={`ml-0.5 px-2 py-1 rounded-md border-l border-border/60 transition-colors cursor-pointer ${
-                    includeTtm
-                      ? 'bg-emerald-500/15 text-emerald-400'
-                      : 'text-ink-faint hover:text-ink'
-                  }`}
-                  title={includeTtm ? 'Включва TTM (клик за скриване)' : 'TTM скрито (клик за включване)'}
-                >
-                  +TTM
-                </button>
-              )}
             </div>
 
             <div className="flex items-center gap-1 p-0.5 rounded-lg bg-bg border border-border/80 text-xs font-bold">
@@ -443,6 +605,7 @@ export default function StockValuationChartsView({
                   className="text-ink-muted"
                   axisLine={false}
                   tickLine={false}
+                  minTickGap={28}
                 />
                 <YAxis
                   tickFormatter={v => formatAxisTick(Number(v), activeSeries.spec.kind, currencySymbol)}
@@ -455,13 +618,14 @@ export default function StockValuationChartsView({
                 />
                 <Tooltip
                   cursor={{ stroke: activeSeries.spec.color, strokeDasharray: '4 4', strokeOpacity: 0.6 }}
-                  content={({ active, payload, label }) => {
+                  content={({ active, payload }) => {
                     if (!active || !payload || !payload.length) return null;
+                    const pt = payload[0].payload as SeriesPoint;
                     const v = Number(payload[0].value);
                     const diff = Math.abs(activeSeries.avg) > 1e-9 ? ((v - activeSeries.avg) / Math.abs(activeSeries.avg)) * 100 : null;
                     return (
                       <div className="rounded-xl border border-indigo-500/40 bg-stone-950/95 px-3 py-2 shadow-2xl text-xs">
-                        <div className="font-mono text-[10.5px] text-stone-400 font-bold">{label}</div>
+                        <div className="font-mono text-[10.5px] text-stone-400 font-bold">{pt.fullLabel}</div>
                         <div className="mt-0.5 font-mono text-sm font-black text-white">
                           {formatMetricValue(v, activeSeries.spec.kind, currencySymbol)}
                         </div>
@@ -496,8 +660,8 @@ export default function StockValuationChartsView({
                   stroke={activeSeries.spec.color}
                   strokeWidth={2.5}
                   fill={`url(#valHeroGrad-${activeSeries.spec.key})`}
-                  dot={{ r: 3.5, fill: activeSeries.spec.color, strokeWidth: 0 }}
-                  activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }}
+                  dot={showDots ? { r: 3.5, fill: activeSeries.spec.color, strokeWidth: 0 } : false}
+                  activeDot={{ r: 5.5, stroke: '#fff', strokeWidth: 2 }}
                 />
               </AreaChart>
             ) : (
@@ -509,6 +673,7 @@ export default function StockValuationChartsView({
                   className="text-ink-muted"
                   axisLine={false}
                   tickLine={false}
+                  minTickGap={28}
                 />
                 <YAxis
                   tickFormatter={v => formatAxisTick(Number(v), activeSeries.spec.kind, currencySymbol)}
@@ -517,15 +682,17 @@ export default function StockValuationChartsView({
                   axisLine={false}
                   tickLine={false}
                   width={62}
+                  domain={['auto', 'auto']}
                 />
                 <Tooltip
                   cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
-                  content={({ active, payload, label }) => {
+                  content={({ active, payload }) => {
                     if (!active || !payload || !payload.length) return null;
+                    const pt = payload[0].payload as SeriesPoint;
                     const v = Number(payload[0].value);
                     return (
                       <div className="rounded-xl border border-indigo-500/40 bg-stone-950/95 px-3 py-2 shadow-2xl text-xs">
-                        <div className="font-mono text-[10.5px] text-stone-400 font-bold">{label}</div>
+                        <div className="font-mono text-[10.5px] text-stone-400 font-bold">{pt.fullLabel}</div>
                         <div className="mt-0.5 font-mono text-sm font-black text-white">
                           {formatMetricValue(v, activeSeries.spec.kind, currencySymbol)}
                         </div>
@@ -539,7 +706,7 @@ export default function StockValuationChartsView({
                   strokeDasharray="5 5"
                   strokeWidth={1.5}
                 />
-                <Bar dataKey="value" fill={activeSeries.spec.color} radius={[6, 6, 0, 0]} maxBarSize={44} />
+                <Bar dataKey="value" fill={activeSeries.spec.color} radius={[4, 4, 0, 0]} maxBarSize={44} />
               </BarChart>
             )}
           </ResponsiveContainer>
@@ -555,7 +722,7 @@ export default function StockValuationChartsView({
               Всички оценъчни графики ({visibleGridSeries.length})
             </h4>
             <span className="text-[11px] text-ink-faint hidden sm:inline">
-              • Валута: {activeCurrency} • Жълта линия = историческо средно
+              • Валута: {activeCurrency} • Жълта линия = средно за {selectedRange}
             </span>
           </div>
 
@@ -648,6 +815,7 @@ export default function StockValuationChartsView({
                         className="text-ink-faint"
                         axisLine={false}
                         tickLine={false}
+                        minTickGap={24}
                         interval="preserveStartEnd"
                       />
                       <YAxis
@@ -660,12 +828,13 @@ export default function StockValuationChartsView({
                         domain={['auto', 'auto']}
                       />
                       <Tooltip
-                        content={({ active, payload, label }) => {
+                        content={({ active, payload }) => {
                           if (!active || !payload || !payload.length) return null;
+                          const pt = payload[0].payload as SeriesPoint;
                           const v = Number(payload[0].value);
                           return (
                             <div className="rounded-lg border border-border bg-stone-950/95 px-2.5 py-1.5 shadow-xl text-[11px] font-mono">
-                              <div className="text-stone-400">{label}</div>
+                              <div className="text-stone-400">{pt.fullLabel}</div>
                               <div className="text-white font-black">
                                 {formatMetricValue(v, series.spec.kind, currencySymbol)}
                               </div>
@@ -685,7 +854,7 @@ export default function StockValuationChartsView({
                         stroke={series.spec.color}
                         strokeWidth={2}
                         fill={`url(#valMiniGrad-${series.spec.key})`}
-                        dot={{ r: 2.5, fill: series.spec.color, strokeWidth: 0 }}
+                        dot={showDots ? { r: 2.5, fill: series.spec.color, strokeWidth: 0 } : false}
                         activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 1.5 }}
                       />
                     </AreaChart>
