@@ -132,7 +132,7 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
  Съотношение OVER / UNDER
  </h3>
  <div className="group/info relative flex items-center -mt-2">
-   <Info className="w-3.5 h-3.5 text-ink-faint hover:text-ink cursor-help transition-colors" />
+   <Info className="w-3.5 h-3.5 text-ink-faint hover:text-ink cursor-pointer transition-colors" />
    <div className="absolute top-full mt-2 left-0 hidden group-hover/info:block w-64 p-3 bg-gray-900 text-white text-xs leading-snug rounded-lg shadow-xl z-[200] pointer-events-none whitespace-normal normal-case font-sans border border-gray-700">
      <span className="font-bold block mb-1 uppercase tracking-wide text-xs">📈 OVER / UNDER Weight Allocation</span>
      Кръговата диаграма показва разпределението на всички акции по колоната <strong>Over/Under</strong>.<br/><br/>
@@ -301,7 +301,7 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
  Най-подценени акции (% Разлика спрямо Справедлива цена)
  </h3>
  <div className="group/info relative flex items-center shrink-0">
-   <Info className="w-3.5 h-3.5 text-ink-faint hover:text-ink cursor-help transition-colors" />
+   <Info className="w-3.5 h-3.5 text-ink-faint hover:text-ink cursor-pointer transition-colors" />
    <div className="absolute top-full mt-2 left-0 hidden group-hover/info:block w-64 p-3 bg-gray-900 text-white text-xs leading-snug rounded-lg shadow-xl z-[200] pointer-events-none whitespace-normal normal-case font-sans border border-gray-700">
      <span className="font-bold block mb-1 uppercase tracking-wide text-xs">🔍 Deal Finder</span>
      Показва топ 6 най-подценени акции от твоя портфейл.<br/><br/>
@@ -376,7 +376,7 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
  Съотношение Купувай / Продавай / Изчакай
  </h3>
   <div className="group/info relative flex items-center -mt-2">
-    <Info className="w-3.5 h-3.5 text-ink-faint hover:text-ink cursor-help transition-colors" />
+    <Info className="w-3.5 h-3.5 text-ink-faint hover:text-ink cursor-pointer transition-colors" />
     <div className="absolute top-full mt-2 left-0 hidden group-hover/info:block w-72 p-3 bg-gray-900 text-white text-xs leading-snug rounded-lg shadow-xl z-[200] pointer-events-none whitespace-normal normal-case font-sans border border-gray-700">
       <span className="font-bold block mb-1 uppercase tracking-wide text-xs">📊 Signal Weight Allocation</span>
       Сигналът се изчислява автоматично спрямо <strong>52-Week Low</strong> и <strong>52-Week High</strong>:<br/><br/>

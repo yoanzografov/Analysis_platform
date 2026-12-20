@@ -681,6 +681,487 @@ export const STATISTICS_TOOLTIPS: Record<string, MetricTooltipEntry> = {
       '9-точкова оценка на фундаменталната сила (рентабилност, ливъридж/ликвидност и оперативна ефективност). 7–9 = Силни фундаменти; 4–6 = Средни; 0–3 = Слаби.',
     formula: 'F-Score = Sum of 9 binary financial health tests (0 to 9)',
   },
+
+  // ─── 20. Overview Market Stats ───
+  'Revenue (ttm)': {
+    title: 'Revenue (TTM — Приходи за 12 месеца)',
+    description:
+      'Общите приходи от продажби на компанията за последните 12 месеца (Trailing Twelve Months).',
+  },
+  'EPS': {
+    title: 'EPS (Earnings Per Share — Печалба на акция)',
+    description:
+      'Нетната печалба за последните 12 месеца, разделена на разредения брой акции в обращение.',
+    formula: 'EPS = Net Income (TTM) / Diluted Shares Outstanding',
+  },
+  'Shares Out': {
+    title: 'Shares Outstanding (Акции в обращение)',
+    description:
+      'Общият брой издадени акции на компанията, държани от всички акционери.',
+  },
+  'Dividend': {
+    title: 'Dividend (Годишен дивидент & Доходност)',
+    description:
+      'Годишният паричен дивидент на акция и процентната дивидентна доходност спрямо текущата цена.',
+    formula: 'Dividend Yield = Annual Dividend Per Share / Share Price × 100%',
+  },
+  'Volume': {
+    title: 'Volume (Дневен обем на търговия)',
+    description:
+      'Общият брой акции, изтъргувани през текущата или последната борсова сесия.',
+  },
+  'Open': {
+    title: 'Open (Цена на отваряне)',
+    description:
+      'Първата цена, на която акцията се е изтъргувала при отварянето на редовната борсова сесия.',
+  },
+  'Previous Close': {
+    title: 'Previous Close (Предишно затваряне)',
+    description:
+      'Официалната цена на затваряне от предходния борсов ден — базата, спрямо която се изчислява дневната промяна.',
+  },
+  "Day's Range": {
+    title: "Day's Range (Дневен ценови диапазон)",
+    description:
+      'Най-ниската и най-високата цена на акцията през текущата (или последната) търговска сесия.',
+  },
+  '52-Week Range': {
+    title: '52-Week Range (52-седмичен диапазон)',
+    description:
+      'Най-ниската и най-високата цена на акцията през последните 52 седмици (1 година).',
+  },
+  'Beta': {
+    title: 'Beta (Волатилност спрямо пазара)',
+    description:
+      'Измерва чувствителността на акцията спрямо движението на пазара (S&P 500). Бета > 1.0 означава по-висока волатилност, а < 1.0 — по-ниска.',
+    formula: 'Beta = Covariance(Stock, Market) / Variance(Market)',
+  },
+  'Analysts': {
+    title: 'Analyst Consensus (Рейтинг на анализаторите)',
+    description:
+      'Обобщената консенсусна препоръка на Wall Street анализаторите (Strong Buy, Buy, Hold, Sell).',
+  },
+
+  // ─── 21. Income Statement Line Items ───
+  'Revenue Growth (YoY)': {
+    title: 'Revenue Growth (YoY — Годишен ръст на приходите)',
+    description:
+      'Процентната промяна в приходите спрямо предходния съпоставим период.',
+    formula: 'Revenue Growth = (Current Revenue - Prior Revenue) / Prior Revenue × 100%',
+  },
+  'Cost of Revenue': {
+    title: 'Cost of Revenue (Себестойност на продажбите / COGS)',
+    description:
+      'Преките разходи, директно свързани с производството и доставката на продадените стоки и услуги.',
+  },
+  'Gross Profit Growth (YoY)': {
+    title: 'Gross Profit Growth (YoY)',
+    description:
+      'Процентният ръст на брутната печалба спрямо предходния период.',
+    formula: 'Gross Profit Growth = (Current GP - Prior GP) / Prior GP × 100%',
+  },
+  'Research & Development (R&D)': {
+    title: 'Research & Development (Разходи за R&D)',
+    description:
+      'Инвестициите на компанията в научноизследователска и развойна дейност за нови продукти, технологии и патенти.',
+  },
+  'Selling, General & Admin (SG&A)': {
+    title: 'SG&A (Търговски и административни разходи)',
+    description:
+      'Непроизводствените оперативни разходи — маркетинг, продажби, заплати на администрацията, наеми и общо управление.',
+  },
+  'Total Operating Expenses': {
+    title: 'Total Operating Expenses (Общо оперативни разходи)',
+    description:
+      'Сборът от всички оперативни разходи (R&D, SG&A и други) за поддържане на текущата дейност.',
+    formula: 'Total OpEx = R&D + SG&A + Other Operating Expenses',
+  },
+  'Operating Income Growth (YoY)': {
+    title: 'Operating Income Growth (YoY)',
+    description:
+      'Процентната промяна в оперативната печалба (EBIT) спрямо предходния период.',
+  },
+  'Interest Expense / (Income)': {
+    title: 'Interest Expense / (Income)',
+    description:
+      'Разходите за лихви по дълга на компанията (или нетните лихвени приходи при компании с голям кеш).',
+  },
+  'Pretax Income (EBT)': {
+    title: 'Pretax Income (EBT — Печалба преди данъци)',
+    description:
+      'Печалбата преди начисляване на корпоративния данък върху дохода.',
+    formula: 'EBT = Operating Income - Interest Expense + Other Non-Operating Income',
+  },
+  'Net Income Growth (YoY)': {
+    title: 'Net Income Growth (YoY)',
+    description:
+      'Процентната промяна на нетната печалба спрямо предходния период.',
+  },
+  'Net Profit Margin': {
+    title: 'Net Profit Margin (Нетен марж)',
+    description:
+      'Процентът от приходите, който остава като чиста нетна печалба за акционерите.',
+    formula: 'Net Profit Margin = Net Income / Revenue × 100%',
+  },
+  'Shares Outstanding (Basic)': {
+    title: 'Shares Outstanding (Basic)',
+    description:
+      'Среднопретегленият базов брой акции в обращение през периода (без опции и конвертируеми книжа).',
+  },
+  'Shares Outstanding (Diluted)': {
+    title: 'Shares Outstanding (Diluted — Разредени акции)',
+    description:
+      'Среднопретегленият брой акции, включващ потенциалното разводняване от опции, RSU и конвертируеми облигации.',
+  },
+  'Shares Change': {
+    title: 'Shares Change (Промяна в броя акции)',
+    description:
+      'Процентната промяна в разредения брой акции. Отрицателна стойност = обратно изкупуване (buybacks); положителна = разводняване.',
+  },
+  'EPS (Basic)': {
+    title: 'EPS (Basic — Базова печалба на акция)',
+    description:
+      'Нетната печалба, разделена на базовия брой акции в обращение.',
+    formula: 'Basic EPS = Net Income / Basic Average Shares',
+  },
+  'EPS (Diluted)': {
+    title: 'EPS (Diluted — Разредена печалба на акция)',
+    description:
+      'Основният стандарт за печалба на акция — отчита всички опции и възнаграждения в акции.',
+    formula: 'Diluted EPS = Net Income / Diluted Average Shares',
+  },
+  'EPS Growth (YoY)': {
+    title: 'EPS Growth (YoY)',
+    description:
+      'Годишният процентен ръст на разредената печалба на акция (EPS).',
+  },
+  'Free Cash Flow Per Share': {
+    title: 'Free Cash Flow Per Share',
+    description:
+      'Свободният паричен поток, разпределен на една разредена акция.',
+    formula: 'FCF Per Share = Free Cash Flow / Diluted Shares Outstanding',
+  },
+  'Free Cash Flow Margin': {
+    title: 'Free Cash Flow Margin (FCF марж)',
+    description:
+      'Процентът от приходите, превърнат в реален свободен паричен поток.',
+    formula: 'FCF Margin = Free Cash Flow / Revenue × 100%',
+  },
+  'D&A For EBITDA': {
+    title: 'Depreciation & Amortization (D&A)',
+    description:
+      'Разходите за амортизация на материални и нематериални активи, добавяни обратно към EBIT за изчисляване на EBITDA.',
+  },
+
+  // ─── 22. Balance Sheet Line Items ───
+  'Short-Term Investments': {
+    title: 'Short-Term Investments (Краткосрочни инвестиции)',
+    description:
+      'Високоликвидни ценни книжа и депозити със срок до 1 година, лесно конвертируеми в пари.',
+  },
+  'Total Cash & Short-Term Investments': {
+    title: 'Total Cash & Short-Term Investments',
+    description:
+      'Общата ликвидна кешова възглавница на компанията — парични средства + краткосрочни инвестиции.',
+    formula: 'Total Cash = Cash & Cash Equivalents + Short-Term Investments',
+  },
+  'Cash Growth': {
+    title: 'Cash Growth (Промяна на кеша)',
+    description:
+      'Процентната промяна на общите парични средства и краткосрочни инвестиции спрямо предходния период.',
+  },
+  'Accounts Receivable': {
+    title: 'Accounts Receivable (Вземания от клиенти)',
+    description:
+      'Фактурирани продажби, по които клиентите все още предстои да извършат плащане.',
+  },
+  'Inventory': {
+    title: 'Inventory (Материални запаси)',
+    description:
+      'Стойността на суровините, незавършеното производство и готовата продукция на склад.',
+  },
+  'Other Current Assets': {
+    title: 'Other Current Assets (Други текущи активи)',
+    description:
+      'Предплатени разходи и други краткосрочни активи, които се очаква да бъдат реализирани в рамките на 12 месеца.',
+  },
+  'Total Current Assets': {
+    title: 'Total Current Assets (Общо текущи активи)',
+    description:
+      'Всички активи, които могат да бъдат превърнати в кеш или използвани в рамките на 1 година.',
+    formula: 'Current Assets = Total Cash + Receivables + Inventory + Other Current Assets',
+  },
+  'Property, Plant & Equipment (Net)': {
+    title: 'Property, Plant & Equipment (Net PP&E)',
+    description:
+      'Дълготрайните материални активи (сгради, заводи, сървъри, машини) след приспадане на натрупаната амортизация.',
+  },
+  'Long-Term Investments': {
+    title: 'Long-Term Investments (Дългосрочни инвестиции)',
+    description:
+      'Облигации, дялови участия и стратегически инвестиции със срок над 1 година.',
+  },
+  'Goodwill & Intangibles': {
+    title: 'Goodwill & Intangibles (Репутация и нематериални активи)',
+    description:
+      'Премията, платена при придобивания на други компании (Goodwill), плюс патенти, търговски марки и лицензи.',
+  },
+  'Other Long-Term Assets': {
+    title: 'Other Long-Term Assets (Други дългосрочни активи)',
+    description:
+      'Отсрочени данъчни активи и други нетекущи активи на баланса.',
+  },
+  'Total Assets': {
+    title: 'Total Assets (Общо активи)',
+    description:
+      'Пълната балансова стойност на всичко, което компанията притежава.',
+    formula: 'Total Assets = Total Liabilities + Stockholders Equity',
+  },
+  'Accounts Payable': {
+    title: 'Accounts Payable (Задължения към доставчици)',
+    description:
+      'Краткосрочни задължения за вече доставени стоки и услуги, които предстои да бъдат платени.',
+  },
+  'Short-Term / Current Debt': {
+    title: 'Short-Term / Current Debt (Краткосрочен дълг)',
+    description:
+      'Лихвоносни задължения, кредити и лизинги с падеж през следващите 12 месеца.',
+  },
+  'Other Current Liabilities': {
+    title: 'Other Current Liabilities (Други текущи пасиви)',
+    description:
+      'Начислени разходи, отсрочени приходи и други краткосрочни задължения до 1 година.',
+  },
+  'Total Current Liabilities': {
+    title: 'Total Current Liabilities (Общо текущи пасиви)',
+    description:
+      'Всички задължения на компанията, които трябва да бъдат уредени в рамките на 12 месеца.',
+  },
+  'Long-Term Debt': {
+    title: 'Long-Term Debt (Дългосрочен дълг)',
+    description:
+      'Облигации, банкови кредити и дългосрочни лизингови задължения с падеж над 1 година.',
+  },
+  'Other Long-Term Liabilities': {
+    title: 'Other Long-Term Liabilities (Други дългосрочни пасиви)',
+    description:
+      'Отсрочени данъци, пенсионни задължения и други нетекущи пасиви.',
+  },
+  'Total Liabilities': {
+    title: 'Total Liabilities (Общо пасиви)',
+    description:
+      'Всички краткосрочни и дългосрочни финансови задължения на компанията.',
+  },
+  'Common Stock': {
+    title: 'Common Stock (Основен акционерен капитал)',
+    description:
+      'Номиналната стойност на издадените обикновени акции и допълнителния внесен капитал.',
+  },
+  'Retained Earnings': {
+    title: 'Retained Earnings (Неразпределена печалба)',
+    description:
+      'Натрупаните исторически печалби на компанията, реинвестирани в бизнеса (след изплатени дивиденти).',
+  },
+  "Total Stockholders' Equity": {
+    title: "Total Stockholders' Equity (Собствен капитал)",
+    description:
+      'Нетната балансова стойност за акционерите — разликата между общите активи и общите пасиви.',
+    formula: 'Stockholders Equity = Total Assets - Total Liabilities',
+  },
+  'Net Cash / (Debt)': {
+    title: 'Net Cash / (Debt)',
+    description:
+      'Разликата между общия кеш и общия дълг. Положителна стойност = нетен кеш; отрицателна = нетен дълг.',
+    formula: 'Net Cash / (Debt) = Total Cash & Short-Term Investments - Total Debt',
+  },
+
+  // ─── 23. Cash Flow Line Items ───
+  'Stock-Based Compensation': {
+    title: 'Stock-Based Compensation (SBC)',
+    description:
+      'Възнаграждения на служители и ръководство под формата на акции/опции. Непаричен разход, който разводнява акционерите, ако не се компенсира с buybacks.',
+  },
+  'Change in Working Capital': {
+    title: 'Change in Working Capital',
+    description:
+      'Паричният ефект от промените в оборотния капитал (вземания, запаси, задължения към доставчици).',
+  },
+  'Operating Cash Flow (OCF)': {
+    title: 'Operating Cash Flow (OCF)',
+    description:
+      'Реалните парични средства, генерирани от основната дейност на компанията.',
+    formula: 'OCF = Net Income + D&A + SBC + Changes in Working Capital',
+  },
+  'Operating Cash Flow Growth': {
+    title: 'Operating Cash Flow Growth',
+    description:
+      'Процентният ръст на оперативния паричен поток спрямо предходния период.',
+  },
+  'Capital Expenditures (CapEx)': {
+    title: 'Capital Expenditures (CapEx)',
+    description:
+      'Паричните разходи за закупуване и поддръжка на дълготрайни активи (сгради, машини, инфраструктура).',
+  },
+  'Cash Acquisitions': {
+    title: 'Cash Acquisitions (Придобивания)',
+    description:
+      'Паричните средства, похарчени за придобиване на други бизнеси (M&A).',
+  },
+  'Investment in Securities': {
+    title: 'Investment in Securities',
+    description:
+      'Нетният паричен поток от покупки и продажби на финансови инвестиции и ценни книжа.',
+  },
+  'Investing Cash Flow': {
+    title: 'Investing Cash Flow (Инвестиционен паричен поток)',
+    description:
+      'Общият паричен поток от капиталови разходи (CapEx), придобивания и инвестиции.',
+  },
+  'Long-Term Debt Issued': {
+    title: 'Long-Term Debt Issued (Новоиздаден дълг)',
+    description:
+      'Привлечените парични средства от нови облигации или дългосрочни кредити.',
+  },
+  'Long-Term Debt Repaid': {
+    title: 'Long-Term Debt Repaid (Погасен дълг)',
+    description:
+      'Паричните средства, използвани за изплащане на главници по съществуващ дълг.',
+  },
+  'Issuance of Common Stock': {
+    title: 'Issuance of Common Stock (Емисия на акции)',
+    description:
+      'Паричните постъпления от издаване на нови обикновени акции или упражняване на опции.',
+  },
+  'Share Repurchases (Buybacks)': {
+    title: 'Share Repurchases (Обратно изкупуване на акции)',
+    description:
+      'Паричните средства, похарчени от компанията за обратно изкупуване на собствени акции от пазара.',
+  },
+  'Dividends Paid': {
+    title: 'Dividends Paid (Изплатени дивиденти)',
+    description:
+      'Общата сума на паричните дивиденти, изплатени на акционерите през периода.',
+  },
+  'Financing Cash Flow': {
+    title: 'Financing Cash Flow (Финансов паричен поток)',
+    description:
+      'Нетният паричен поток от операции с капитал и дълг — дивиденти, buybacks, нови заеми и погашения.',
+  },
+  'Net Change in Cash': {
+    title: 'Net Change in Cash (Нетна промяна на кеша)',
+    description:
+      'Общото увеличение или намаление на паричните средства за периода.',
+    formula: 'Net Change in Cash = Operating CF + Investing CF + Financing CF + FX Effect',
+  },
+  'Free Cash Flow (FCF)': {
+    title: 'Free Cash Flow (FCF)',
+    description:
+      'Свободният паричен поток след капиталови разходи — реалният кеш, достъпен за акционерите.',
+    formula: 'FCF = Operating Cash Flow - Capital Expenditures',
+  },
+  'Free Cash Flow Growth': {
+    title: 'Free Cash Flow Growth',
+    description:
+      'Процентният ръст на свободния паричен поток спрямо предходния период.',
+  },
+
+  // ─── 24. Ratios & KPIs Aliases ───
+  'Market Capitalization': {
+    title: 'Market Capitalization (Пазарна капитализация)',
+    description:
+      'Общата пазарна стойност на всички издадени акции на компанията.',
+    formula: 'Market Cap = Share Price × Shares Outstanding',
+  },
+  'P/E Ratio': {
+    title: 'P/E Ratio (Цена / Печалба)',
+    description:
+      'Съотношението между пазарната цена и нетната печалба на акция (TTM).',
+    formula: 'P/E Ratio = Share Price / EPS (TTM)  =  Market Cap / Net Income',
+  },
+  'Forward P/E': {
+    title: 'Forward P/E (Прогнозно P/E)',
+    description:
+      'Текущата цена на акцията спрямо прогнозната печалба на акция за следващите 12 месеца.',
+    formula: 'Forward P/E = Share Price / Forward EPS (NTM)',
+  },
+  'P/S Ratio': {
+    title: 'P/S Ratio (Цена / Продажби)',
+    description:
+      'Пазарната капитализация, разделена на годишните приходи (TTM).',
+    formula: 'P/S Ratio = Market Cap / Revenue (TTM)',
+  },
+  'P/B Ratio': {
+    title: 'P/B Ratio (Цена / Балансова стойност)',
+    description:
+      'Пазарната капитализация спрямо счетоводния собствен капитал на акционерите.',
+    formula: 'P/B Ratio = Market Cap / Stockholders Equity',
+  },
+  'EV/Sales Ratio': {
+    title: 'EV / Sales Ratio',
+    description:
+      'Стойността на предприятието (Enterprise Value), разделена на приходите (TTM).',
+    formula: 'EV / Sales = Enterprise Value / Revenue (TTM)',
+  },
+  'EV/EBITDA Ratio': {
+    title: 'EV / EBITDA Ratio',
+    description:
+      'Институционален мултипликатор, сравняващ стойността на бизнеса с EBITDA (TTM).',
+    formula: 'EV / EBITDA = Enterprise Value / EBITDA (TTM)',
+  },
+  'EV/EBIT Ratio': {
+    title: 'EV / EBIT Ratio',
+    description:
+      'Стойността на предприятието спрямо оперативната печалба (EBIT).',
+    formula: 'EV / EBIT = Enterprise Value / EBIT (TTM)',
+  },
+  'EV/FCF Ratio': {
+    title: 'EV / FCF Ratio',
+    description:
+      'Стойността на предприятието спрямо свободния паричен поток (TTM).',
+    formula: 'EV / FCF = Enterprise Value / Free Cash Flow (TTM)',
+  },
+  'Debt / Equity Ratio': {
+    title: 'Debt / Equity Ratio',
+    description:
+      'Съотношението на общия дълг към собствения капитал.',
+    formula: 'Debt / Equity = Total Debt / Stockholders Equity',
+  },
+  'Debt / EBITDA Ratio': {
+    title: 'Debt / EBITDA Ratio',
+    description:
+      'Колко години EBITDA са нужни за пълно погасяване на общия дълг.',
+    formula: 'Debt / EBITDA = Total Debt / EBITDA (TTM)',
+  },
+  'Debt / FCF Ratio': {
+    title: 'Debt / FCF Ratio',
+    description:
+      'Колко години свободен паричен поток са нужни за погасяване на дълга.',
+    formula: 'Debt / FCF = Total Debt / Free Cash Flow (TTM)',
+  },
+  'Revenue Per Share': {
+    title: 'Revenue Per Share (Приходи на акция)',
+    description:
+      'Общите годишни приходи, разделени на разредения брой акции.',
+    formula: 'Revenue Per Share = Revenue / Diluted Shares Outstanding',
+  },
+  'CapEx % of Revenue': {
+    title: 'CapEx % of Revenue (Капиталова интензивност)',
+    description:
+      'Какъв процент от приходите компанията реинвестира в дълготрайни активи (CapEx).',
+    formula: 'CapEx % of Revenue = |Capital Expenditures| / Revenue × 100%',
+  },
+  'R&D % of Revenue': {
+    title: 'R&D % of Revenue (Интензивност на развойна дейност)',
+    description:
+      'Какъв процент от приходите се инвестира в научноизследователска и развойна дейност.',
+    formula: 'R&D % of Revenue = R&D Expense / Revenue × 100%',
+  },
+  'SBC % of Revenue': {
+    title: 'SBC % of Revenue',
+    description:
+      'Делът на възнагражденията в акции (Stock-Based Compensation) спрямо общите приходи.',
+    formula: 'SBC % of Revenue = Stock-Based Compensation / Revenue × 100%',
+  },
 };
 
 const NORMALIZED_MAP = new Map<string, MetricTooltipEntry>();

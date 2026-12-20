@@ -5,6 +5,8 @@ import { StockAnalysisData, StockAnalysisTabId, FinancialStatementRow, Financial
 import StockStatisticsView from './StockStatisticsView';
 import StockMetricsView from './StockMetricsView';
 import StockValuationChartsView from './StockValuationChartsView';
+import MetricTooltipLabel from './MetricTooltipLabel';
+import { lookupStatisticTooltip } from '../data/statisticsTooltips';
 import FinancialGrowthSummary, { computeFinancialGrowthStats } from './FinancialGrowthSummary';
 import { 
   LayoutDashboard, 
@@ -1573,7 +1575,9 @@ export default function StockAnalysisExplorer({
                         {/* Sub-column 1 */}
                         <div className="divide-y divide-border/60 sm:border-r sm:border-border/60 sm:pr-4">
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Market Cap</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Market Cap" tooltip={lookupStatisticTooltip('Market Cap')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.overview.marketCap ? formatLargeNum(data.overview.marketCap) : '—'}
                               {data.overview.marketCapGrowth != null && (
@@ -1585,7 +1589,9 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Revenue (ttm)</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Revenue (ttm)" tooltip={lookupStatisticTooltip('Revenue (ttm)')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.financials?.revenue != null ? formatLargeNum(data.financials.revenue) : '—'}
                               {data.overview.revenueGrowth != null && (
@@ -1597,7 +1603,9 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Net Income</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Net Income" tooltip={lookupStatisticTooltip('Net Income')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.financials?.netIncome != null ? formatLargeNum(data.financials.netIncome) : '—'}
                               {data.overview.netIncomeGrowth != null && (
@@ -1609,7 +1617,9 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">EPS</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="EPS" tooltip={lookupStatisticTooltip('EPS')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.metrics?.epsTrailing != null ? data.metrics.epsTrailing.toFixed(2) : (data.overview.peRatio ? (activeStockPrice / data.overview.peRatio).toFixed(2) : '—')}
                               {data.overview.epsGrowth != null && (
@@ -1621,8 +1631,8 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help inline-flex items-center gap-1">
-                              Shares Out <span className="text-[10px] text-ink-faint opacity-70">ⓘ</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Shares Out" tooltip={lookupStatisticTooltip('Shares Out')} />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.sharesOut ? formatStatCount(data.overview.sharesOut) : '—'}
@@ -1630,21 +1640,27 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">PE Ratio</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="PE Ratio" tooltip={lookupStatisticTooltip('PE Ratio')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.peRatio ? data.overview.peRatio.toFixed(2) : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Forward PE</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Forward PE" tooltip={lookupStatisticTooltip('Forward PE')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.forwardPE ? data.overview.forwardPE.toFixed(2) : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Dividend</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Dividend" tooltip={lookupStatisticTooltip('Dividend')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.dividendYield && data.overview.dividendYield > 0
                                 ? `${currencySymbol}${data.overview.dividendAmount ? data.overview.dividendAmount.toFixed(2) : (activeStockPrice * (data.overview.dividendYield / 100)).toFixed(2)} (${data.overview.dividendYield.toFixed(2)}%)`
@@ -1653,7 +1669,9 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Ex-Dividend Date</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Ex-Dividend Date" tooltip={lookupStatisticTooltip('Ex-Dividend Date')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums">
                               {data.overview.exDividendDate || '—'}
                             </span>
@@ -1663,66 +1681,117 @@ export default function StockAnalysisExplorer({
                         {/* Sub-column 2 */}
                         <div className="divide-y divide-border/60 sm:pl-4">
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Volume</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Volume" tooltip={lookupStatisticTooltip('Volume')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.volume ? data.overview.volume.toLocaleString() : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Open</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Open" tooltip={lookupStatisticTooltip('Open')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
-                              {data.overview.open ? (data.overview.open * fxMultiplier).toFixed(2) : (activeStockPrice * 1.002).toFixed(2)}
+                              {typeof data.overview.open === 'number' && data.overview.open > 0
+                                ? (data.overview.open * fxMultiplier).toFixed(2)
+                                : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Previous Close</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Previous Close" tooltip={lookupStatisticTooltip('Previous Close')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
-                              {data.overview.previousClose ? (data.overview.previousClose * fxMultiplier).toFixed(2) : (activeStockPrice - activeDailyChangeAmount).toFixed(2)}
+                              {typeof data.overview.previousClose === 'number' && data.overview.previousClose > 0
+                                ? (data.overview.previousClose * fxMultiplier).toFixed(2)
+                                : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Day's Range</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Day's Range" tooltip={lookupStatisticTooltip("Day's Range")} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
-                              {(data.overview.dayLow ? data.overview.dayLow * fxMultiplier : activeStockPrice * 0.985).toFixed(2)} - {(data.overview.dayHigh ? data.overview.dayHigh * fxMultiplier : activeStockPrice * 1.015).toFixed(2)}
+                              {typeof data.overview.dayLow === 'number' && typeof data.overview.dayHigh === 'number' && data.overview.dayLow > 0 && data.overview.dayHigh > 0
+                                ? `${(data.overview.dayLow * fxMultiplier).toFixed(2)} - ${(data.overview.dayHigh * fxMultiplier).toFixed(2)}`
+                                : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">52-Week Range</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="52-Week Range" tooltip={lookupStatisticTooltip('52-Week Range')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
-                              {(data.overview.week52Low ? data.overview.week52Low * fxMultiplier : activeStockPrice * 0.75).toFixed(2)} - {(data.overview.week52High ? data.overview.week52High * fxMultiplier : activeStockPrice * 1.25).toFixed(2)}
+                              {typeof data.overview.week52Low === 'number' && typeof data.overview.week52High === 'number' && data.overview.week52Low > 0 && data.overview.week52High > 0
+                                ? `${(data.overview.week52Low * fxMultiplier).toFixed(2)} - ${(data.overview.week52High * fxMultiplier).toFixed(2)}`
+                                : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Beta</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Beta" tooltip={lookupStatisticTooltip('Beta')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
-                              {data.overview.beta?.toFixed(2) || '1.15'}
+                              {typeof data.overview.beta === 'number' && Number.isFinite(data.overview.beta)
+                                ? data.overview.beta.toFixed(2)
+                                : '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Analysts</span>
-                            <span className="font-bold text-ink hover:text-indigo-600 underline cursor-pointer tabular-nums">
-                              {data.overview.analystsRecommendation || data.forecast?.recommendationKey || 'Buy'}
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Analysts" tooltip={lookupStatisticTooltip('Analysts')} />
+                            </span>
+                            <span
+                              onClick={() => setActiveTab('forecast')}
+                              className="font-bold text-ink hover:text-indigo-400 underline cursor-pointer tabular-nums"
+                            >
+                              {data.overview.analystsRecommendation || data.forecast?.recommendationKey || '—'}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Price Target</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Price Target" tooltip={lookupStatisticTooltip('Price Target')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
-                              {currencySymbol}{(data.overview.priceTarget ? data.overview.priceTarget * fxMultiplier : (data.forecast?.targetMean ? data.forecast.targetMean * fxMultiplier : (activeStockPrice * 1.15))).toFixed(2)}
-                              <span className="ml-1 text-[11px] font-bold text-emerald-500 font-mono">
-                                (+{data.overview.priceTargetUpside || data.forecast?.upsidePercent || '15.0'}%)
-                              </span>
+                              {(() => {
+                                const rawPt =
+                                  typeof data.overview.priceTarget === 'number' && data.overview.priceTarget > 0
+                                    ? data.overview.priceTarget
+                                    : typeof data.forecast?.targetMean === 'number' && data.forecast.targetMean > 0
+                                      ? data.forecast.targetMean
+                                      : null;
+                                if (rawPt === null) return '—';
+                                const ptConv = rawPt * fxMultiplier;
+                                const upsidePct =
+                                  activeStockPrice > 0
+                                    ? ((ptConv - activeStockPrice) / activeStockPrice) * 100
+                                    : null;
+                                return (
+                                  <>
+                                    {currencySymbol}{ptConv.toFixed(2)}
+                                    {upsidePct !== null && Number.isFinite(upsidePct) && (
+                                      <span className={`ml-1 text-[11px] font-bold font-mono ${upsidePct >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                                        ({upsidePct >= 0 ? '+' : ''}{upsidePct.toFixed(1)}%)
+                                      </span>
+                                    )}
+                                  </>
+                                );
+                              })()}
                             </span>
                           </div>
 
                           <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint border-b border-dashed border-ink-faint/60 hover:text-ink cursor-help">Earnings Date</span>
+                            <span className="text-ink-faint">
+                              <MetricTooltipLabel label="Earnings Date" tooltip={lookupStatisticTooltip('Earnings Date')} />
+                            </span>
                             <span className="font-bold text-ink tabular-nums">
                               {data.overview.nextEarningsDate || '—'}
                             </span>
@@ -2242,7 +2311,12 @@ export default function StockAnalysisExplorer({
                                             }`}
                                           >
                                             <td className="py-1.5 px-2 font-sans font-semibold text-ink flex items-center justify-between gap-1">
-                                              <span className="truncate">{row.name}</span>
+                                              <span className="truncate">
+                                              <MetricTooltipLabel
+                                                label={row.name}
+                                                tooltip={lookupStatisticTooltip(row.name)}
+                                              />
+                                            </span>
                                               <button
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
@@ -2304,7 +2378,12 @@ export default function StockAnalysisExplorer({
                                             }`}
                                           >
                                             <td className="py-1.5 px-2 font-sans font-semibold text-ink flex items-center justify-between gap-1">
-                                              <span className="truncate">{row.name}</span>
+                                              <span className="truncate">
+                                              <MetricTooltipLabel
+                                                label={row.name}
+                                                tooltip={lookupStatisticTooltip(row.name)}
+                                              />
+                                            </span>
                                               <button
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
@@ -2366,7 +2445,12 @@ export default function StockAnalysisExplorer({
                                             }`}
                                           >
                                             <td className="py-1.5 px-2 font-sans font-semibold text-ink flex items-center justify-between gap-1">
-                                              <span className="truncate">{row.name}</span>
+                                              <span className="truncate">
+                                              <MetricTooltipLabel
+                                                label={row.name}
+                                                tooltip={lookupStatisticTooltip(row.name)}
+                                              />
+                                            </span>
                                               <button
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
@@ -2428,7 +2512,12 @@ export default function StockAnalysisExplorer({
                                             }`}
                                           >
                                             <td className="py-1.5 px-2 font-sans font-semibold text-ink flex items-center justify-between gap-1">
-                                              <span className="truncate">{row.name}</span>
+                                              <span className="truncate">
+                                              <MetricTooltipLabel
+                                                label={row.name}
+                                                tooltip={lookupStatisticTooltip(row.name)}
+                                              />
+                                            </span>
                                               <button
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
@@ -2565,7 +2654,12 @@ export default function StockAnalysisExplorer({
                                                 )}
                                               </button>
                                             )}
-                                            <span className="truncate">{row.name}</span>
+                                            <span className="truncate">
+                                              <MetricTooltipLabel
+                                                label={row.name}
+                                                tooltip={lookupStatisticTooltip(row.name)}
+                                              />
+                                            </span>
                                           </div>
                                           <button
                                             type="button"
