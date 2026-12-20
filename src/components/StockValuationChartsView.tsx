@@ -249,23 +249,6 @@ export default function StockValuationChartsView({
     );
   }
 
-  const renderDiffBadge = (series: ComputedSeries) => {
-    if (series.diffVsAvgPct === null || series.spec.group === 'size') return null;
-    const pct = series.diffVsAvgPct;
-    const isCheaper = series.spec.lowerIsCheaper ? pct < 0 : pct > 0;
-    const colorCls =
-      Math.abs(pct) < 3
-        ? 'bg-neutral-500/15 text-ink-muted border-border'
-        : isCheaper
-          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-          : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
-    return (
-      <span className={`px-2 py-0.5 rounded-md border text-[10.5px] font-mono font-bold whitespace-nowrap ${colorCls}`}>
-        {pct >= 0 ? '+' : ''}{pct.toFixed(1)}% vs ср.
-      </span>
-    );
-  };
-
   return (
     <div className="space-y-5">
       {/* 1. Quick Valuation Snapshot Strip (Current vs Historical Average) */}
@@ -331,10 +314,6 @@ export default function StockValuationChartsView({
                   tooltip={lookupStatisticTooltip(activeSeries.spec.tooltipKey)}
                 />
               </h4>
-              <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-md bg-bg border border-border/70 text-ink-muted">
-                {isQuarterly ? 'Тримесечно' : includeTtm && hasTtmAvailable ? 'Годишно + TTM' : 'Годишно'} • {activeSeries.points.length} периода
-              </span>
-              {renderDiffBadge(activeSeries)}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
               <span className="text-ink-muted">
@@ -639,7 +618,6 @@ export default function StockValuationChartsView({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {renderDiffBadge(series)}
                     <button
                       type="button"
                       onClick={() => {
