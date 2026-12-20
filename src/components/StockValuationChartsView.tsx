@@ -121,6 +121,38 @@ export default function StockValuationChartsView({
   const [selectedKey, setSelectedKey] = useState<string>('pe');
   const [chartMode, setChartMode] = useState<'area' | 'bar'>('area');
   const [groupFilter, setGroupFilter] = useState<'all' | 'multiples' | 'enterprise' | 'size' | 'yields'>('all');
+  const [periodRange, setPeriodRange] = useState<'3' | '5' | '7' | '10' | 'MAX'>('MAX');
+  const [includeTtm, setIncludeTtm] = useState<boolean>(true);
+
+  const isQuarterly = frequency === 'quarterly';
+
+  const hasTtmAvailable = useMemo(
+    () => Boolean(ratiosTable?.periods?.includes('TTM')),
+    [ratiosTable]
+  );
+
+  const periodRangeOptions = useMemo(() => {
+    if (isQuarterly) {
+      return [
+        { id: '3' as const, label: '4Q', count: 4 },
+        { id: '5' as const, label: '8Q', count: 8 },
+        { id: '7' as const, label: '12Q', count: 12 },
+        { id: '10' as const, label: '20Q', count: 20 },
+        { id: 'MAX' as const, label: 'MAX', count: Infinity },
+      ];
+    }
+    return [
+      { id: '3' as const, label: '3Y', count: 3 },
+      { id: '5' as const, label: '5Y', count: 5 },
+      { id: '7' as const, label: '7Y', count: 7 },
+      { id: '10' as const, label: '10Y', count: 10 },
+      { id: 'MAX' as const, label: 'MAX', count: Infinity },
+    ];
+  }, [isQuarterly]);
+
+  const activeRangeCount = useMemo(() => {
+    return periodRangeOptions.find(o => o.id === periodRange)?.count ?? Infinity;
+  }, [periodRangeOptions, periodRange]);
 
   const computedSeriesList = useMemo<ComputedSeries[]>(() => {
     if (!ratiosTable || !Array.isArray(ratiosTable.rows) || !Array.isArray(ratiosTable.periods)) {
@@ -129,11 +161,14 @@ export default function StockValuationChartsView({
 
     // Build chronological order: Oldest -> Newest -> TTM (rightmost)
     const rawPeriods = [...ratiosTable.periods];
-    const hasTtm = rawPeriods.includes('TTM');
+    const hasTtm = rawPeriods.includes('TTM') && includeTtm;
     const nonTtm = rawPeriods.filter(p => p !== 'TTM');
     // Periods in FinancialStatementTable are newest-first (e.g. ['TTM','2026','2025',...]), so reverse nonTtm
-    const chronoPeriods = [...nonTtm].reverse();
-    if (hasTtm) chronoPeriods.push('TTM');
+    const allChronoNonTtm = [...nonTtm].reverse();
+    const slicedNonTtm = Number.isFinite(activeRangeCount)
+      ? allChronoNonTtm.slice(-activeRangeCount)
+      : allChronoNonTtm;
+    const chronoPeriods = hasTtm ? [...slicedNonTtm, 'TTM'] : slicedNonTtm;
 
     const rowByKey = new Map<string, FinancialStatementRow>();
     for (const r of ratiosTable.rows) {
@@ -181,7 +216,7 @@ export default function StockValuationChartsView({
     }
 
     return out;
-  }, [ratiosTable, fxMultiplier]);
+  }, [ratiosTable, fxMultiplier, activeRangeCount, includeTtm]);
 
   const activeSeries = useMemo(() => {
     return (
@@ -297,7 +332,7 @@ export default function StockValuationChartsView({
                 />
               </h4>
               <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-md bg-bg border border-border/70 text-ink-muted">
-                {frequency === 'quarterly' ? 'Тримесечно' : 'Годишно + TTM'} • {activeSeries.points.length} периода
+                {isQuarterly ? 'Тримесечно' : includeTtm && hasTtmAvailable ? 'Годишно + TTM' : 'Годишно'} • {activeSeries.points.length} периода
               </span>
               {renderDiffBadge(activeSeries)}
             </div>
@@ -327,32 +362,66 @@ export default function StockValuationChartsView({
             </div>
           </div>
 
-          {/* Area vs Bar Toggle */}
-          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-bg border border-border/80 text-xs font-bold shrink-0 self-start lg:self-center">
-            <button
-              type="button"
-              onClick={() => setChartMode('area')}
-              className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                chartMode === 'area'
-                  ? 'bg-indigo-600 text-white shadow-2xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>Линия</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartMode('bar')}
-              className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                chartMode === 'bar'
-                  ? 'bg-indigo-600 text-white shadow-2xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>Стълбове</span>
-            </button>
+          {/* Period Selector + TTM Toggle + Area/Bar Toggle */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold">
+              {periodRangeOptions.map(opt => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPeriodRange(opt.id)}
+                  className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                    periodRange === opt.id
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+                  }`}
+                  title={`Покажи последните ${opt.label === 'MAX' ? 'всички' : opt.label} периода`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+              {hasTtmAvailable && (
+                <button
+                  type="button"
+                  onClick={() => setIncludeTtm(prev => !prev)}
+                  className={`ml-0.5 px-2 py-1 rounded-md border-l border-border/60 transition-colors cursor-pointer ${
+                    includeTtm
+                      ? 'bg-emerald-500/15 text-emerald-400'
+                      : 'text-ink-faint hover:text-ink'
+                  }`}
+                  title={includeTtm ? 'Включва TTM (клик за скриване)' : 'TTM скрито (клик за включване)'}
+                >
+                  +TTM
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1 p-0.5 rounded-lg bg-bg border border-border/80 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setChartMode('area')}
+                className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  chartMode === 'area'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>Линия</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode('bar')}
+                className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  chartMode === 'bar'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Стълбове</span>
+              </button>
+            </div>
           </div>
         </div>
 
