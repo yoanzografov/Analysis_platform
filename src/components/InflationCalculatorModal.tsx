@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -236,6 +236,7 @@ export default function InflationCalculatorModal({
   const [showBonds, setShowBonds] = useState<boolean>(true);
   const [showSxr8, setShowSxr8] = useState<boolean>(true);
   const [showGuide, setShowGuide] = useState<boolean>(false);
+  const amountInputRef = useRef<HTMLInputElement>(null);
 
   const parsedAmount = useMemo(() => {
     const n = parseFloat(amountInput.replace(/\s+/g, '').replace(/,/g, '.'));
@@ -304,6 +305,22 @@ export default function InflationCalculatorModal({
   };
 
   const handleReset = () => {
+    setAmountInput('');
+    setEndDate(lastAvailableMonth);
+    setStartDate(defaultStart10Y);
+    setBondYieldInput('0');
+    setTaxMode('0');
+    setCustomTaxInput('');
+    setDisplayMode('real');
+    setShowCash(true);
+    setShowBonds(true);
+    setShowSxr8(true);
+    setTimeout(() => {
+      amountInputRef.current?.focus();
+    }, 30);
+  };
+
+  const handleLoadExample = () => {
     setAmountInput('10000');
     setEndDate(lastAvailableMonth);
     setStartDate(defaultStart10Y);
@@ -440,10 +457,10 @@ export default function InflationCalculatorModal({
               type="button"
               onClick={handleReset}
               className="px-2.5 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer"
-              title="Нулирай параметрите"
+              title="Изчисти и нулирай полетата"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Нулирай</span>
+              <span>Нулирай</span>
             </button>
 
             {!standalone && (
@@ -570,9 +587,11 @@ export default function InflationCalculatorModal({
                     €
                   </span>
                   <input
+                    ref={amountInputRef}
                     type="number"
                     min="1"
                     step="any"
+                    placeholder="0"
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
                     className="w-full pl-8 pr-12 py-2.5 rounded-xl bg-card border border-border text-sm font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
@@ -790,8 +809,15 @@ export default function InflationCalculatorModal({
           </div>
 
           {!result ? (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-xs text-amber-200">
-              Въведи положителна сума в EUR и избери начална дата преди крайната дата, за да се изчисли сравнението.
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+              <span>Въведи положителна сума в EUR и избери начална дата преди крайната дата, за да се изчисли сравнението.</span>
+              <button
+                type="button"
+                onClick={handleLoadExample}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition-colors shrink-0"
+              >
+                Зареди пример (€10,000 / 10 г.)
+              </button>
             </div>
           ) : (
             <>
