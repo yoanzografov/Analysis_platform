@@ -102,7 +102,7 @@ export default function MetricTooltipLabel({ label, tooltip, liveFormulaHint }: 
             handleOpen();
           }
         }}
-        className="inline-flex items-center gap-1 underline decoration-dotted decoration-ink-faint/60 underline-offset-[3px] hover:text-indigo-400 hover:decoration-indigo-400 transition-colors cursor-help focus:outline-none focus:text-indigo-400"
+        className="inline-flex items-center gap-1 underline decoration-dotted decoration-ink-faint/60 underline-offset-[3px] hover:text-indigo-400 hover:decoration-indigo-400 transition-colors cursor-pointer focus:outline-none focus:text-indigo-400"
       >
         {label}
       </span>
