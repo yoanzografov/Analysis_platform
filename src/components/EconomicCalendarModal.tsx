@@ -192,7 +192,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
             </div>
             <div className="min-w-0">
               <h3 className="text-base sm:text-lg font-black text-ink leading-tight uppercase tracking-tight truncate">
-                Economic Calendar <span className="text-amber-400 font-mono text-xs ml-1">Investing Style</span>
+                Economic Calendar
               </h3>
               <div className="text-[11px] text-ink-faint flex items-center gap-2 mt-0.5">
                 <span className="inline-flex items-center gap-1">
