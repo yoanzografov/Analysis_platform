@@ -276,7 +276,10 @@ export default function App() {
 
   const [activeMainTab, setActiveMainTab] = useState<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(getInitialTab);
   const [stocksSubView, setStocksSubView] = useState<StocksHubSubView>(getInitialStocksSubView);
-  const [isStocksMenuOpen, setIsStocksMenuOpen] = useState<boolean>(() => getInitialTab() === 'stocks');
+  const [isStocksMenuOpen, setIsStocksMenuOpen] = useState<boolean>(() => {
+    const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
+    return isDesktop && getInitialTab() === 'stocks';
+  });
   const activeMainTabRef = useRef<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(activeMainTab);
   activeMainTabRef.current = activeMainTab;
 
@@ -286,7 +289,8 @@ export default function App() {
     setActiveMainTab('stocks');
     activeMainTabRef.current = 'stocks';
     setStocksSubView(sub);
-    setIsStocksMenuOpen(true);
+    const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
+    setIsStocksMenuOpen(isDesktop);
     const targetHash = sub === 'explorer' ? '#stocks' : `#stocks/${sub}`;
     const targetUrl = `${window.location.pathname}${window.location.search}${targetHash}`;
     if (window.location.hash !== targetHash) {
@@ -337,9 +341,12 @@ export default function App() {
   const switchTab = (tab: 'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other') => {
     setActiveMainTab(tab);
     activeMainTabRef.current = tab;
+    const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
     if (tab === 'stocks') {
       setStocksSubView('explorer');
-      setIsStocksMenuOpen(true);
+      setIsStocksMenuOpen(isDesktop);
+    } else if (!isDesktop) {
+      setIsStocksMenuOpen(false);
     }
     const targetHash = tab === 'home' ? '' : `#${tab}`;
     const targetUrl = tab === 'home' 
@@ -427,7 +434,7 @@ export default function App() {
           activeMainTabRef.current = 'stocks';
           const sub = hash.startsWith('stocks/') ? (hash.slice('stocks/'.length) as StocksHubSubView) : 'explorer';
           setStocksSubView(STOCKS_SUBVIEWS.includes(sub) ? sub : 'explorer');
-          setIsStocksMenuOpen(true);
+          setIsStocksMenuOpen(window.innerWidth >= 1024);
         } else if (hash === 'etf') {
           setActiveMainTab('etf');
           activeMainTabRef.current = 'etf';
@@ -2311,7 +2318,7 @@ export default function App() {
           </div>
 
           {/* Navigation Items (Stacked vertically on desktop, compact horizontal strip on mobile) */}
-          <nav className="flex lg:flex-col gap-1 lg:gap-1.5 overflow-x-auto lg:overflow-x-visible pb-0.5 lg:pb-0 no-scrollbar">
+          <nav className="flex lg:flex-col items-center lg:items-stretch gap-1 lg:gap-1.5 overflow-x-auto lg:overflow-x-visible pb-0.5 lg:pb-0 no-scrollbar">
             {/* 1. HOME */}
             <a
               href="#home"
@@ -2372,7 +2379,7 @@ export default function App() {
               </div>
 
               {isStocksMenuOpen && (
-                <div className="pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
                   {([
                     { id: 'screener', label: 'Stock Screener' },
                     { id: 'exchanges', label: 'Stock Exchanges' },
@@ -2568,6 +2575,49 @@ export default function App() {
               </div>
             </a>
           </nav>
+
+          {/* Mobile Stocks Submenu (Rendered cleanly below the horizontal bar so nav buttons never stretch) */}
+          {isStocksMenuOpen && (
+            <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+              {([
+                { id: 'explorer', label: 'Анализ на акция' },
+                { id: 'screener', label: 'Stock Screener' },
+                { id: 'exchanges', label: 'Stock Exchanges' },
+                { id: 'countries', label: 'By Country' },
+                { id: 'earnings', label: 'Earnings Calendar' },
+                { id: 'releases', label: 'Earnings Releases', badge: 'SEC' },
+                { id: 'industry', label: 'By Industry' },
+                { id: 'lists', label: 'Stock Lists' },
+                { id: 'top', label: 'Top Stocks' },
+                { id: 'actions', label: 'Corporate Actions' },
+                { id: 'all', label: 'All Stocks' },
+              ] as Array<{ id: StocksHubSubView; label: string; badge?: string }>).map(item => {
+                const isActiveSub = activeMainTab === 'stocks' && stocksSubView === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={item.id === 'explorer' ? '#stocks' : `#stocks/${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openStocksSubView(item.id);
+                    }}
+                    className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      isActiveSub
+                        ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-400'
+                        : 'bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover'
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                    {item.badge && (
+                      <span className="px-1 py-0.5 rounded bg-rose-600/90 text-white text-[8px] font-black uppercase shrink-0">
+                        {item.badge}
+                      </span>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          )}
 
           {/* Secondary Navigation Sections (Collapsible on mobile via Меню toggle, always visible on desktop) */}
           <div className={`${isMobileNavOpen ? 'flex' : 'hidden'} lg:flex flex-col gap-1`}>
