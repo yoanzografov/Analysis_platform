@@ -159,7 +159,6 @@ export default function App() {
  const [isSidebarToolsOpen, setIsSidebarToolsOpen] = useState(false);
  const [isSidebarFairValueOpen, setIsSidebarFairValueOpen] = useState(false);
  const [isSidebarOtherOpen, setIsSidebarOtherOpen] = useState(false);
- const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
  type StandaloneToolId = 'percent' | 'profit' | 'roi' | 'investment' | 'dividend' | 'inflation';
  const detectStandaloneTool = (rawHash: string): StandaloneToolId | null => {
@@ -305,7 +304,6 @@ export default function App() {
         window.location.hash = targetHash;
       }
     }
-    setIsMobileNavOpen(false);
   };
 
   const openSymbolInExplorer = (
@@ -354,7 +352,6 @@ export default function App() {
       setIsStocksMenuOpen(false);
     }
     if (!isDesktop && tab !== 'other') {
-      setIsMobileNavOpen(false);
       setIsSidebarFairValueOpen(false);
       setIsSidebarToolsOpen(false);
       setIsSettingsMenuOpen(false);
@@ -2317,25 +2314,11 @@ export default function App() {
               >
                 <RefreshCw className={`w-3 h-3 ${isFetchingLivePrices ? 'animate-spin text-emerald-400' : 'text-indigo-400'}`} />
               </button>
-              <button
-                type="button"
-                onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
-                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/25 font-mono font-bold cursor-pointer active:scale-95 transition-transform"
-                aria-expanded={isMobileNavOpen}
-                title={isMobileNavOpen ? 'Скрий разгънатото меню' : 'Покажи всички бутони от Навигация'}
-              >
-                <span>{isMobileNavOpen ? 'Скрий' : 'Меню'}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isMobileNavOpen ? 'rotate-180' : ''}`} />
-              </button>
             </div>
           </div>
 
-          {/* Navigation Items (Stacked vertically on desktop and when Mobile Меню is expanded; horizontal strip on mobile compact) */}
-          <nav className={`${
-            isMobileNavOpen
-              ? 'flex flex-col items-stretch gap-1.5 overflow-x-visible pb-0'
-              : 'flex items-center gap-1 overflow-x-auto pb-0.5'
-          } lg:flex-col lg:items-stretch lg:gap-1.5 lg:overflow-x-visible lg:pb-0 no-scrollbar`}>
+          {/* Navigation Items (Stacked vertically on desktop, horizontal bar on mobile with all items) */}
+          <nav className="flex lg:flex-col items-center lg:items-stretch gap-1 lg:gap-1.5 overflow-x-auto lg:overflow-x-visible pb-0.5 lg:pb-0 no-scrollbar">
             {/* 1. HOME */}
             <a
               href="#home"
@@ -2403,7 +2386,7 @@ export default function App() {
               </div>
 
               {isStocksMenuOpen && (
-                <div className={`${isMobileNavOpen ? 'block' : 'hidden'} lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1`}>
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
                   {([
                     { id: 'screener', label: 'Stock Screener' },
                     { id: 'exchanges', label: 'Stock Exchanges' },
@@ -2470,7 +2453,6 @@ export default function App() {
               onClick={(e) => {
                 e.preventDefault();
                 switchTab('compare');
-                setIsMobileNavOpen(false);
               }}
               className={`px-3.5 py-2.5 rounded-xl text-xs font-black uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group ${
                 activeMainTab === 'compare'
@@ -2550,10 +2532,7 @@ export default function App() {
             {/* 7. ECONOMIC CALENDAR */}
             <button
               type="button"
-              onClick={() => {
-                setShowEconomicCalendarModal(true);
-                setIsMobileNavOpen(false);
-              }}
+              onClick={() => setShowEconomicCalendarModal(true)}
               className="px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border"
               title="Отвори Economic Calendar (TradingView)"
             >
@@ -2616,7 +2595,7 @@ export default function App() {
                     setIsSidebarOtherOpen(false);
                   }
                 }}
-                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 ${isMobileNavOpen ? 'w-full' : ''} lg:w-full group select-none ${
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
                   isSidebarFairValueOpen
                     ? 'bg-card-hover text-ink border-border font-black'
                     : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
@@ -2636,10 +2615,10 @@ export default function App() {
               </button>
 
               {isSidebarFairValueOpen && (
-                <div className={`${isMobileNavOpen ? 'block' : 'hidden'} lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1`}>
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
                   <button
                     type="button"
-                    onClick={() => { setShowDcfModal(true); setIsMobileNavOpen(false); }}
+                    onClick={() => setShowDcfModal(true)}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                     title="Отвори DCF Calculator"
                   >
@@ -2648,7 +2627,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setShowFairValueModal(true); setIsMobileNavOpen(false); }}
+                    onClick={() => setShowFairValueModal(true)}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                     title="Отвори Fair Value (P/E)"
                   >
@@ -2657,7 +2636,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setShowChecklistModal(true); setIsMobileNavOpen(false); }}
+                    onClick={() => setShowChecklistModal(true)}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                     title="Отвори Stock Check List"
                   >
@@ -2682,7 +2661,7 @@ export default function App() {
                     setIsSidebarOtherOpen(false);
                   }
                 }}
-                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 ${isMobileNavOpen ? 'w-full' : ''} lg:w-full group select-none ${
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
                   isSidebarToolsOpen
                     ? 'bg-card-hover text-ink border-border font-black'
                     : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
@@ -2702,12 +2681,11 @@ export default function App() {
               </button>
 
               {isSidebarToolsOpen && (
-                <div className={`${isMobileNavOpen ? 'block' : 'hidden'} lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1`}>
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
                   <a
                     href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#percent-calculator`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => setIsMobileNavOpen(false)}
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
                     title="Отвори Percentage Calculator в нов прозорец"
                   >
@@ -2721,7 +2699,6 @@ export default function App() {
                     href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#stock-profit-calculator`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => setIsMobileNavOpen(false)}
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
                     title="Отвори Stock Profit Calculator в нов прозорец"
                   >
@@ -2735,7 +2712,6 @@ export default function App() {
                     href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#cagr-calculator`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => setIsMobileNavOpen(false)}
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
                     title="Отвори CAGR Calculator в нов прозорец"
                   >
@@ -2749,7 +2725,6 @@ export default function App() {
                     href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#investment-calculator`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => setIsMobileNavOpen(false)}
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
                     title="Отвори Сложна Лихва & Растеж в нов прозорец"
                   >
@@ -2763,7 +2738,6 @@ export default function App() {
                     href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#dividend-calculator`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => setIsMobileNavOpen(false)}
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
                     title="Отвори Dividend & DRIP Калкулатор в нов прозорец"
                   >
@@ -2777,7 +2751,6 @@ export default function App() {
                     href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#inflation-calculator`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => setIsMobileNavOpen(false)}
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
                     title="Отвори Inflation Calculator (Реален CPI) в нов прозорец"
                   >
@@ -2805,7 +2778,7 @@ export default function App() {
                     setIsSidebarOtherOpen(false);
                   }
                 }}
-                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 ${isMobileNavOpen ? 'w-full' : ''} lg:w-full group select-none ${
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
                   isSettingsMenuOpen
                     ? 'bg-card-hover text-ink border-border font-black'
                     : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
@@ -2820,10 +2793,10 @@ export default function App() {
               </button>
 
               {isSettingsMenuOpen && (
-                <div className={`${isMobileNavOpen ? 'block' : 'hidden'} lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1`}>
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
                   <button
                     type="button"
-                    onClick={() => { exportCSVFile(); setIsSettingsMenuOpen(false); setIsMobileNavOpen(false); }}
+                    onClick={() => { exportCSVFile(); setIsSettingsMenuOpen(false); }}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
@@ -2831,7 +2804,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { handleRestoreDefaults(); setIsSettingsMenuOpen(false); setIsMobileNavOpen(false); }}
+                    onClick={() => { handleRestoreDefaults(); setIsSettingsMenuOpen(false); }}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                     title="Върнете началните фабрични данни"
                   >
@@ -2841,7 +2814,7 @@ export default function App() {
                   <div className="h-px bg-border/40 my-1 mx-2" />
                   <button
                     type="button"
-                    onClick={() => { setShowNewUserModal(true); setIsSettingsMenuOpen(false); setIsMobileNavOpen(false); }}
+                    onClick={() => { setShowNewUserModal(true); setIsSettingsMenuOpen(false); }}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     title="Изтрийте всичко и започнете начисто"
                   >
@@ -2867,7 +2840,7 @@ export default function App() {
                     setIsSettingsMenuOpen(false);
                   }
                 }}
-                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 ${isMobileNavOpen ? 'w-full' : ''} lg:w-full group select-none ${
+                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
                   activeMainTab === 'other'
                     ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
                     : isSidebarOtherOpen
@@ -2893,10 +2866,10 @@ export default function App() {
               </button>
 
               {isSidebarOtherOpen && (
-                <div className={`${isMobileNavOpen ? 'block' : 'hidden'} lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1`}>
+                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
                   <button
                     type="button"
-                    onClick={() => { switchTab('other'); setIsMobileNavOpen(false); }}
+                    onClick={() => switchTab('other')}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
                     <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -2907,7 +2880,6 @@ export default function App() {
                     onClick={() => {
                       switchTab('other');
                       setIsCsvUploaderOpen(true);
-                      setIsMobileNavOpen(false);
                     }}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
@@ -2916,7 +2888,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setIsQuoteModalOpen(true); setIsMobileNavOpen(false); }}
+                    onClick={() => setIsQuoteModalOpen(true)}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -2924,7 +2896,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setShowFinancialFlagsModal(true); setIsMobileNavOpen(false); }}
+                    onClick={() => setShowFinancialFlagsModal(true)}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -2935,8 +2907,8 @@ export default function App() {
             </div>
           </nav>
 
-          {/* Mobile Compact Submenus (Rendered cleanly below the horizontal bar when Mobile Меню is collapsed) */}
-          {!isMobileNavOpen && isStocksMenuOpen && (
+          {/* Mobile Submenus (Rendered cleanly below the horizontal bar so nav buttons never stretch) */}
+          {isStocksMenuOpen && (
             <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
               {([
                 { id: 'explorer', label: 'Анализ на акция' },
@@ -2978,8 +2950,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Mobile Fair Value Calculators Submenu (compact mode) */}
-          {!isMobileNavOpen && isSidebarFairValueOpen && (
+          {/* Mobile Fair Value Calculators Submenu */}
+          {isSidebarFairValueOpen && (
             <div className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
               <button
                 type="button"
@@ -3008,8 +2980,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Mobile Tools Submenu (compact mode) */}
-          {!isMobileNavOpen && isSidebarToolsOpen && (
+          {/* Mobile Tools Submenu */}
+          {isSidebarToolsOpen && (
             <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
               <a
                 href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#percent-calculator`}
@@ -3092,8 +3064,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Mobile Settings Submenu (compact mode) */}
-          {!isMobileNavOpen && isSettingsMenuOpen && (
+          {/* Mobile Settings Submenu */}
+          {isSettingsMenuOpen && (
             <div data-settings-menu="true" className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
               <button
                 type="button"
@@ -3122,8 +3094,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Mobile Other Submenu (compact mode) */}
-          {!isMobileNavOpen && isSidebarOtherOpen && (
+          {/* Mobile Other Submenu */}
+          {isSidebarOtherOpen && (
             <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
               <button
                 type="button"
@@ -3189,8 +3161,8 @@ export default function App() {
           </div>
         </div>
 
-        {/* Unified Live Data, Refresh & Sources Status Dropdown (below Статус Пазар) */}
-        <div className={`${isMobileNavOpen ? 'flex' : 'hidden'} lg:flex items-center`}>
+        {/* Unified Live Data, Refresh & Sources Status Dropdown (below Статус Пазар, desktop sidebar) */}
+        <div className="hidden lg:flex items-center">
           <DataSourcesStatusPill
             isAutoLiveRefresh={isAutoLiveRefresh}
             onToggleAutoLiveRefresh={() => setIsAutoLiveRefresh(!isAutoLiveRefresh)}
