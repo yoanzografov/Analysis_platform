@@ -4,6 +4,7 @@ import { Stock } from '../types';
 import { StockAnalysisData, StockAnalysisTabId, FinancialStatementRow, FinancialStatementTable } from '../types/stockAnalysis';
 import StockStatisticsView from './StockStatisticsView';
 import StockMetricsView from './StockMetricsView';
+import StockValuationChartsView from './StockValuationChartsView';
 import FinancialGrowthSummary, { computeFinancialGrowthStats } from './FinancialGrowthSummary';
 import { 
   LayoutDashboard, 
@@ -233,7 +234,7 @@ export default function StockAnalysisExplorer({
   onLiveQuoteSynced
 }: Props) {
   const [activeTab, setActiveTab] = useState<StockAnalysisTabId>('overview');
-  const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'income' | 'balance' | 'cashflow' | 'ratios' | 'kpis'>('overview');
+  const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'income' | 'balance' | 'cashflow' | 'ratios' | 'kpis' | 'valuation'>('overview');
   const [financialScale, setFinancialScale] = useState<FinancialScale>('millions');
   const [showChart, setShowChart] = useState<boolean>(true);
   const [financialFreq, setFinancialFreq] = useState<'annual' | 'quarterly' | 'trailing'>('annual');
@@ -800,7 +801,7 @@ export default function StockAnalysisExplorer({
     if (financialSubTab === 'income') return financialStatementsBundle.income;
     if (financialSubTab === 'balance') return financialStatementsBundle.balance;
     if (financialSubTab === 'cashflow') return financialStatementsBundle.cashflow;
-    if (financialSubTab === 'ratios') return financialStatementsBundle.ratios;
+    if (financialSubTab === 'ratios' || financialSubTab === 'valuation') return financialStatementsBundle.ratios;
     if (financialSubTab === 'kpis') return financialStatementsBundle.kpis;
     return financialStatementsBundle.income;
   }, [financialSubTab, financialStatementsBundle]);
@@ -1483,7 +1484,8 @@ export default function StockAnalysisExplorer({
                   { id: 'balance', label: 'Balance Sheet' },
                   { id: 'cashflow', label: 'Cash Flow' },
                   { id: 'ratios', label: 'Ratios' },
-                  { id: 'kpis', label: 'KPIs' }
+                  { id: 'kpis', label: 'KPIs' },
+                  { id: 'valuation', label: 'Valuation Charts' }
                 ].map(st => {
                   const isSelected = financialSubTab === st.id;
                   return (
@@ -1775,7 +1777,8 @@ export default function StockAnalysisExplorer({
                            financialSubTab === 'income' ? 'Income Statement' :
                            financialSubTab === 'balance' ? 'Balance Sheet' :
                            financialSubTab === 'cashflow' ? 'Cash Flow Statement' :
-                           financialSubTab === 'ratios' ? 'Financial Ratios' : 'KPIs & Metrics'}
+                           financialSubTab === 'ratios' ? 'Financial Ratios' :
+                           financialSubTab === 'valuation' ? 'Valuation Charts' : 'KPIs & Metrics'}
                         </h3>
                         <p className="text-xs text-ink-muted font-medium mt-0.5 truncate">
                           Financials in {financialScale === 'billions' ? 'billions' : financialScale === 'thousands' ? 'thousands' : financialScale === 'full' ? 'raw' : 'millions'} {activeCurrency}. Fiscal year is {cleanTicker === 'AAPL' ? 'October - September' : cleanTicker === 'NVDA' ? 'February - January' : cleanTicker === 'MSFT' ? 'July - June' : 'January - December'}.
@@ -2058,8 +2061,18 @@ export default function StockAnalysisExplorer({
                           document.body
                         )}
 
-                        {/* ─── Financials View Switch: Overview vs Full Statement Table ─── */}
-                        {financialSubTab === 'overview' ? (
+                        {/* ─── Financials View Switch: Overview vs Valuation Charts vs Full Statement Table ─── */}
+                        {financialSubTab === 'valuation' ? (
+                          <StockValuationChartsView
+                            ticker={cleanTicker}
+                            companyName={data?.companyName || stock.companyName}
+                            ratiosTable={financialStatementsBundle?.ratios}
+                            currencySymbol={currencySymbol}
+                            activeCurrency={activeCurrency}
+                            fxMultiplier={fxMultiplier}
+                            frequency={financialFreq}
+                          />
+                        ) : financialSubTab === 'overview' ? (
                           <div className="space-y-4">
                             {/* REVENUE & PROFITS CARD (StockAnalysis 1:1) */}
                             <div className="p-4 rounded-xl border border-border/80 bg-card shadow-xs space-y-3">
