@@ -123,6 +123,7 @@ type CardHeightPreset = 'sm' | 'md' | 'lg';
 interface ValuationLayoutState {
   sectionOrder: ValuationSectionId[];
   hiddenSections: ValuationSectionId[];
+  snapshotOrder: string[];
   cardOrder: string[];
   hiddenCards: string[];
   wideCards: string[];
@@ -133,6 +134,7 @@ interface ValuationLayoutState {
 
 const LAYOUT_STORAGE_KEY = 'rayves_valuation_charts_layout_v1';
 const DEFAULT_SECTION_ORDER: ValuationSectionId[] = ['snapshot', 'hero', 'averages', 'grid'];
+const DEFAULT_SNAPSHOT_ORDER: string[] = ['pe', 'ev_ebitda', 'pfcf', 'ps', 'ev_sales', 'pb'];
 const DEFAULT_CARD_ORDER: string[] = VALUATION_METRICS.map(m => m.key);
 const SECTION_LABELS: Record<ValuationSectionId, string> = {
   snapshot: 'Бърз преглед (6 карти)',
@@ -160,6 +162,7 @@ function createDefaultLayout(): ValuationLayoutState {
   return {
     sectionOrder: [...DEFAULT_SECTION_ORDER],
     hiddenSections: [],
+    snapshotOrder: [...DEFAULT_SNAPSHOT_ORDER],
     cardOrder: [...DEFAULT_CARD_ORDER],
     hiddenCards: [],
     wideCards: [],
@@ -191,6 +194,13 @@ function loadSavedLayout(): ValuationLayoutState {
       : [];
 
     const validCards = new Set(DEFAULT_CARD_ORDER);
+    const savedSnapshotOrder: string[] = Array.isArray(parsed.snapshotOrder)
+      ? parsed.snapshotOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+      : [];
+    for (const k of DEFAULT_SNAPSHOT_ORDER) {
+      if (!savedSnapshotOrder.includes(k)) savedSnapshotOrder.push(k);
+    }
+
     const savedCardOrder: string[] = Array.isArray(parsed.cardOrder)
       ? parsed.cardOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
       : [];
@@ -220,6 +230,7 @@ function loadSavedLayout(): ValuationLayoutState {
     return {
       sectionOrder: savedSecOrder,
       hiddenSections: savedHiddenSections,
+      snapshotOrder: savedSnapshotOrder.slice(0, 6),
       cardOrder: savedCardOrder,
       hiddenCards: savedHiddenCards,
       wideCards: savedWideCards,
@@ -552,6 +563,10 @@ export default function StockValuationChartsView({
   const [isWindowsMenuOpen, setIsWindowsMenuOpen] = useState(false);
   const [dragCardKey, setDragCardKey] = useState<string | null>(null);
   const [overCardKey, setOverCardKey] = useState<string | null>(null);
+  const [dragPillKey, setDragPillKey] = useState<string | null>(null);
+  const [overPillKey, setOverPillKey] = useState<string | null>(null);
+  const [dragSnapshotKey, setDragSnapshotKey] = useState<string | null>(null);
+  const [overSnapshotKey, setOverSnapshotKey] = useState<string | null>(null);
   const [dragSectionId, setDragSectionId] = useState<ValuationSectionId | null>(null);
   const [overSectionId, setOverSectionId] = useState<ValuationSectionId | null>(null);
   const windowsMenuRef = useRef<HTMLDivElement>(null);
@@ -582,6 +597,7 @@ export default function StockValuationChartsView({
       layout.wideCards.length > 0 ||
       Object.keys(layout.cardHeights).length > 0 ||
       layout.sectionOrder.some((s, i) => s !== DEFAULT_SECTION_ORDER[i]) ||
+      layout.snapshotOrder.some((k, i) => k !== DEFAULT_SNAPSHOT_ORDER[i]) ||
       layout.cardOrder.some((k, i) => k !== DEFAULT_CARD_ORDER[i])
     );
   }, [layout]);
@@ -1139,11 +1155,10 @@ export default function StockValuationChartsView({
   }, [orderedComputedSeries, groupFilter, hiddenCardSet]);
 
   const summaryHighlights = useMemo(() => {
-    const pick = ['pe', 'ev_ebitda', 'pfcf', 'ps', 'ev_sales', 'pb'];
-    return pick
+    return layout.snapshotOrder
       .map(k => computedSeriesList.find(s => s.spec.key === k))
       .filter((s): s is ComputedSeries => Boolean(s));
-  }, [computedSeriesList]);
+  }, [computedSeriesList, layout.snapshotOrder]);
 
   const showDots = (activeSeries?.points.length ?? 0) <= 24;
 
@@ -1232,22 +1247,71 @@ export default function StockValuationChartsView({
     if (secId === 'snapshot') {
       if (summaryHighlights.length === 0) return null;
       return (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 ${isCustomizeMode ? 'p-2.5 rounded-b-xl border border-t-0 border-border/70 bg-bg/30' : ''}`}>
           {summaryHighlights.map(item => {
             const isSelected = activeSeries.spec.key === item.spec.key;
+            const isSnapDragging = dragSnapshotKey === item.spec.key;
+            const isSnapTarget = overSnapshotKey === item.spec.key && dragSnapshotKey !== null && dragSnapshotKey !== item.spec.key;
             return (
               <button
                 key={item.spec.key}
                 type="button"
+                draggable
+                onDragStart={e => {
+                  e.stopPropagation();
+                  setDragSnapshotKey(item.spec.key);
+                  setDragSectionId(null);
+                  setDragCardKey(null);
+                  setDragPillKey(null);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', item.spec.key);
+                }}
+                onDragOver={e => {
+                  if (!dragSnapshotKey) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (overSnapshotKey !== item.spec.key) setOverSnapshotKey(item.spec.key);
+                }}
+                onDragLeave={e => {
+                  e.stopPropagation();
+                  if (overSnapshotKey === item.spec.key) setOverSnapshotKey(null);
+                }}
+                onDrop={e => {
+                  if (!dragSnapshotKey) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (dragSnapshotKey !== item.spec.key) {
+                    setLayout(prev => ({
+                      ...prev,
+                      snapshotOrder: reorderList(prev.snapshotOrder, dragSnapshotKey, item.spec.key),
+                    }));
+                  }
+                  setDragSnapshotKey(null);
+                  setOverSnapshotKey(null);
+                }}
+                onDragEnd={e => {
+                  e.stopPropagation();
+                  setDragSnapshotKey(null);
+                  setOverSnapshotKey(null);
+                }}
                 onClick={() => setSelectedKey(item.spec.key)}
-                className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-indigo-500/10 border-indigo-500/60 ring-1 ring-indigo-500/30'
-                    : 'bg-card border-border/80 hover:border-border hover:bg-card-hover/50'
+                className={`text-left p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                  isSnapDragging
+                    ? 'opacity-45 scale-[0.98] border-indigo-500'
+                    : isSnapTarget
+                      ? 'border-indigo-400 ring-2 ring-indigo-500/60 bg-indigo-500/10'
+                      : isSelected
+                        ? 'bg-indigo-500/10 border-indigo-500/60 ring-1 ring-indigo-500/30'
+                        : 'bg-card border-border/80 hover:border-border hover:bg-card-hover/50'
                 }`}
+                title="Кликни за графика · Влачи за разместване"
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-bold text-ink-muted truncate">{item.spec.label}</span>
+                  <span className="flex items-center gap-1 min-w-0">
+                    <GripVertical className="w-3 h-3 text-ink-faint/70 shrink-0 cursor-grab" />
+                    <span className="text-[11px] font-bold text-ink-muted truncate">{item.spec.label}</span>
+                  </span>
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: item.spec.color }}
@@ -1400,23 +1464,100 @@ export default function StockValuationChartsView({
             </div>
           </div>
 
-          {/* Metric Switcher Pills */}
+          {/* Metric Switcher Pills (Directly Draggable & Persisted Order) */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-            {orderedComputedSeries.map(s => {
+            {orderedComputedSeries.map((s, pillIdx) => {
               const active = s.spec.key === activeSeries.spec.key;
+              const isPillDragging = dragPillKey === s.spec.key;
+              const isPillTarget = overPillKey === s.spec.key && dragPillKey !== null && dragPillKey !== s.spec.key;
               return (
-                <button
+                <div
                   key={s.spec.key}
-                  type="button"
-                  onClick={() => setSelectedKey(s.spec.key)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
-                      : 'bg-bg text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
+                  draggable
+                  onDragStart={e => {
+                    e.stopPropagation();
+                    setDragPillKey(s.spec.key);
+                    setDragSectionId(null);
+                    setDragCardKey(null);
+                    setDragSnapshotKey(null);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', s.spec.key);
+                  }}
+                  onDragOver={e => {
+                    if (!dragPillKey) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (overPillKey !== s.spec.key) setOverPillKey(s.spec.key);
+                  }}
+                  onDragLeave={e => {
+                    e.stopPropagation();
+                    if (overPillKey === s.spec.key) setOverPillKey(null);
+                  }}
+                  onDrop={e => {
+                    if (!dragPillKey) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (dragPillKey !== s.spec.key) {
+                      setLayout(prev => ({
+                        ...prev,
+                        cardOrder: reorderList(prev.cardOrder, dragPillKey, s.spec.key),
+                      }));
+                    }
+                    setDragPillKey(null);
+                    setOverPillKey(null);
+                  }}
+                  onDragEnd={e => {
+                    e.stopPropagation();
+                    setDragPillKey(null);
+                    setOverPillKey(null);
+                  }}
+                  className={`inline-flex items-center rounded-lg border transition-all shrink-0 select-none ${
+                    isPillDragging
+                      ? 'opacity-45 scale-95 border-indigo-400'
+                      : isPillTarget
+                        ? 'ring-2 ring-indigo-400 border-indigo-400 bg-indigo-500/15'
+                        : active
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
+                          : 'bg-bg text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
                   }`}
+                  title="Кликни за избор · Влачи за преместване"
                 >
-                  {s.spec.label}
-                </button>
+                  {isCustomizeMode && pillIdx > 0 && (
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        moveCardBy(s.spec.key, -1);
+                      }}
+                      className={`pl-1 pr-0.5 py-1 cursor-pointer ${active ? 'text-white/80 hover:text-white' : 'text-ink-faint hover:text-indigo-400'}`}
+                      title="Премести наляво"
+                    >
+                      <ChevronLeft className="w-3 h-3" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKey(s.spec.key)}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold whitespace-nowrap cursor-grab active:cursor-grabbing"
+                  >
+                    <GripVertical className={`w-3 h-3 shrink-0 ${active ? 'text-white/70' : 'text-ink-faint/70'}`} />
+                    <span>{s.spec.label}</span>
+                  </button>
+                  {isCustomizeMode && pillIdx < orderedComputedSeries.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        moveCardBy(s.spec.key, 1);
+                      }}
+                      className={`pr-1 pl-0.5 py-1 cursor-pointer ${active ? 'text-white/80 hover:text-white' : 'text-ink-faint hover:text-indigo-400'}`}
+                      title="Премести надясно"
+                    >
+                      <ChevronRight className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -2237,13 +2378,13 @@ export default function StockValuationChartsView({
               key={secId}
               draggable={isCustomizeMode}
               onDragStart={e => {
-                if (!isCustomizeMode || dragCardKey) return;
+                if (!isCustomizeMode || dragCardKey || dragPillKey || dragSnapshotKey) return;
                 setDragSectionId(secId);
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', secId);
               }}
               onDragOver={e => {
-                if (!dragSectionId || dragCardKey) return;
+                if (!dragSectionId || dragCardKey || dragPillKey || dragSnapshotKey) return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';
                 if (overSectionId !== secId) setOverSectionId(secId);
@@ -2252,7 +2393,7 @@ export default function StockValuationChartsView({
                 if (overSectionId === secId) setOverSectionId(null);
               }}
               onDrop={e => {
-                if (!dragSectionId || dragCardKey) return;
+                if (!dragSectionId || dragCardKey || dragPillKey || dragSnapshotKey) return;
                 e.preventDefault();
                 if (dragSectionId !== secId) {
                   setLayout(prev => ({
