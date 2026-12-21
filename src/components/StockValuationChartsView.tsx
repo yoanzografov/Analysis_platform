@@ -991,9 +991,15 @@ export default function StockValuationChartsView({
                   {formatMetricValue(activeSeries.median, activeSeries.spec.kind, currencySymbol)}
                 </strong>
               </span>
-              <span className="text-ink-faint">
-                Min: {formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)} · Max:{' '}
-                {formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}
+              <span className="text-ink-muted">
+                Min:{' '}
+                <strong style={{ color: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981' }}>
+                  {formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}
+                </strong>
+                {' · '}Max:{' '}
+                <strong style={{ color: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e' }}>
+                  {formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}
+                </strong>
               </span>
               {activeSeries.dateSpanLabel && (
                 <span className="text-[10.5px] text-ink-faint hidden xl:inline">
@@ -1099,7 +1105,17 @@ export default function StockValuationChartsView({
                   axisLine={false}
                   tickLine={false}
                   width={62}
-                  domain={['auto', 'auto']}
+                  domain={[
+                    () => {
+                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.1, Math.abs(activeSeries.min) * 0.03);
+                      const lo = activeSeries.min - pad;
+                      return activeSeries.min >= 0 ? Math.max(0, lo) : lo;
+                    },
+                    () => {
+                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.12, Math.abs(activeSeries.max) * 0.03);
+                      return activeSeries.max + pad;
+                    },
+                  ]}
                 />
                 <Tooltip
                   cursor={{ stroke: activeSeries.spec.color, strokeDasharray: '4 4', strokeOpacity: 0.6 }}
@@ -1127,15 +1143,46 @@ export default function StockValuationChartsView({
                   }}
                 />
                 <ReferenceLine
+                  y={activeSeries.max}
+                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
+                  strokeDasharray="5 5"
+                  strokeWidth={1.3}
+                  strokeOpacity={0.85}
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `Max: ${formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}`,
+                    position: 'insideTopLeft',
+                    fill: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e',
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                  }}
+                />
+                <ReferenceLine
                   y={activeSeries.avg}
                   stroke="#f59e0b"
                   strokeDasharray="5 5"
                   strokeWidth={1.5}
+                  ifOverflow="extendDomain"
                   label={{
                     value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
                     position: 'insideTopRight',
                     fill: '#f59e0b',
                     fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                />
+                <ReferenceLine
+                  y={activeSeries.min}
+                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
+                  strokeDasharray="5 5"
+                  strokeWidth={1.3}
+                  strokeOpacity={0.85}
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `Min: ${formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}`,
+                    position: 'insideBottomLeft',
+                    fill: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981',
+                    fontSize: 10.5,
                     fontWeight: 700,
                   }}
                 />
@@ -1167,7 +1214,17 @@ export default function StockValuationChartsView({
                   axisLine={false}
                   tickLine={false}
                   width={62}
-                  domain={['auto', 'auto']}
+                  domain={[
+                    () => {
+                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.1, Math.abs(activeSeries.min) * 0.03);
+                      const lo = activeSeries.min - pad;
+                      return activeSeries.min >= 0 ? Math.max(0, lo) : lo;
+                    },
+                    () => {
+                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.12, Math.abs(activeSeries.max) * 0.03);
+                      return activeSeries.max + pad;
+                    },
+                  ]}
                 />
                 <Tooltip
                   cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
@@ -1186,10 +1243,48 @@ export default function StockValuationChartsView({
                   }}
                 />
                 <ReferenceLine
+                  y={activeSeries.max}
+                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
+                  strokeDasharray="5 5"
+                  strokeWidth={1.3}
+                  strokeOpacity={0.85}
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `Max: ${formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}`,
+                    position: 'insideTopLeft',
+                    fill: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e',
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                  }}
+                />
+                <ReferenceLine
                   y={activeSeries.avg}
                   stroke="#f59e0b"
                   strokeDasharray="5 5"
                   strokeWidth={1.5}
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
+                    position: 'insideTopRight',
+                    fill: '#f59e0b',
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                />
+                <ReferenceLine
+                  y={activeSeries.min}
+                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
+                  strokeDasharray="5 5"
+                  strokeWidth={1.3}
+                  strokeOpacity={0.85}
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `Min: ${formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}`,
+                    position: 'insideBottomLeft',
+                    fill: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981',
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                  }}
                 />
                 <Bar dataKey="value" fill={activeSeries.spec.color} radius={[4, 4, 0, 0]} maxBarSize={44} />
               </BarChart>
@@ -1305,7 +1400,7 @@ export default function StockValuationChartsView({
               Всички оценъчни графики ({visibleGridSeries.length})
             </h4>
             <span className="text-[11px] text-ink-faint hidden sm:inline">
-              • Валута: {activeCurrency} • Жълта линия = средно за {selectedRange}
+              • Валута: {activeCurrency} • Пунктир: Max · Средно · Min за {selectedRange}
             </span>
           </div>
 
@@ -1357,12 +1452,24 @@ export default function StockValuationChartsView({
                         />
                       </span>
                     </div>
-                    <div className="mt-1 flex items-baseline gap-2 font-mono">
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
                       <span className="text-base font-black text-ink">
                         {formatMetricValue(series.latest, series.spec.kind, currencySymbol)}
                       </span>
-                      <span className="text-[11px] text-amber-400 font-bold">
+                      <span className="text-[10.5px] text-amber-400 font-bold">
                         Ср: {formatMetricValue(series.avg, series.spec.kind, currencySymbol)}
+                      </span>
+                      <span
+                        className="text-[10px] font-semibold"
+                        style={{ color: series.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981' }}
+                      >
+                        Min: {formatMetricValue(series.min, series.spec.kind, currencySymbol)}
+                      </span>
+                      <span
+                        className="text-[10px] font-semibold"
+                        style={{ color: series.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e' }}
+                      >
+                        Max: {formatMetricValue(series.max, series.spec.kind, currencySymbol)}
                       </span>
                     </div>
                   </div>
@@ -1408,7 +1515,17 @@ export default function StockValuationChartsView({
                         axisLine={false}
                         tickLine={false}
                         width={54}
-                        domain={['auto', 'auto']}
+                        domain={[
+                          () => {
+                            const pad = Math.max((series.max - series.min) * 0.1, Math.abs(series.min) * 0.03);
+                            const lo = series.min - pad;
+                            return series.min >= 0 ? Math.max(0, lo) : lo;
+                          },
+                          () => {
+                            const pad = Math.max((series.max - series.min) * 0.12, Math.abs(series.max) * 0.03);
+                            return series.max + pad;
+                          },
+                        ]}
                       />
                       <Tooltip
                         content={({ active, payload }) => {
@@ -1426,10 +1543,27 @@ export default function StockValuationChartsView({
                         }}
                       />
                       <ReferenceLine
+                        y={series.max}
+                        stroke={series.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
+                        strokeDasharray="4 4"
+                        strokeWidth={1.1}
+                        strokeOpacity={0.75}
+                        ifOverflow="extendDomain"
+                      />
+                      <ReferenceLine
                         y={series.avg}
                         stroke="#f59e0b"
                         strokeDasharray="4 4"
                         strokeWidth={1.2}
+                        ifOverflow="extendDomain"
+                      />
+                      <ReferenceLine
+                        y={series.min}
+                        stroke={series.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
+                        strokeDasharray="4 4"
+                        strokeWidth={1.1}
+                        strokeOpacity={0.75}
+                        ifOverflow="extendDomain"
                       />
                       <Area
                         type="monotone"
