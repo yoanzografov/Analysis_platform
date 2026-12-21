@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -13,7 +13,25 @@ import {
   Tooltip,
   ReferenceLine,
 } from 'recharts';
-import { BarChart3, TrendingUp, Maximize2, Layers, Loader2 } from 'lucide-react';
+import {
+  BarChart3,
+  TrendingUp,
+  Maximize2,
+  Layers,
+  Loader2,
+  GripVertical,
+  SlidersHorizontal,
+  RotateCcw,
+  Eye,
+  EyeOff,
+  ArrowUp,
+  ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  StretchHorizontal,
+  Check,
+} from 'lucide-react';
 import type { FinancialStatementTable, FinancialStatementRow } from '../types/stockAnalysis';
 import MetricTooltipLabel from './MetricTooltipLabel';
 import { lookupStatisticTooltip } from '../data/statisticsTooltips';
@@ -97,6 +115,131 @@ interface PeriodAvgBar {
   value: number;
   isCurrent: boolean;
   diffVsCurrentPct: number | null;
+}
+
+type ValuationSectionId = 'snapshot' | 'hero' | 'averages' | 'grid';
+type CardHeightPreset = 'sm' | 'md' | 'lg';
+
+interface ValuationLayoutState {
+  sectionOrder: ValuationSectionId[];
+  hiddenSections: ValuationSectionId[];
+  cardOrder: string[];
+  hiddenCards: string[];
+  wideCards: string[];
+  cardHeights: Record<string, CardHeightPreset>;
+  gridCols: 1 | 2 | 3;
+  heroHeight: number;
+}
+
+const LAYOUT_STORAGE_KEY = 'rayves_valuation_charts_layout_v1';
+const DEFAULT_SECTION_ORDER: ValuationSectionId[] = ['snapshot', 'hero', 'averages', 'grid'];
+const DEFAULT_CARD_ORDER: string[] = VALUATION_METRICS.map(m => m.key);
+const SECTION_LABELS: Record<ValuationSectionId, string> = {
+  snapshot: 'Бърз преглед (6 карти)',
+  hero: 'Главна графика',
+  averages: 'Средни стойности по периоди',
+  grid: 'Мрежа с всички графики',
+};
+const CARD_HEIGHT_PX: Record<CardHeightPreset, number> = {
+  sm: 165,
+  md: 245,
+  lg: 340,
+};
+const CARD_HEIGHT_NEXT: Record<CardHeightPreset, CardHeightPreset> = {
+  sm: 'md',
+  md: 'lg',
+  lg: 'sm',
+};
+const CARD_HEIGHT_LABEL: Record<CardHeightPreset, string> = {
+  sm: 'S',
+  md: 'M',
+  lg: 'L',
+};
+
+function createDefaultLayout(): ValuationLayoutState {
+  return {
+    sectionOrder: [...DEFAULT_SECTION_ORDER],
+    hiddenSections: [],
+    cardOrder: [...DEFAULT_CARD_ORDER],
+    hiddenCards: [],
+    wideCards: [],
+    cardHeights: {},
+    gridCols: 2,
+    heroHeight: 340,
+  };
+}
+
+function loadSavedLayout(): ValuationLayoutState {
+  const def = createDefaultLayout();
+  if (typeof window === 'undefined') return def;
+  try {
+    const raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (!raw) return def;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return def;
+
+    const validSections = new Set<ValuationSectionId>(DEFAULT_SECTION_ORDER);
+    const savedSecOrder: ValuationSectionId[] = Array.isArray(parsed.sectionOrder)
+      ? parsed.sectionOrder.filter((s: unknown): s is ValuationSectionId => validSections.has(s as ValuationSectionId))
+      : [];
+    for (const s of DEFAULT_SECTION_ORDER) {
+      if (!savedSecOrder.includes(s)) savedSecOrder.push(s);
+    }
+
+    const savedHiddenSections: ValuationSectionId[] = Array.isArray(parsed.hiddenSections)
+      ? parsed.hiddenSections.filter((s: unknown): s is ValuationSectionId => validSections.has(s as ValuationSectionId))
+      : [];
+
+    const validCards = new Set(DEFAULT_CARD_ORDER);
+    const savedCardOrder: string[] = Array.isArray(parsed.cardOrder)
+      ? parsed.cardOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+      : [];
+    for (const k of DEFAULT_CARD_ORDER) {
+      if (!savedCardOrder.includes(k)) savedCardOrder.push(k);
+    }
+
+    const savedHiddenCards: string[] = Array.isArray(parsed.hiddenCards)
+      ? parsed.hiddenCards.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+      : [];
+    const savedWideCards: string[] = Array.isArray(parsed.wideCards)
+      ? parsed.wideCards.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+      : [];
+
+    const savedHeights: Record<string, CardHeightPreset> = {};
+    if (parsed.cardHeights && typeof parsed.cardHeights === 'object') {
+      for (const [k, v] of Object.entries(parsed.cardHeights)) {
+        if (validCards.has(k) && (v === 'sm' || v === 'md' || v === 'lg')) {
+          savedHeights[k] = v;
+        }
+      }
+    }
+
+    const gridCols: 1 | 2 | 3 = parsed.gridCols === 1 || parsed.gridCols === 2 || parsed.gridCols === 3 ? parsed.gridCols : 2;
+    const heroHeight = parsed.heroHeight === 260 || parsed.heroHeight === 340 || parsed.heroHeight === 440 ? parsed.heroHeight : 340;
+
+    return {
+      sectionOrder: savedSecOrder,
+      hiddenSections: savedHiddenSections,
+      cardOrder: savedCardOrder,
+      hiddenCards: savedHiddenCards,
+      wideCards: savedWideCards,
+      cardHeights: savedHeights,
+      gridCols,
+      heroHeight,
+    };
+  } catch {
+    return def;
+  }
+}
+
+function reorderList<T>(list: T[], fromItem: T, toItem: T): T[] {
+  const fromIdx = list.indexOf(fromItem);
+  const toIdx = list.indexOf(toItem);
+  if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return list;
+  const next = [...list];
+  const [moved] = next.splice(fromIdx, 1);
+  next.splice(toIdx, 0, moved);
+  return next;
 }
 
 interface PricePoint {
@@ -402,6 +545,127 @@ export default function StockValuationChartsView({
   const [pricePoints, setPricePoints] = useState<PricePoint[] | null>(null);
   const [weeklyMaxPrices, setWeeklyMaxPrices] = useState<PricePoint[] | null>(null);
   const [loadingPrices, setLoadingPrices] = useState(false);
+
+  // User-customizable workspace layout (drag & drop order, width, height, visibility, grid columns)
+  const [layout, setLayout] = useState<ValuationLayoutState>(loadSavedLayout);
+  const [isCustomizeMode, setIsCustomizeMode] = useState(false);
+  const [isWindowsMenuOpen, setIsWindowsMenuOpen] = useState(false);
+  const [dragCardKey, setDragCardKey] = useState<string | null>(null);
+  const [overCardKey, setOverCardKey] = useState<string | null>(null);
+  const [dragSectionId, setDragSectionId] = useState<ValuationSectionId | null>(null);
+  const [overSectionId, setOverSectionId] = useState<ValuationSectionId | null>(null);
+  const windowsMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+    } catch {}
+  }, [layout]);
+
+  useEffect(() => {
+    if (!isWindowsMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (windowsMenuRef.current && !windowsMenuRef.current.contains(e.target as Node)) {
+        setIsWindowsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [isWindowsMenuOpen]);
+
+  const isLayoutCustomized = useMemo(() => {
+    return (
+      layout.gridCols !== 2 ||
+      layout.heroHeight !== 340 ||
+      layout.hiddenSections.length > 0 ||
+      layout.hiddenCards.length > 0 ||
+      layout.wideCards.length > 0 ||
+      Object.keys(layout.cardHeights).length > 0 ||
+      layout.sectionOrder.some((s, i) => s !== DEFAULT_SECTION_ORDER[i]) ||
+      layout.cardOrder.some((k, i) => k !== DEFAULT_CARD_ORDER[i])
+    );
+  }, [layout]);
+
+  const resetLayout = () => {
+    setLayout(createDefaultLayout());
+    setIsWindowsMenuOpen(false);
+  };
+
+  const toggleSectionVisibility = (secId: ValuationSectionId) => {
+    setLayout(prev => {
+      const hidden = prev.hiddenSections.includes(secId);
+      const nextHidden = hidden
+        ? prev.hiddenSections.filter(s => s !== secId)
+        : [...prev.hiddenSections, secId];
+      // Prevent hiding every single section at once
+      if (nextHidden.length >= DEFAULT_SECTION_ORDER.length) return prev;
+      return { ...prev, hiddenSections: nextHidden };
+    });
+  };
+
+  const moveSectionBy = (secId: ValuationSectionId, delta: -1 | 1) => {
+    setLayout(prev => {
+      const idx = prev.sectionOrder.indexOf(secId);
+      const target = idx + delta;
+      if (idx === -1 || target < 0 || target >= prev.sectionOrder.length) return prev;
+      const next = [...prev.sectionOrder];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, sectionOrder: next };
+    });
+  };
+
+  const toggleCardVisibility = (cardKey: string) => {
+    setLayout(prev => {
+      const hidden = prev.hiddenCards.includes(cardKey);
+      return {
+        ...prev,
+        hiddenCards: hidden
+          ? prev.hiddenCards.filter(k => k !== cardKey)
+          : [...prev.hiddenCards, cardKey],
+      };
+    });
+  };
+
+  const toggleCardWide = (cardKey: string) => {
+    setLayout(prev => {
+      const isWide = prev.wideCards.includes(cardKey);
+      return {
+        ...prev,
+        wideCards: isWide
+          ? prev.wideCards.filter(k => k !== cardKey)
+          : [...prev.wideCards, cardKey],
+      };
+    });
+  };
+
+  const cycleCardHeight = (cardKey: string) => {
+    setLayout(prev => {
+      const current: CardHeightPreset = prev.cardHeights[cardKey] || 'sm';
+      const next = CARD_HEIGHT_NEXT[current];
+      const nextHeights = { ...prev.cardHeights };
+      if (next === 'sm') delete nextHeights[cardKey];
+      else nextHeights[cardKey] = next;
+      return { ...prev, cardHeights: nextHeights };
+    });
+  };
+
+  const moveCardBy = (cardKey: string, delta: -1 | 1) => {
+    setLayout(prev => {
+      const idx = prev.cardOrder.indexOf(cardKey);
+      const target = idx + delta;
+      if (idx === -1 || target < 0 || target >= prev.cardOrder.length) return prev;
+      const next = [...prev.cardOrder];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, cardOrder: next };
+    });
+  };
+
+  const cycleHeroHeight = () => {
+    setLayout(prev => ({
+      ...prev,
+      heroHeight: prev.heroHeight === 340 ? 440 : prev.heroHeight === 440 ? 260 : 340,
+    }));
+  };
 
   const isDailyRange = DAILY_RANGES.has(selectedRange);
   const isWeeklyRange = WEEKLY_RANGES.has(selectedRange);
@@ -853,10 +1117,26 @@ export default function StockValuationChartsView({
     return bars.length >= 2 ? bars : [];
   }, [activeSeries, weeklyMaxPrices, buildFundamentalAnchors, fxMultiplier]);
 
+  const orderedComputedSeries = useMemo(() => {
+    const orderIdx = new Map<string, number>();
+    layout.cardOrder.forEach((k, i) => orderIdx.set(k, i));
+    return [...computedSeriesList].sort((a, b) => {
+      const ia = orderIdx.get(a.spec.key) ?? 999;
+      const ib = orderIdx.get(b.spec.key) ?? 999;
+      return ia - ib;
+    });
+  }, [computedSeriesList, layout.cardOrder]);
+
+  const hiddenCardSet = useMemo(() => new Set(layout.hiddenCards), [layout.hiddenCards]);
+  const wideCardSet = useMemo(() => new Set(layout.wideCards), [layout.wideCards]);
+  const hiddenSectionSet = useMemo(() => new Set(layout.hiddenSections), [layout.hiddenSections]);
+
   const visibleGridSeries = useMemo(() => {
-    if (groupFilter === 'all') return computedSeriesList;
-    return computedSeriesList.filter(s => s.spec.group === groupFilter);
-  }, [computedSeriesList, groupFilter]);
+    const filtered = groupFilter === 'all'
+      ? orderedComputedSeries
+      : orderedComputedSeries.filter(s => s.spec.group === groupFilter);
+    return filtered.filter(s => !hiddenCardSet.has(s.spec.key));
+  }, [orderedComputedSeries, groupFilter, hiddenCardSet]);
 
   const summaryHighlights = useMemo(() => {
     const pick = ['pe', 'ev_ebitda', 'pfcf', 'ps', 'ev_sales', 'pb'];
@@ -866,6 +1146,13 @@ export default function StockValuationChartsView({
   }, [computedSeriesList]);
 
   const showDots = (activeSeries?.points.length ?? 0) <= 24;
+
+  const gridColsClass =
+    layout.gridCols === 1
+      ? 'grid-cols-1'
+      : layout.gridCols === 3
+        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+        : 'grid-cols-1 md:grid-cols-2';
 
   if (!activeSeries) {
     return (
@@ -887,10 +1174,64 @@ export default function StockValuationChartsView({
     );
   }
 
-  return (
-    <div className="space-y-5">
-      {/* 1. Quick Valuation Snapshot Strip (Current vs Historical Average) */}
-      {summaryHighlights.length > 0 && (
+  const visibleCardCount = orderedComputedSeries.filter(s => !hiddenCardSet.has(s.spec.key)).length;
+  const visibleOrderedSections = layout.sectionOrder.filter(secId => !hiddenSectionSet.has(secId));
+
+  const renderSectionChrome = (secId: ValuationSectionId, title: string, idx: number, total: number) => {
+    if (!isCustomizeMode) return null;
+    return (
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-t-xl bg-indigo-500/10 border-b border-indigo-500/25 text-[11px] font-bold text-indigo-300">
+        <div className="flex items-center gap-1.5 cursor-grab active:cursor-grabbing select-none">
+          <GripVertical className="w-3.5 h-3.5 text-indigo-400" />
+          <span>{title}</span>
+          <span className="text-[10px] font-normal text-indigo-300/70 hidden sm:inline">• влачи за разместване</span>
+        </div>
+        <div className="flex items-center gap-1">
+          {secId === 'hero' && (
+            <button
+              type="button"
+              onClick={cycleHeroHeight}
+              className="px-2 py-0.5 rounded-md border border-indigo-500/35 bg-bg/70 hover:bg-indigo-500/20 text-[10px] font-mono text-indigo-300 cursor-pointer"
+              title="Промени височината на главната графика"
+            >
+              Височина: {layout.heroHeight === 260 ? 'S' : layout.heroHeight === 440 ? 'L' : 'M'}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={idx === 0}
+            onClick={() => moveSectionBy(secId, -1)}
+            className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-indigo-500/20 disabled:opacity-35 cursor-pointer"
+            title="Премести нагоре"
+          >
+            <ArrowUp className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            disabled={idx === total - 1}
+            onClick={() => moveSectionBy(secId, 1)}
+            className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-indigo-500/20 disabled:opacity-35 cursor-pointer"
+            title="Премести надолу"
+          >
+            <ArrowDown className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleSectionVisibility(secId)}
+            className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
+            title="Скрий секцията"
+          >
+            <EyeOff className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderSectionContent = (secId: ValuationSectionId) => {
+    if (secId === 'snapshot') {
+      if (summaryHighlights.length === 0) return null;
+      return (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {summaryHighlights.map(item => {
             const isSelected = activeSeries.spec.key === item.spec.key;
@@ -935,367 +1276,372 @@ export default function StockValuationChartsView({
             );
           })}
         </div>
-      )}
+      );
+    }
 
-      {/* 2. Hero Interactive Valuation Chart */}
-      <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-border/60">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center flex-wrap gap-2">
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: activeSeries.spec.color }}
-              />
-              <h4 className="text-sm sm:text-base font-black text-ink tracking-tight">
-                <MetricTooltipLabel
-                  label={`${ticker} — ${activeSeries.spec.label}`}
-                  tooltip={lookupStatisticTooltip(activeSeries.spec.tooltipKey)}
+    if (secId === 'hero') {
+      return (
+        <div className={`rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4 ${isCustomizeMode ? 'rounded-t-none border-t-0' : ''}`}>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-border/60">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center flex-wrap gap-2">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: activeSeries.spec.color }}
                 />
-              </h4>
-              {loadingPrices && (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400 shrink-0" />
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
-              <span className="text-ink-muted inline-flex items-center gap-1.5">
-                Текущо ({activeSeries.latestPeriod}):{' '}
-                <strong className="text-ink font-black">
-                  {formatMetricValue(activeSeries.latest, activeSeries.spec.kind, currencySymbol)}
-                </strong>
-                {activeSeries.rangeChangePct !== null && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-black border ${
-                      activeSeries.spec.lowerIsCheaper
-                        ? activeSeries.rangeChangePct <= 0
-                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                          : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-                        : activeSeries.rangeChangePct >= 0
-                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                          : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-                    }`}
-                  >
-                    {activeSeries.rangeChangePct >= 0 ? '+' : ''}
-                    {activeSeries.rangeChangePct.toFixed(1)}% · {selectedRange}
+                <h4 className="text-sm sm:text-base font-black text-ink tracking-tight">
+                  <MetricTooltipLabel
+                    label={`${ticker} — ${activeSeries.spec.label}`}
+                    tooltip={lookupStatisticTooltip(activeSeries.spec.tooltipKey)}
+                  />
+                </h4>
+                {loadingPrices && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400 shrink-0" />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
+                <span className="text-ink-muted inline-flex items-center gap-1.5">
+                  Текущо ({activeSeries.latestPeriod}):{' '}
+                  <strong className="text-ink font-black">
+                    {formatMetricValue(activeSeries.latest, activeSeries.spec.kind, currencySymbol)}
+                  </strong>
+                  {activeSeries.rangeChangePct !== null && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-black border ${
+                        activeSeries.spec.lowerIsCheaper
+                          ? activeSeries.rangeChangePct <= 0
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                          : activeSeries.rangeChangePct >= 0
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                      }`}
+                    >
+                      {activeSeries.rangeChangePct >= 0 ? '+' : ''}
+                      {activeSeries.rangeChangePct.toFixed(1)}% · {selectedRange}
+                    </span>
+                  )}
+                </span>
+                <span className="text-ink-muted">
+                  Средно:{' '}
+                  <strong className="text-amber-400">
+                    {formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}
+                  </strong>
+                </span>
+                <span className="text-ink-muted">
+                  Медиана:{' '}
+                  <strong className="text-ink">
+                    {formatMetricValue(activeSeries.median, activeSeries.spec.kind, currencySymbol)}
+                  </strong>
+                </span>
+                <span className="text-ink-muted">
+                  Min:{' '}
+                  <strong style={{ color: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981' }}>
+                    {formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}
+                  </strong>
+                  {' · '}Max:{' '}
+                  <strong style={{ color: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e' }}>
+                    {formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}
+                  </strong>
+                </span>
+                {activeSeries.dateSpanLabel && (
+                  <span className="text-[10.5px] text-ink-faint hidden xl:inline">
+                    ({activeSeries.dateSpanLabel})
                   </span>
                 )}
-              </span>
-              <span className="text-ink-muted">
-                Средно:{' '}
-                <strong className="text-amber-400">
-                  {formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}
-                </strong>
-              </span>
-              <span className="text-ink-muted">
-                Медиана:{' '}
-                <strong className="text-ink">
-                  {formatMetricValue(activeSeries.median, activeSeries.spec.kind, currencySymbol)}
-                </strong>
-              </span>
-              <span className="text-ink-muted">
-                Min:{' '}
-                <strong style={{ color: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981' }}>
-                  {formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}
-                </strong>
-                {' · '}Max:{' '}
-                <strong style={{ color: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e' }}>
-                  {formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}
-                </strong>
-              </span>
-              {activeSeries.dateSpanLabel && (
-                <span className="text-[10.5px] text-ink-faint hidden xl:inline">
-                  ({activeSeries.dateSpanLabel})
-                </span>
-              )}
+              </div>
             </div>
-          </div>
 
-          {/* Timeframe Selector (1D, 5D, 1M, YTD, 3M, 6M, 1Y, 5Y, 10Y, Max) + Area/Bar Toggle */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
-            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold overflow-x-auto max-w-full no-scrollbar">
-              {VALUATION_RANGES.map(r => (
+            {/* Timeframe Selector (1D, 5D, 1M, YTD, 3M, 6M, 1Y, 5Y, 10Y, Max) + Area/Bar Toggle */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+              <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold overflow-x-auto max-w-full no-scrollbar">
+                {VALUATION_RANGES.map(r => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setSelectedRange(r)}
+                    className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      selectedRange === r
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-bg border border-border/80 text-xs font-bold">
                 <button
-                  key={r}
                   type="button"
-                  onClick={() => setSelectedRange(r)}
-                  className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    selectedRange === r
+                  onClick={() => setChartMode('area')}
+                  className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    chartMode === 'area'
                       ? 'bg-indigo-600 text-white shadow-2xs'
-                      : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  {r}
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  <span>Линия</span>
                 </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-1 p-0.5 rounded-lg bg-bg border border-border/80 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setChartMode('area')}
-                className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  chartMode === 'area'
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>Линия</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setChartMode('bar')}
-                className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  chartMode === 'bar'
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5" />
-                <span>Стълбове</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMode('bar')}
+                  className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    chartMode === 'bar'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Стълбове</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Metric Switcher Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {computedSeriesList.map(s => {
-            const active = s.spec.key === activeSeries.spec.key;
-            return (
-              <button
-                key={s.spec.key}
-                type="button"
-                onClick={() => setSelectedKey(s.spec.key)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
-                    : 'bg-bg text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
-                }`}
-              >
-                {s.spec.label}
-              </button>
-            );
-          })}
-        </div>
+          {/* Metric Switcher Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            {orderedComputedSeries.map(s => {
+              const active = s.spec.key === activeSeries.spec.key;
+              return (
+                <button
+                  key={s.spec.key}
+                  type="button"
+                  onClick={() => setSelectedKey(s.spec.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
+                      : 'bg-bg text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
+                  }`}
+                >
+                  {s.spec.label}
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Large Interactive Chart */}
-        <div className="h-[300px] sm:h-[340px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            {chartMode === 'area' ? (
-              <AreaChart data={activeSeries.points} margin={{ top: 16, right: 20, left: 4, bottom: 8 }}>
-                <defs>
-                  <linearGradient id={`valHeroGrad-${activeSeries.spec.key}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={activeSeries.spec.color} stopOpacity={0.34} />
-                    <stop offset="95%" stopColor={activeSeries.spec.color} stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-border/40" vertical={false} />
-                <XAxis
-                  dataKey="period"
-                  tick={{ fontSize: 11, fill: 'currentColor' }}
-                  className="text-ink-muted"
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={28}
-                />
-                <YAxis
-                  tickFormatter={v => formatAxisTick(Number(v), activeSeries.spec.kind, currencySymbol)}
-                  tick={{ fontSize: 11, fill: 'currentColor' }}
-                  className="text-ink-muted"
-                  axisLine={false}
-                  tickLine={false}
-                  width={62}
-                  domain={[
-                    () => {
-                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.1, Math.abs(activeSeries.min) * 0.03);
-                      const lo = activeSeries.min - pad;
-                      return activeSeries.min >= 0 ? Math.max(0, lo) : lo;
-                    },
-                    () => {
-                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.12, Math.abs(activeSeries.max) * 0.03);
-                      return activeSeries.max + pad;
-                    },
-                  ]}
-                />
-                <Tooltip
-                  cursor={{ stroke: activeSeries.spec.color, strokeDasharray: '4 4', strokeOpacity: 0.6 }}
-                  content={({ active, payload }) => {
-                    if (!active || !payload || !payload.length) return null;
-                    const pt = payload[0].payload as SeriesPoint;
-                    const v = Number(payload[0].value);
-                    const diff = Math.abs(activeSeries.avg) > 1e-9 ? ((v - activeSeries.avg) / Math.abs(activeSeries.avg)) * 100 : null;
-                    return (
-                      <div className="rounded-xl border border-indigo-500/40 bg-stone-950/95 px-3 py-2 shadow-2xl text-xs">
-                        <div className="font-mono text-[10.5px] text-stone-400 font-bold">{pt.fullLabel}</div>
-                        <div className="mt-0.5 font-mono text-sm font-black text-white">
-                          {formatMetricValue(v, activeSeries.spec.kind, currencySymbol)}
-                        </div>
-                        {diff !== null && (
-                          <div className="mt-1 text-[10.5px] font-mono text-stone-300">
-                            Спрямо средното ({formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}):{' '}
-                            <span className={diff >= 0 ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold'}>
-                              {diff >= 0 ? '+' : ''}{diff.toFixed(1)}%
-                            </span>
+          {/* Large Interactive Chart */}
+          <div className="w-full" style={{ height: `${layout.heroHeight}px` }}>
+            <ResponsiveContainer width="100%" height="100%">
+              {chartMode === 'area' ? (
+                <AreaChart data={activeSeries.points} margin={{ top: 16, right: 20, left: 4, bottom: 8 }}>
+                  <defs>
+                    <linearGradient id={`valHeroGrad-${activeSeries.spec.key}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={activeSeries.spec.color} stopOpacity={0.34} />
+                      <stop offset="95%" stopColor={activeSeries.spec.color} stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-border/40" vertical={false} />
+                  <XAxis
+                    dataKey="period"
+                    tick={{ fontSize: 11, fill: 'currentColor' }}
+                    className="text-ink-muted"
+                    axisLine={false}
+                    tickLine={false}
+                    minTickGap={28}
+                  />
+                  <YAxis
+                    tickFormatter={v => formatAxisTick(Number(v), activeSeries.spec.kind, currencySymbol)}
+                    tick={{ fontSize: 11, fill: 'currentColor' }}
+                    className="text-ink-muted"
+                    axisLine={false}
+                    tickLine={false}
+                    width={62}
+                    domain={[
+                      () => {
+                        const pad = Math.max((activeSeries.max - activeSeries.min) * 0.1, Math.abs(activeSeries.min) * 0.03);
+                        const lo = activeSeries.min - pad;
+                        return activeSeries.min >= 0 ? Math.max(0, lo) : lo;
+                      },
+                      () => {
+                        const pad = Math.max((activeSeries.max - activeSeries.min) * 0.12, Math.abs(activeSeries.max) * 0.03);
+                        return activeSeries.max + pad;
+                      },
+                    ]}
+                  />
+                  <Tooltip
+                    cursor={{ stroke: activeSeries.spec.color, strokeDasharray: '4 4', strokeOpacity: 0.6 }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload || !payload.length) return null;
+                      const pt = payload[0].payload as SeriesPoint;
+                      const v = Number(payload[0].value);
+                      const diff = Math.abs(activeSeries.avg) > 1e-9 ? ((v - activeSeries.avg) / Math.abs(activeSeries.avg)) * 100 : null;
+                      return (
+                        <div className="rounded-xl border border-indigo-500/40 bg-stone-950/95 px-3 py-2 shadow-2xl text-xs">
+                          <div className="font-mono text-[10.5px] text-stone-400 font-bold">{pt.fullLabel}</div>
+                          <div className="mt-0.5 font-mono text-sm font-black text-white">
+                            {formatMetricValue(v, activeSeries.spec.kind, currencySymbol)}
                           </div>
-                        )}
-                      </div>
-                    );
-                  }}
-                />
-                <ReferenceLine
-                  y={activeSeries.max}
-                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
-                  strokeDasharray="5 5"
-                  strokeWidth={1.3}
-                  strokeOpacity={0.85}
-                  ifOverflow="extendDomain"
-                  label={{
-                    value: `Max: ${formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}`,
-                    position: 'insideTopLeft',
-                    fill: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e',
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                  }}
-                />
-                <ReferenceLine
-                  y={activeSeries.avg}
-                  stroke="#f59e0b"
-                  strokeDasharray="5 5"
-                  strokeWidth={1.5}
-                  ifOverflow="extendDomain"
-                  label={{
-                    value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
-                    position: 'insideTopRight',
-                    fill: '#f59e0b',
-                    fontSize: 11,
-                    fontWeight: 700,
-                  }}
-                />
-                <ReferenceLine
-                  y={activeSeries.min}
-                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
-                  strokeDasharray="5 5"
-                  strokeWidth={1.3}
-                  strokeOpacity={0.85}
-                  ifOverflow="extendDomain"
-                  label={{
-                    value: `Min: ${formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}`,
-                    position: 'insideBottomLeft',
-                    fill: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981',
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke={activeSeries.spec.color}
-                  strokeWidth={2.5}
-                  fill={`url(#valHeroGrad-${activeSeries.spec.key})`}
-                  dot={showDots ? { r: 3.5, fill: activeSeries.spec.color, strokeWidth: 0 } : false}
-                  activeDot={{ r: 5.5, stroke: '#fff', strokeWidth: 2 }}
-                />
-              </AreaChart>
-            ) : (
-              <BarChart data={activeSeries.points} margin={{ top: 16, right: 20, left: 4, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-border/40" vertical={false} />
-                <XAxis
-                  dataKey="period"
-                  tick={{ fontSize: 11, fill: 'currentColor' }}
-                  className="text-ink-muted"
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={28}
-                />
-                <YAxis
-                  tickFormatter={v => formatAxisTick(Number(v), activeSeries.spec.kind, currencySymbol)}
-                  tick={{ fontSize: 11, fill: 'currentColor' }}
-                  className="text-ink-muted"
-                  axisLine={false}
-                  tickLine={false}
-                  width={62}
-                  domain={[
-                    () => {
-                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.1, Math.abs(activeSeries.min) * 0.03);
-                      const lo = activeSeries.min - pad;
-                      return activeSeries.min >= 0 ? Math.max(0, lo) : lo;
-                    },
-                    () => {
-                      const pad = Math.max((activeSeries.max - activeSeries.min) * 0.12, Math.abs(activeSeries.max) * 0.03);
-                      return activeSeries.max + pad;
-                    },
-                  ]}
-                />
-                <Tooltip
-                  cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
-                  content={({ active, payload }) => {
-                    if (!active || !payload || !payload.length) return null;
-                    const pt = payload[0].payload as SeriesPoint;
-                    const v = Number(payload[0].value);
-                    return (
-                      <div className="rounded-xl border border-indigo-500/40 bg-stone-950/95 px-3 py-2 shadow-2xl text-xs">
-                        <div className="font-mono text-[10.5px] text-stone-400 font-bold">{pt.fullLabel}</div>
-                        <div className="mt-0.5 font-mono text-sm font-black text-white">
-                          {formatMetricValue(v, activeSeries.spec.kind, currencySymbol)}
+                          {diff !== null && (
+                            <div className="mt-1 text-[10.5px] font-mono text-stone-300">
+                              Спрямо средното ({formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}):{' '}
+                              <span className={diff >= 0 ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold'}>
+                                {diff >= 0 ? '+' : ''}{diff.toFixed(1)}%
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    );
-                  }}
-                />
-                <ReferenceLine
-                  y={activeSeries.max}
-                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
-                  strokeDasharray="5 5"
-                  strokeWidth={1.3}
-                  strokeOpacity={0.85}
-                  ifOverflow="extendDomain"
-                  label={{
-                    value: `Max: ${formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}`,
-                    position: 'insideTopLeft',
-                    fill: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e',
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                  }}
-                />
-                <ReferenceLine
-                  y={activeSeries.avg}
-                  stroke="#f59e0b"
-                  strokeDasharray="5 5"
-                  strokeWidth={1.5}
-                  ifOverflow="extendDomain"
-                  label={{
-                    value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
-                    position: 'insideTopRight',
-                    fill: '#f59e0b',
-                    fontSize: 11,
-                    fontWeight: 700,
-                  }}
-                />
-                <ReferenceLine
-                  y={activeSeries.min}
-                  stroke={activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
-                  strokeDasharray="5 5"
-                  strokeWidth={1.3}
-                  strokeOpacity={0.85}
-                  ifOverflow="extendDomain"
-                  label={{
-                    value: `Min: ${formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}`,
-                    position: 'insideBottomLeft',
-                    fill: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981',
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                  }}
-                />
-                <Bar dataKey="value" fill={activeSeries.spec.color} radius={[4, 4, 0, 0]} maxBarSize={44} />
-              </BarChart>
-            )}
-          </ResponsiveContainer>
+                      );
+                    }}
+                  />
+                  <ReferenceLine
+                    y={activeSeries.max}
+                    stroke={activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
+                    strokeDasharray="5 5"
+                    strokeWidth={1.3}
+                    strokeOpacity={0.85}
+                    ifOverflow="extendDomain"
+                    label={{
+                      value: `Max: ${formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}`,
+                      position: 'insideTopLeft',
+                      fill: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                    }}
+                  />
+                  <ReferenceLine
+                    y={activeSeries.avg}
+                    stroke="#f59e0b"
+                    strokeDasharray="5 5"
+                    strokeWidth={1.5}
+                    ifOverflow="extendDomain"
+                    label={{
+                      value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
+                      position: 'insideTopRight',
+                      fill: '#f59e0b',
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  />
+                  <ReferenceLine
+                    y={activeSeries.min}
+                    stroke={activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
+                    strokeDasharray="5 5"
+                    strokeWidth={1.3}
+                    strokeOpacity={0.85}
+                    ifOverflow="extendDomain"
+                    label={{
+                      value: `Min: ${formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}`,
+                      position: 'insideBottomLeft',
+                      fill: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="value"
+                    stroke={activeSeries.spec.color}
+                    strokeWidth={2.5}
+                    fill={`url(#valHeroGrad-${activeSeries.spec.key})`}
+                    dot={showDots ? { r: 3.5, fill: activeSeries.spec.color, strokeWidth: 0 } : false}
+                    activeDot={{ r: 5.5, stroke: '#fff', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              ) : (
+                <BarChart data={activeSeries.points} margin={{ top: 16, right: 20, left: 4, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-border/40" vertical={false} />
+                  <XAxis
+                    dataKey="period"
+                    tick={{ fontSize: 11, fill: 'currentColor' }}
+                    className="text-ink-muted"
+                    axisLine={false}
+                    tickLine={false}
+                    minTickGap={28}
+                  />
+                  <YAxis
+                    tickFormatter={v => formatAxisTick(Number(v), activeSeries.spec.kind, currencySymbol)}
+                    tick={{ fontSize: 11, fill: 'currentColor' }}
+                    className="text-ink-muted"
+                    axisLine={false}
+                    tickLine={false}
+                    width={62}
+                    domain={[
+                      () => {
+                        const pad = Math.max((activeSeries.max - activeSeries.min) * 0.1, Math.abs(activeSeries.min) * 0.03);
+                        const lo = activeSeries.min - pad;
+                        return activeSeries.min >= 0 ? Math.max(0, lo) : lo;
+                      },
+                      () => {
+                        const pad = Math.max((activeSeries.max - activeSeries.min) * 0.12, Math.abs(activeSeries.max) * 0.03);
+                        return activeSeries.max + pad;
+                      },
+                    ]}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload || !payload.length) return null;
+                      const pt = payload[0].payload as SeriesPoint;
+                      const v = Number(payload[0].value);
+                      return (
+                        <div className="rounded-xl border border-indigo-500/40 bg-stone-950/95 px-3 py-2 shadow-2xl text-xs">
+                          <div className="font-mono text-[10.5px] text-stone-400 font-bold">{pt.fullLabel}</div>
+                          <div className="mt-0.5 font-mono text-sm font-black text-white">
+                            {formatMetricValue(v, activeSeries.spec.kind, currencySymbol)}
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <ReferenceLine
+                    y={activeSeries.max}
+                    stroke={activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
+                    strokeDasharray="5 5"
+                    strokeWidth={1.3}
+                    strokeOpacity={0.85}
+                    ifOverflow="extendDomain"
+                    label={{
+                      value: `Max: ${formatMetricValue(activeSeries.max, activeSeries.spec.kind, currencySymbol)}`,
+                      position: 'insideTopLeft',
+                      fill: activeSeries.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                    }}
+                  />
+                  <ReferenceLine
+                    y={activeSeries.avg}
+                    stroke="#f59e0b"
+                    strokeDasharray="5 5"
+                    strokeWidth={1.5}
+                    ifOverflow="extendDomain"
+                    label={{
+                      value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
+                      position: 'insideTopRight',
+                      fill: '#f59e0b',
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  />
+                  <ReferenceLine
+                    y={activeSeries.min}
+                    stroke={activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
+                    strokeDasharray="5 5"
+                    strokeWidth={1.3}
+                    strokeOpacity={0.85}
+                    ifOverflow="extendDomain"
+                    label={{
+                      value: `Min: ${formatMetricValue(activeSeries.min, activeSeries.spec.kind, currencySymbol)}`,
+                      position: 'insideBottomLeft',
+                      fill: activeSeries.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                    }}
+                  />
+                  <Bar dataKey="value" fill={activeSeries.spec.color} radius={[4, 4, 0, 0]} maxBarSize={44} />
+                </BarChart>
+              )}
+            </ResponsiveContainer>
+          </div>
         </div>
-      </div>
+      );
+    }
 
-      {/* 2B. Multi-Horizon Period Averages Comparison (Today / 1Y / 3Y / 5Y / 10Y) */}
-      {periodAverages.length >= 2 && (
-        <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-3">
+    if (secId === 'averages') {
+      if (periodAverages.length < 2) return null;
+      return (
+        <div className={`rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-3 ${isCustomizeMode ? 'rounded-t-none border-t-0' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/60">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-indigo-400" />
@@ -1389,10 +1735,12 @@ export default function StockValuationChartsView({
             </ResponsiveContainer>
           </div>
         </div>
-      )}
+      );
+    }
 
-      {/* 3. All Valuation Multiples Grid (2-column Small Multiples) */}
-      <div className="space-y-3">
+    // Section 4: Customizable Valuation Multiples Grid
+    return (
+      <div className={`space-y-3 ${isCustomizeMode ? 'p-3 rounded-b-xl border border-t-0 border-border/70 bg-bg/30' : ''}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-indigo-400" />
@@ -1400,7 +1748,7 @@ export default function StockValuationChartsView({
               Всички оценъчни графики ({visibleGridSeries.length})
             </h4>
             <span className="text-[11px] text-ink-faint hidden sm:inline">
-              • Валута: {activeCurrency} • Пунктир: Max · Средно · Min за {selectedRange}
+              • Валута: {activeCurrency} • Влачи картите за разместване • Пунктир: Max · Средно · Min
             </span>
           </div>
 
@@ -1428,159 +1776,512 @@ export default function StockValuationChartsView({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {visibleGridSeries.map(series => {
-            const isHero = activeSeries.spec.key === series.spec.key;
-            return (
-              <div
-                key={series.spec.key}
-                className={`rounded-xl border bg-card p-4 shadow-xs transition-all flex flex-col gap-2.5 ${
-                  isHero ? 'border-indigo-500/60 ring-1 ring-indigo-500/20' : 'border-border/80 hover:border-border'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+        {visibleGridSeries.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-2">
+            <div className="text-xs font-bold text-ink-muted">Всички графики в тази категория са скрити.</div>
+            <button
+              type="button"
+              onClick={() => setLayout(prev => ({ ...prev, hiddenCards: [] }))}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+            >
+              Покажи всички графики
+            </button>
+          </div>
+        ) : (
+          <div className={`grid ${gridColsClass} gap-4`}>
+            {visibleGridSeries.map((series, cardIdx) => {
+              const isHero = activeSeries.spec.key === series.spec.key;
+              const isWide = wideCardSet.has(series.spec.key);
+              const heightPreset: CardHeightPreset = layout.cardHeights[series.spec.key] || 'sm';
+              const chartPx = CARD_HEIGHT_PX[heightPreset];
+              const isDraggingThis = dragCardKey === series.spec.key;
+              const isDropTarget = overCardKey === series.spec.key && dragCardKey !== null && dragCardKey !== series.spec.key;
+
+              return (
+                <div
+                  key={series.spec.key}
+                  draggable
+                  onDragStart={e => {
+                    e.stopPropagation();
+                    setDragCardKey(series.spec.key);
+                    setDragSectionId(null);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', series.spec.key);
+                  }}
+                  onDragOver={e => {
+                    if (!dragCardKey) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (overCardKey !== series.spec.key) setOverCardKey(series.spec.key);
+                  }}
+                  onDragLeave={e => {
+                    e.stopPropagation();
+                    if (overCardKey === series.spec.key) setOverCardKey(null);
+                  }}
+                  onDrop={e => {
+                    if (!dragCardKey) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (dragCardKey !== series.spec.key) {
+                      setLayout(prev => ({
+                        ...prev,
+                        cardOrder: reorderList(prev.cardOrder, dragCardKey, series.spec.key),
+                      }));
+                    }
+                    setDragCardKey(null);
+                    setOverCardKey(null);
+                  }}
+                  onDragEnd={e => {
+                    e.stopPropagation();
+                    setDragCardKey(null);
+                    setOverCardKey(null);
+                  }}
+                  className={`rounded-xl border bg-card p-4 shadow-xs transition-all flex flex-col gap-2.5 ${
+                    isWide ? 'col-span-full' : ''
+                  } ${
+                    isDraggingThis
+                      ? 'opacity-45 scale-[0.99] border-indigo-500'
+                      : isDropTarget
+                        ? 'border-indigo-400 ring-2 ring-indigo-500/50 bg-indigo-500/5'
+                        : isCustomizeMode
+                          ? 'border-dashed border-indigo-500/45 hover:border-indigo-400'
+                          : isHero
+                            ? 'border-indigo-500/60 ring-1 ring-indigo-500/20'
+                            : 'border-border/80 hover:border-border'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-1.5 min-w-0">
                       <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: series.spec.color }}
-                      />
-                      <span className="text-xs font-black text-ink">
-                        <MetricTooltipLabel
-                          label={series.spec.label}
-                          tooltip={lookupStatisticTooltip(series.spec.tooltipKey)}
-                        />
+                        className="mt-0.5 p-0.5 -ml-1 rounded text-ink-faint hover:text-indigo-400 cursor-grab active:cursor-grabbing shrink-0"
+                        title="Хвани и премести прозореца"
+                      >
+                        <GripVertical className="w-3.5 h-3.5" />
                       </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: series.spec.color }}
+                          />
+                          <span className="text-xs font-black text-ink">
+                            <MetricTooltipLabel
+                              label={series.spec.label}
+                              tooltip={lookupStatisticTooltip(series.spec.tooltipKey)}
+                            />
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
+                          <span className="text-base font-black text-ink">
+                            {formatMetricValue(series.latest, series.spec.kind, currencySymbol)}
+                          </span>
+                          <span className="text-[10.5px] text-amber-400 font-bold">
+                            Ср: {formatMetricValue(series.avg, series.spec.kind, currencySymbol)}
+                          </span>
+                          <span
+                            className="text-[10px] font-semibold"
+                            style={{ color: series.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981' }}
+                          >
+                            Min: {formatMetricValue(series.min, series.spec.kind, currencySymbol)}
+                          </span>
+                          <span
+                            className="text-[10px] font-semibold"
+                            style={{ color: series.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e' }}
+                          >
+                            Max: {formatMetricValue(series.max, series.spec.kind, currencySymbol)}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
-                      <span className="text-base font-black text-ink">
-                        {formatMetricValue(series.latest, series.spec.kind, currencySymbol)}
-                      </span>
-                      <span className="text-[10.5px] text-amber-400 font-bold">
-                        Ср: {formatMetricValue(series.avg, series.spec.kind, currencySymbol)}
-                      </span>
-                      <span
-                        className="text-[10px] font-semibold"
-                        style={{ color: series.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981' }}
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {isCustomizeMode && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={cardIdx === 0}
+                            onClick={() => moveCardBy(series.spec.key, -1)}
+                            className="p-1 rounded-lg border border-border/70 bg-bg hover:bg-card-hover text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
+                            title="Премести наляво / нагоре"
+                          >
+                            <ChevronLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={cardIdx === visibleGridSeries.length - 1}
+                            onClick={() => moveCardBy(series.spec.key, 1)}
+                            className="p-1 rounded-lg border border-border/70 bg-bg hover:bg-card-hover text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
+                            title="Премести надясно / надолу"
+                          >
+                            <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </>
+                      )}
+                      {layout.gridCols > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleCardWide(series.spec.key)}
+                          className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                            isWide
+                              ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-400'
+                              : 'border-border/70 bg-bg hover:bg-card-hover text-ink-faint hover:text-indigo-400'
+                          }`}
+                          title={isWide ? 'Върни нормална ширина' : 'Разшири на цяла ширина'}
+                        >
+                          {isWide ? <Columns2 className="w-3 h-3" /> : <StretchHorizontal className="w-3 h-3" />}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => cycleCardHeight(series.spec.key)}
+                        className={`px-1.5 h-[26px] rounded-lg border text-[10px] font-mono font-black transition-colors cursor-pointer ${
+                          heightPreset !== 'sm'
+                            ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-400'
+                            : 'border-border/70 bg-bg hover:bg-card-hover text-ink-faint hover:text-indigo-400'
+                        }`}
+                        title="Височина на прозореца (S / M / L)"
                       >
-                        Min: {formatMetricValue(series.min, series.spec.kind, currencySymbol)}
-                      </span>
-                      <span
-                        className="text-[10px] font-semibold"
-                        style={{ color: series.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e' }}
+                        {CARD_HEIGHT_LABEL[heightPreset]}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleCardVisibility(series.spec.key)}
+                        className="p-1.5 rounded-lg border border-border/70 bg-bg hover:bg-rose-500/15 text-ink-faint hover:text-rose-400 transition-colors cursor-pointer"
+                        title="Скрий този прозорец"
                       >
-                        Max: {formatMetricValue(series.max, series.spec.kind, currencySymbol)}
-                      </span>
+                        <EyeOff className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedKey(series.spec.key);
+                          window.scrollTo({ top: 180, behavior: 'smooth' });
+                        }}
+                        className="p-1.5 rounded-lg border border-border/70 bg-bg hover:bg-card-hover text-ink-faint hover:text-indigo-400 transition-colors cursor-pointer"
+                        title="Отвори в голямата графика"
+                      >
+                        <Maximize2 className="w-3 h-3" />
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedKey(series.spec.key);
-                        window.scrollTo({ top: 180, behavior: 'smooth' });
-                      }}
-                      className="p-1.5 rounded-lg border border-border/70 bg-bg hover:bg-card-hover text-ink-faint hover:text-indigo-400 transition-colors cursor-pointer"
-                      title="Отвори в голямата графика"
-                    >
-                      <Maximize2 className="w-3 h-3" />
-                    </button>
+                  <div className="w-full" style={{ height: `${chartPx}px` }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={series.points} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id={`valMiniGrad-${series.spec.key}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor={series.spec.color} stopOpacity={0.28} />
+                            <stop offset="95%" stopColor={series.spec.color} stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-border/30" vertical={false} />
+                        <XAxis
+                          dataKey="period"
+                          tick={{ fontSize: 10, fill: 'currentColor' }}
+                          className="text-ink-faint"
+                          axisLine={false}
+                          tickLine={false}
+                          minTickGap={24}
+                          interval="preserveStartEnd"
+                        />
+                        <YAxis
+                          tickFormatter={v => formatAxisTick(Number(v), series.spec.kind, currencySymbol)}
+                          tick={{ fontSize: 10, fill: 'currentColor' }}
+                          className="text-ink-faint"
+                          axisLine={false}
+                          tickLine={false}
+                          width={54}
+                          domain={[
+                            () => {
+                              const pad = Math.max((series.max - series.min) * 0.1, Math.abs(series.min) * 0.03);
+                              const lo = series.min - pad;
+                              return series.min >= 0 ? Math.max(0, lo) : lo;
+                            },
+                            () => {
+                              const pad = Math.max((series.max - series.min) * 0.12, Math.abs(series.max) * 0.03);
+                              return series.max + pad;
+                            },
+                          ]}
+                        />
+                        <Tooltip
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const pt = payload[0].payload as SeriesPoint;
+                            const v = Number(payload[0].value);
+                            return (
+                              <div className="rounded-lg border border-border bg-stone-950/95 px-2.5 py-1.5 shadow-xl text-[11px] font-mono">
+                                <div className="text-stone-400">{pt.fullLabel}</div>
+                                <div className="text-white font-black">
+                                  {formatMetricValue(v, series.spec.kind, currencySymbol)}
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                        <ReferenceLine
+                          y={series.max}
+                          stroke={series.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
+                          strokeDasharray="4 4"
+                          strokeWidth={1.1}
+                          strokeOpacity={0.75}
+                          ifOverflow="extendDomain"
+                        />
+                        <ReferenceLine
+                          y={series.avg}
+                          stroke="#f59e0b"
+                          strokeDasharray="4 4"
+                          strokeWidth={1.2}
+                          ifOverflow="extendDomain"
+                        />
+                        <ReferenceLine
+                          y={series.min}
+                          stroke={series.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
+                          strokeDasharray="4 4"
+                          strokeWidth={1.1}
+                          strokeOpacity={0.75}
+                          ifOverflow="extendDomain"
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="value"
+                          stroke={series.spec.color}
+                          strokeWidth={2}
+                          fill={`url(#valMiniGrad-${series.spec.key})`}
+                          dot={showDots ? { r: 2.5, fill: series.spec.color, strokeWidth: 0 } : false}
+                          activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 1.5 }}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Compact Workspace Customization Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/70 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsCustomizeMode(prev => !prev)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+              isCustomizeMode
+                ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
+                : 'bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>{isCustomizeMode ? 'Готово с подредбата' : 'Подреди прозорците'}</span>
+          </button>
+
+          {/* Grid columns switcher */}
+          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold">
+            <span className="px-1.5 text-[10px] text-ink-faint font-sans hidden sm:inline">Колони:</span>
+            {([1, 2, 3] as const).map(cols => (
+              <button
+                key={cols}
+                type="button"
+                onClick={() => setLayout(prev => ({ ...prev, gridCols: cols }))}
+                className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                  layout.gridCols === cols
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+                }`}
+                title={`${cols} ${cols === 1 ? 'колона' : 'колони'}`}
+              >
+                {cols}
+              </button>
+            ))}
+          </div>
+
+          {/* Windows Show / Hide Manager Dropdown */}
+          <div ref={windowsMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsWindowsMenuOpen(prev => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                isWindowsMenuOpen || layout.hiddenCards.length > 0 || layout.hiddenSections.length > 0
+                  ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/40'
+                  : 'bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>
+                Прозорци ({visibleCardCount}/{orderedComputedSeries.length})
+              </span>
+            </button>
+
+            {isWindowsMenuOpen && (
+              <div className="absolute left-0 top-full mt-1.5 z-50 w-72 sm:w-80 rounded-xl border border-border bg-card shadow-2xl p-3 space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
+                      Основни панели
+                    </span>
+                    {layout.hiddenSections.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setLayout(prev => ({ ...prev, hiddenSections: [] }))}
+                        className="text-[10.5px] font-bold text-indigo-400 hover:underline cursor-pointer"
+                      >
+                        Покажи всички
+                      </button>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    {DEFAULT_SECTION_ORDER.map(secId => {
+                      const visible = !hiddenSectionSet.has(secId);
+                      return (
+                        <button
+                          key={secId}
+                          type="button"
+                          onClick={() => toggleSectionVisibility(secId)}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                            visible
+                              ? 'bg-indigo-500/10 border-indigo-500/30 text-ink'
+                              : 'bg-bg border-border/60 text-ink-faint hover:text-ink'
+                          }`}
+                        >
+                          <span className="truncate">{SECTION_LABELS[secId]}</span>
+                          {visible ? (
+                            <Check className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                          ) : (
+                            <EyeOff className="w-3.5 h-3.5 text-ink-faint shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="h-[165px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={series.points} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id={`valMiniGrad-${series.spec.key}`} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={series.spec.color} stopOpacity={0.28} />
-                          <stop offset="95%" stopColor={series.spec.color} stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-border/30" vertical={false} />
-                      <XAxis
-                        dataKey="period"
-                        tick={{ fontSize: 10, fill: 'currentColor' }}
-                        className="text-ink-faint"
-                        axisLine={false}
-                        tickLine={false}
-                        minTickGap={24}
-                        interval="preserveStartEnd"
-                      />
-                      <YAxis
-                        tickFormatter={v => formatAxisTick(Number(v), series.spec.kind, currencySymbol)}
-                        tick={{ fontSize: 10, fill: 'currentColor' }}
-                        className="text-ink-faint"
-                        axisLine={false}
-                        tickLine={false}
-                        width={54}
-                        domain={[
-                          () => {
-                            const pad = Math.max((series.max - series.min) * 0.1, Math.abs(series.min) * 0.03);
-                            const lo = series.min - pad;
-                            return series.min >= 0 ? Math.max(0, lo) : lo;
-                          },
-                          () => {
-                            const pad = Math.max((series.max - series.min) * 0.12, Math.abs(series.max) * 0.03);
-                            return series.max + pad;
-                          },
-                        ]}
-                      />
-                      <Tooltip
-                        content={({ active, payload }) => {
-                          if (!active || !payload || !payload.length) return null;
-                          const pt = payload[0].payload as SeriesPoint;
-                          const v = Number(payload[0].value);
-                          return (
-                            <div className="rounded-lg border border-border bg-stone-950/95 px-2.5 py-1.5 shadow-xl text-[11px] font-mono">
-                              <div className="text-stone-400">{pt.fullLabel}</div>
-                              <div className="text-white font-black">
-                                {formatMetricValue(v, series.spec.kind, currencySymbol)}
-                              </div>
-                            </div>
-                          );
-                        }}
-                      />
-                      <ReferenceLine
-                        y={series.max}
-                        stroke={series.spec.lowerIsCheaper === false ? '#10b981' : '#f43f5e'}
-                        strokeDasharray="4 4"
-                        strokeWidth={1.1}
-                        strokeOpacity={0.75}
-                        ifOverflow="extendDomain"
-                      />
-                      <ReferenceLine
-                        y={series.avg}
-                        stroke="#f59e0b"
-                        strokeDasharray="4 4"
-                        strokeWidth={1.2}
-                        ifOverflow="extendDomain"
-                      />
-                      <ReferenceLine
-                        y={series.min}
-                        stroke={series.spec.lowerIsCheaper === false ? '#f43f5e' : '#10b981'}
-                        strokeDasharray="4 4"
-                        strokeWidth={1.1}
-                        strokeOpacity={0.75}
-                        ifOverflow="extendDomain"
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="value"
-                        stroke={series.spec.color}
-                        strokeWidth={2}
-                        fill={`url(#valMiniGrad-${series.spec.key})`}
-                        dot={showDots ? { r: 2.5, fill: series.spec.color, strokeWidth: 0 } : false}
-                        activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 1.5 }}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                <div className="border-t border-border/60 pt-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
+                      Графики в мрежата
+                    </span>
+                    {layout.hiddenCards.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setLayout(prev => ({ ...prev, hiddenCards: [] }))}
+                        className="text-[10.5px] font-bold text-indigo-400 hover:underline cursor-pointer"
+                      >
+                        Покажи всички
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto pr-0.5">
+                    {orderedComputedSeries.map(s => {
+                      const visible = !hiddenCardSet.has(s.spec.key);
+                      return (
+                        <button
+                          key={s.spec.key}
+                          type="button"
+                          onClick={() => toggleCardVisibility(s.spec.key)}
+                          className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                            visible
+                              ? 'bg-bg border-border/80 text-ink hover:border-indigo-500/40'
+                              : 'bg-bg/40 border-border/40 text-ink-faint line-through opacity-70 hover:opacity-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5 truncate">
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.spec.color }} />
+                            <span className="truncate">{s.spec.label}</span>
+                          </span>
+                          {visible && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            );
-          })}
+            )}
+          </div>
         </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-ink-faint hidden md:inline">
+            {isCustomizeMode
+              ? 'Влачи панели и карти, променяй ширина/височина (S/M/L) или скривай прозорци — запазва се автоматично'
+              : 'Можеш да влачиш картите директно или да променяш размера им'}
+          </span>
+          {isLayoutCustomized && (
+            <button
+              type="button"
+              onClick={resetLayout}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/80 bg-bg hover:bg-card-hover text-[11px] font-bold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+              title="Върни оригиналната подредба и размери"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Нулирай</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Render Ordered Customizable Sections */}
+      <div className="space-y-5">
+        {visibleOrderedSections.map((secId, secIdx) => {
+          const content = renderSectionContent(secId);
+          if (!content) return null;
+          const isSecDragging = dragSectionId === secId;
+          const isSecDropTarget = overSectionId === secId && dragSectionId !== null && dragSectionId !== secId;
+          return (
+            <div
+              key={secId}
+              draggable={isCustomizeMode}
+              onDragStart={e => {
+                if (!isCustomizeMode || dragCardKey) return;
+                setDragSectionId(secId);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', secId);
+              }}
+              onDragOver={e => {
+                if (!dragSectionId || dragCardKey) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (overSectionId !== secId) setOverSectionId(secId);
+              }}
+              onDragLeave={() => {
+                if (overSectionId === secId) setOverSectionId(null);
+              }}
+              onDrop={e => {
+                if (!dragSectionId || dragCardKey) return;
+                e.preventDefault();
+                if (dragSectionId !== secId) {
+                  setLayout(prev => ({
+                    ...prev,
+                    sectionOrder: reorderList(prev.sectionOrder, dragSectionId, secId),
+                  }));
+                }
+                setDragSectionId(null);
+                setOverSectionId(null);
+              }}
+              onDragEnd={() => {
+                setDragSectionId(null);
+                setOverSectionId(null);
+              }}
+              className={`rounded-xl transition-all ${
+                isSecDragging
+                  ? 'opacity-45 scale-[0.995]'
+                  : isSecDropTarget
+                    ? 'ring-2 ring-indigo-500/70'
+                    : isCustomizeMode
+                      ? 'ring-1 ring-indigo-500/25'
+                      : ''
+              }`}
+            >
+              {renderSectionChrome(secId, SECTION_LABELS[secId], secIdx, visibleOrderedSections.length)}
+              {content}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
