@@ -3488,6 +3488,7 @@ export default function App() {
             <StockAnalysisExplorer
               key={currentTargetStock.ticker}
               stock={currentTargetStock}
+              currentUser={currentUser}
               className=""
               displayCurrency={stockDisplayCurrency}
               onChangeDisplayCurrency={setStockDisplayCurrency}

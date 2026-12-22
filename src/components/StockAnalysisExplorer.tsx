@@ -211,6 +211,7 @@ interface Props {
   onChangeDisplayCurrency?: (curr: DisplayCurrency) => void;
   eurUsdRate?: number;
   fxRates?: FxRates;
+  currentUser?: { uid?: string; email?: string | null; displayName?: string | null } | null;
   onLiveQuoteSynced?: (synced: {
     ticker: string;
     currentPrice: number;
@@ -233,6 +234,7 @@ export default function StockAnalysisExplorer({
   onChangeDisplayCurrency,
   eurUsdRate = 1.08,
   fxRates,
+  currentUser = null,
   onLiveQuoteSynced
 }: Props) {
   const [activeTab, setActiveTab] = useState<StockAnalysisTabId>('overview');
@@ -2142,6 +2144,7 @@ export default function StockAnalysisExplorer({
                             activeCurrency={activeCurrency}
                             fxMultiplier={fxMultiplier}
                             frequency={financialFreq}
+                            currentUser={currentUser}
                           />
                         ) : financialSubTab === 'overview' ? (
                           <div className="space-y-4">

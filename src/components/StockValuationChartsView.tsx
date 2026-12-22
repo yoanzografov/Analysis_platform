@@ -31,7 +31,13 @@ import {
   Columns2,
   StretchHorizontal,
   Check,
+  Cloud,
+  Save,
+  Bookmark,
+  Trash2,
 } from 'lucide-react';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import type { FinancialStatementTable, FinancialStatementRow } from '../types/stockAnalysis';
 import MetricTooltipLabel from './MetricTooltipLabel';
 import { lookupStatisticTooltip } from '../data/statisticsTooltips';
@@ -46,6 +52,7 @@ interface Props {
   activeCurrency: string;
   fxMultiplier: number;
   frequency: 'annual' | 'quarterly' | 'ttm';
+  currentUser?: { uid?: string; email?: string | null; displayName?: string | null } | null;
 }
 
 type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | '10Y' | 'Max';
@@ -130,12 +137,23 @@ interface ValuationLayoutState {
   cardHeights: Record<string, CardHeightPreset>;
   gridCols: 1 | 2 | 3;
   heroHeight: number;
+  defaultRange: ValuationRange;
+  defaultChartMode: 'area' | 'bar';
+}
+
+interface SavedValuationPreset {
+  id: string;
+  name: string;
+  layout: ValuationLayoutState;
+  updatedAt: string;
 }
 
 const LAYOUT_STORAGE_KEY = 'rayves_valuation_charts_layout_v1';
+const PRESETS_STORAGE_KEY = 'rayves_valuation_charts_presets_v1';
 const DEFAULT_SECTION_ORDER: ValuationSectionId[] = ['snapshot', 'hero', 'averages', 'grid'];
 const DEFAULT_SNAPSHOT_ORDER: string[] = ['pe', 'ev_ebitda', 'pfcf', 'ps', 'ev_sales', 'pb'];
 const DEFAULT_CARD_ORDER: string[] = VALUATION_METRICS.map(m => m.key);
+const VALID_RANGES_SET = new Set<string>(VALUATION_RANGES);
 const SECTION_LABELS: Record<ValuationSectionId, string> = {
   snapshot: 'Бърз преглед (6 карти)',
   hero: 'Главна графика',
@@ -169,77 +187,131 @@ function createDefaultLayout(): ValuationLayoutState {
     cardHeights: {},
     gridCols: 2,
     heroHeight: 340,
+    defaultRange: '5Y',
+    defaultChartMode: 'area',
   };
 }
 
-function loadSavedLayout(): ValuationLayoutState {
+function sanitizeLayout(raw: unknown): ValuationLayoutState {
+  const def = createDefaultLayout();
+  if (!raw || typeof raw !== 'object') return def;
+  const parsed = raw as Record<string, unknown>;
+
+  const validSections = new Set<ValuationSectionId>(DEFAULT_SECTION_ORDER);
+  const savedSecOrder: ValuationSectionId[] = Array.isArray(parsed.sectionOrder)
+    ? parsed.sectionOrder.filter((s: unknown): s is ValuationSectionId => validSections.has(s as ValuationSectionId))
+    : [];
+  for (const s of DEFAULT_SECTION_ORDER) {
+    if (!savedSecOrder.includes(s)) savedSecOrder.push(s);
+  }
+
+  const savedHiddenSections: ValuationSectionId[] = Array.isArray(parsed.hiddenSections)
+    ? parsed.hiddenSections.filter((s: unknown): s is ValuationSectionId => validSections.has(s as ValuationSectionId))
+    : [];
+
+  const validCards = new Set(DEFAULT_CARD_ORDER);
+  const savedSnapshotOrder: string[] = Array.isArray(parsed.snapshotOrder)
+    ? parsed.snapshotOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+    : [];
+  for (const k of DEFAULT_SNAPSHOT_ORDER) {
+    if (!savedSnapshotOrder.includes(k)) savedSnapshotOrder.push(k);
+  }
+
+  const savedCardOrder: string[] = Array.isArray(parsed.cardOrder)
+    ? parsed.cardOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+    : [];
+  for (const k of DEFAULT_CARD_ORDER) {
+    if (!savedCardOrder.includes(k)) savedCardOrder.push(k);
+  }
+
+  const savedHiddenCards: string[] = Array.isArray(parsed.hiddenCards)
+    ? parsed.hiddenCards.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+    : [];
+  const savedWideCards: string[] = Array.isArray(parsed.wideCards)
+    ? parsed.wideCards.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+    : [];
+
+  const savedHeights: Record<string, CardHeightPreset> = {};
+  if (parsed.cardHeights && typeof parsed.cardHeights === 'object') {
+    for (const [k, v] of Object.entries(parsed.cardHeights as Record<string, unknown>)) {
+      if (validCards.has(k) && (v === 'sm' || v === 'md' || v === 'lg')) {
+        savedHeights[k] = v;
+      }
+    }
+  }
+
+  const gridCols: 1 | 2 | 3 = parsed.gridCols === 1 || parsed.gridCols === 2 || parsed.gridCols === 3 ? parsed.gridCols : 2;
+  const heroHeight = parsed.heroHeight === 260 || parsed.heroHeight === 340 || parsed.heroHeight === 440 ? parsed.heroHeight : 340;
+  const defaultRange: ValuationRange =
+    typeof parsed.defaultRange === 'string' && VALID_RANGES_SET.has(parsed.defaultRange)
+      ? (parsed.defaultRange as ValuationRange)
+      : '5Y';
+  const defaultChartMode: 'area' | 'bar' = parsed.defaultChartMode === 'bar' ? 'bar' : 'area';
+
+  return {
+    sectionOrder: savedSecOrder,
+    hiddenSections: savedHiddenSections,
+    snapshotOrder: savedSnapshotOrder.slice(0, 6),
+    cardOrder: savedCardOrder,
+    hiddenCards: savedHiddenCards,
+    wideCards: savedWideCards,
+    cardHeights: savedHeights,
+    gridCols,
+    heroHeight,
+    defaultRange,
+    defaultChartMode,
+  };
+}
+
+function sanitizePresets(raw: unknown): SavedValuationPreset[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SavedValuationPreset[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+    const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `preset_${out.length + 1}`;
+    if (!name) continue;
+    out.push({
+      id,
+      name: name.slice(0, 40),
+      layout: sanitizeLayout(obj.layout),
+      updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : new Date().toISOString(),
+    });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+function getUserLayoutStorageKey(uid?: string | null): string {
+  return uid ? `${LAYOUT_STORAGE_KEY}_${uid}` : `${LAYOUT_STORAGE_KEY}_guest`;
+}
+
+function getUserPresetsStorageKey(uid?: string | null): string {
+  return uid ? `${PRESETS_STORAGE_KEY}_${uid}` : `${PRESETS_STORAGE_KEY}_guest`;
+}
+
+function loadSavedLayout(uid?: string | null): ValuationLayoutState {
   const def = createDefaultLayout();
   if (typeof window === 'undefined') return def;
   try {
-    const raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    const key = getUserLayoutStorageKey(uid);
+    const raw = window.localStorage.getItem(key) ?? (!uid ? window.localStorage.getItem(LAYOUT_STORAGE_KEY) : null);
     if (!raw) return def;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return def;
-
-    const validSections = new Set<ValuationSectionId>(DEFAULT_SECTION_ORDER);
-    const savedSecOrder: ValuationSectionId[] = Array.isArray(parsed.sectionOrder)
-      ? parsed.sectionOrder.filter((s: unknown): s is ValuationSectionId => validSections.has(s as ValuationSectionId))
-      : [];
-    for (const s of DEFAULT_SECTION_ORDER) {
-      if (!savedSecOrder.includes(s)) savedSecOrder.push(s);
-    }
-
-    const savedHiddenSections: ValuationSectionId[] = Array.isArray(parsed.hiddenSections)
-      ? parsed.hiddenSections.filter((s: unknown): s is ValuationSectionId => validSections.has(s as ValuationSectionId))
-      : [];
-
-    const validCards = new Set(DEFAULT_CARD_ORDER);
-    const savedSnapshotOrder: string[] = Array.isArray(parsed.snapshotOrder)
-      ? parsed.snapshotOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
-      : [];
-    for (const k of DEFAULT_SNAPSHOT_ORDER) {
-      if (!savedSnapshotOrder.includes(k)) savedSnapshotOrder.push(k);
-    }
-
-    const savedCardOrder: string[] = Array.isArray(parsed.cardOrder)
-      ? parsed.cardOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
-      : [];
-    for (const k of DEFAULT_CARD_ORDER) {
-      if (!savedCardOrder.includes(k)) savedCardOrder.push(k);
-    }
-
-    const savedHiddenCards: string[] = Array.isArray(parsed.hiddenCards)
-      ? parsed.hiddenCards.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
-      : [];
-    const savedWideCards: string[] = Array.isArray(parsed.wideCards)
-      ? parsed.wideCards.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
-      : [];
-
-    const savedHeights: Record<string, CardHeightPreset> = {};
-    if (parsed.cardHeights && typeof parsed.cardHeights === 'object') {
-      for (const [k, v] of Object.entries(parsed.cardHeights)) {
-        if (validCards.has(k) && (v === 'sm' || v === 'md' || v === 'lg')) {
-          savedHeights[k] = v;
-        }
-      }
-    }
-
-    const gridCols: 1 | 2 | 3 = parsed.gridCols === 1 || parsed.gridCols === 2 || parsed.gridCols === 3 ? parsed.gridCols : 2;
-    const heroHeight = parsed.heroHeight === 260 || parsed.heroHeight === 340 || parsed.heroHeight === 440 ? parsed.heroHeight : 340;
-
-    return {
-      sectionOrder: savedSecOrder,
-      hiddenSections: savedHiddenSections,
-      snapshotOrder: savedSnapshotOrder.slice(0, 6),
-      cardOrder: savedCardOrder,
-      hiddenCards: savedHiddenCards,
-      wideCards: savedWideCards,
-      cardHeights: savedHeights,
-      gridCols,
-      heroHeight,
-    };
+    return sanitizeLayout(JSON.parse(raw));
   } catch {
     return def;
+  }
+}
+
+function loadSavedPresets(uid?: string | null): SavedValuationPreset[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(getUserPresetsStorageKey(uid));
+    if (!raw) return [];
+    return sanitizePresets(JSON.parse(raw));
+  } catch {
+    return [];
   }
 }
 
@@ -548,19 +620,30 @@ export default function StockValuationChartsView({
   activeCurrency,
   fxMultiplier,
   frequency,
+  currentUser = null,
 }: Props) {
+  const userUid = currentUser?.uid || null;
+  const userEmail = (currentUser?.email || '').toLowerCase();
+  const isSharedTestAccount = userEmail.startsWith('rayvestest@') || userEmail === 'rayvestest';
+  const isCloudSyncedUser = Boolean(userUid && !isSharedTestAccount);
+
+  // User-customizable workspace layout (drag & drop order, width, height, visibility, grid columns, default range/mode)
+  const [layout, setLayout] = useState<ValuationLayoutState>(() => loadSavedLayout(userUid));
+  const [presets, setPresets] = useState<SavedValuationPreset[]>(() => loadSavedPresets(userUid));
   const [selectedKey, setSelectedKey] = useState<string>('pe');
-  const [chartMode, setChartMode] = useState<'area' | 'bar'>('area');
+  const [chartMode, setChartMode] = useState<'area' | 'bar'>(() => loadSavedLayout(userUid).defaultChartMode);
   const [groupFilter, setGroupFilter] = useState<'all' | 'multiples' | 'enterprise' | 'size' | 'yields'>('all');
-  const [selectedRange, setSelectedRange] = useState<ValuationRange>('5Y');
+  const [selectedRange, setSelectedRange] = useState<ValuationRange>(() => loadSavedLayout(userUid).defaultRange);
   const [pricePoints, setPricePoints] = useState<PricePoint[] | null>(null);
   const [weeklyMaxPrices, setWeeklyMaxPrices] = useState<PricePoint[] | null>(null);
   const [loadingPrices, setLoadingPrices] = useState(false);
 
-  // User-customizable workspace layout (drag & drop order, width, height, visibility, grid columns)
-  const [layout, setLayout] = useState<ValuationLayoutState>(loadSavedLayout);
   const [isCustomizeMode, setIsCustomizeMode] = useState(false);
   const [isWindowsMenuOpen, setIsWindowsMenuOpen] = useState(false);
+  const [isPresetsMenuOpen, setIsPresetsMenuOpen] = useState(false);
+  const [newPresetName, setNewPresetName] = useState('');
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveToastMsg, setSaveToastMsg] = useState<string | null>(null);
   const [dragCardKey, setDragCardKey] = useState<string | null>(null);
   const [overCardKey, setOverCardKey] = useState<string | null>(null);
   const [dragPillKey, setDragPillKey] = useState<string | null>(null);
@@ -570,28 +653,201 @@ export default function StockValuationChartsView({
   const [dragSectionId, setDragSectionId] = useState<ValuationSectionId | null>(null);
   const [overSectionId, setOverSectionId] = useState<ValuationSectionId | null>(null);
   const windowsMenuRef = useRef<HTMLDivElement>(null);
+  const presetsMenuRef = useRef<HTMLDivElement>(null);
+  const isCloudHydratedRef = useRef(false);
+  const lastSyncedCloudPayloadRef = useRef<string | null>(null);
 
+  // Sync preferred range & chart mode into layout so they persist across devices too
+  const handleSelectRange = (r: ValuationRange) => {
+    setSelectedRange(r);
+    setLayout(prev => (prev.defaultRange === r ? prev : { ...prev, defaultRange: r }));
+  };
+
+  const handleSelectChartMode = (mode: 'area' | 'bar') => {
+    setChartMode(mode);
+    setLayout(prev => (prev.defaultChartMode === mode ? prev : { ...prev, defaultChartMode: mode }));
+  };
+
+  // Switch isolated localStorage cache when signed-in user changes
+  useEffect(() => {
+    isCloudHydratedRef.current = false;
+    lastSyncedCloudPayloadRef.current = null;
+    const localLayout = loadSavedLayout(userUid);
+    const localPresets = loadSavedPresets(userUid);
+    setLayout(localLayout);
+    setPresets(localPresets);
+    setSelectedRange(localLayout.defaultRange);
+    setChartMode(localLayout.defaultChartMode);
+  }, [userUid]);
+
+  // Real-time Firestore cloud sync for every registered personal user (portfolio/user_{uid})
+  useEffect(() => {
+    if (!isCloudSyncedUser || !userUid) {
+      isCloudHydratedRef.current = false;
+      return;
+    }
+    const userDocRef = doc(db, 'portfolio', `user_${userUid}`);
+    let cancelled = false;
+
+    const unsub = onSnapshot(
+      userDocRef,
+      snap => {
+        if (cancelled) return;
+        if (snap.metadata.hasPendingWrites && isCloudHydratedRef.current) return;
+        if (snap.exists()) {
+          const data = snap.data();
+          const hasCloudLayout = Boolean(data?.valuationChartsLayout && typeof data.valuationChartsLayout === 'object');
+          const hasCloudPresets = Array.isArray(data?.valuationChartsPresets);
+          if (hasCloudLayout || hasCloudPresets) {
+            const remoteLayout = hasCloudLayout ? sanitizeLayout(data.valuationChartsLayout) : loadSavedLayout(userUid);
+            const remotePresets = hasCloudPresets ? sanitizePresets(data.valuationChartsPresets) : loadSavedPresets(userUid);
+            const serialized = JSON.stringify({ layout: remoteLayout, presets: remotePresets });
+            lastSyncedCloudPayloadRef.current = serialized;
+            setLayout(remoteLayout);
+            setPresets(remotePresets);
+            setSelectedRange(remoteLayout.defaultRange);
+            setChartMode(remoteLayout.defaultChartMode);
+            try {
+              window.localStorage.setItem(getUserLayoutStorageKey(userUid), JSON.stringify(remoteLayout));
+              window.localStorage.setItem(getUserPresetsStorageKey(userUid), JSON.stringify(remotePresets));
+            } catch {}
+            setCloudSyncStatus('saved');
+          }
+        }
+        isCloudHydratedRef.current = true;
+      },
+      err => {
+        console.warn('Valuation layout cloud sync read error:', err);
+        isCloudHydratedRef.current = true;
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [isCloudSyncedUser, userUid]);
+
+  // Persist to per-user localStorage immediately
   useEffect(() => {
     try {
-      window.localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+      window.localStorage.setItem(getUserLayoutStorageKey(userUid), JSON.stringify(layout));
+      window.localStorage.setItem(getUserPresetsStorageKey(userUid), JSON.stringify(presets));
     } catch {}
-  }, [layout]);
+  }, [layout, presets, userUid]);
+
+  // Debounced auto-save to Firebase Firestore for registered users
+  useEffect(() => {
+    if (!isCloudSyncedUser || !userUid || !isCloudHydratedRef.current) return;
+    const serialized = JSON.stringify({ layout, presets });
+    if (lastSyncedCloudPayloadRef.current === serialized) return;
+
+    const timer = setTimeout(() => {
+      setCloudSyncStatus('saving');
+      const userDocRef = doc(db, 'portfolio', `user_${userUid}`);
+      setDoc(
+        userDocRef,
+        {
+          valuationChartsLayout: layout,
+          valuationChartsPresets: presets,
+          valuationChartsUpdatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      )
+        .then(() => {
+          lastSyncedCloudPayloadRef.current = serialized;
+          setCloudSyncStatus('saved');
+        })
+        .catch(err => {
+          console.error('Valuation layout cloud auto-save error:', err);
+          setCloudSyncStatus('error');
+        });
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [layout, presets, isCloudSyncedUser, userUid]);
+
+  const handleManualSaveLayout = async () => {
+    try {
+      window.localStorage.setItem(getUserLayoutStorageKey(userUid), JSON.stringify(layout));
+      window.localStorage.setItem(getUserPresetsStorageKey(userUid), JSON.stringify(presets));
+    } catch {}
+
+    if (isCloudSyncedUser && userUid) {
+      setCloudSyncStatus('saving');
+      try {
+        const serialized = JSON.stringify({ layout, presets });
+        await setDoc(
+          doc(db, 'portfolio', `user_${userUid}`),
+          {
+            valuationChartsLayout: layout,
+            valuationChartsPresets: presets,
+            valuationChartsUpdatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        lastSyncedCloudPayloadRef.current = serialized;
+        setCloudSyncStatus('saved');
+        setSaveToastMsg('Запазено в профила');
+      } catch {
+        setCloudSyncStatus('error');
+        setSaveToastMsg('Грешка при облачен запис');
+      }
+    } else {
+      setSaveToastMsg('Запазено локално');
+    }
+    setTimeout(() => setSaveToastMsg(null), 2400);
+  };
+
+  const handleSaveNewPreset = () => {
+    const trimmed = newPresetName.trim();
+    if (!trimmed) return;
+    const nextPreset: SavedValuationPreset = {
+      id: `view_${Date.now()}`,
+      name: trimmed.slice(0, 40),
+      layout: sanitizeLayout(layout),
+      updatedAt: new Date().toISOString(),
+    };
+    setPresets(prev => [nextPreset, ...prev.filter(p => p.name.toLowerCase() !== trimmed.toLowerCase())].slice(0, 6));
+    setNewPresetName('');
+    setSaveToastMsg(`Изглед „${nextPreset.name}“ запазен`);
+    setTimeout(() => setSaveToastMsg(null), 2400);
+  };
+
+  const handleApplyPreset = (preset: SavedValuationPreset) => {
+    const clean = sanitizeLayout(preset.layout);
+    setLayout(clean);
+    setSelectedRange(clean.defaultRange);
+    setChartMode(clean.defaultChartMode);
+    setIsPresetsMenuOpen(false);
+    setSaveToastMsg(`Зареден изглед „${preset.name}“`);
+    setTimeout(() => setSaveToastMsg(null), 2000);
+  };
+
+  const handleDeletePreset = (id: string) => {
+    setPresets(prev => prev.filter(p => p.id !== id));
+  };
 
   useEffect(() => {
-    if (!isWindowsMenuOpen) return;
+    if (!isWindowsMenuOpen && !isPresetsMenuOpen) return;
     const onOutside = (e: MouseEvent) => {
-      if (windowsMenuRef.current && !windowsMenuRef.current.contains(e.target as Node)) {
+      if (isWindowsMenuOpen && windowsMenuRef.current && !windowsMenuRef.current.contains(e.target as Node)) {
         setIsWindowsMenuOpen(false);
+      }
+      if (isPresetsMenuOpen && presetsMenuRef.current && !presetsMenuRef.current.contains(e.target as Node)) {
+        setIsPresetsMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [isWindowsMenuOpen]);
+  }, [isWindowsMenuOpen, isPresetsMenuOpen]);
 
   const isLayoutCustomized = useMemo(() => {
     return (
       layout.gridCols !== 2 ||
       layout.heroHeight !== 340 ||
+      layout.defaultRange !== '5Y' ||
+      layout.defaultChartMode !== 'area' ||
       layout.hiddenSections.length > 0 ||
       layout.hiddenCards.length > 0 ||
       layout.wideCards.length > 0 ||
@@ -603,7 +859,10 @@ export default function StockValuationChartsView({
   }, [layout]);
 
   const resetLayout = () => {
-    setLayout(createDefaultLayout());
+    const def = createDefaultLayout();
+    setLayout(def);
+    setSelectedRange(def.defaultRange);
+    setChartMode(def.defaultChartMode);
     setIsWindowsMenuOpen(false);
   };
 
@@ -1423,7 +1682,7 @@ export default function StockValuationChartsView({
                   <button
                     key={r}
                     type="button"
-                    onClick={() => setSelectedRange(r)}
+                    onClick={() => handleSelectRange(r)}
                     className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       selectedRange === r
                         ? 'bg-indigo-600 text-white shadow-2xs'
@@ -1438,7 +1697,7 @@ export default function StockValuationChartsView({
               <div className="flex items-center gap-1 p-0.5 rounded-lg bg-bg border border-border/80 text-xs font-bold">
                 <button
                   type="button"
-                  onClick={() => setChartMode('area')}
+                  onClick={() => handleSelectChartMode('area')}
                   className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     chartMode === 'area'
                       ? 'bg-indigo-600 text-white shadow-2xs'
@@ -1450,7 +1709,7 @@ export default function StockValuationChartsView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setChartMode('bar')}
+                  onClick={() => handleSelectChartMode('bar')}
                   className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     chartMode === 'bar'
                       ? 'bg-indigo-600 text-white shadow-2xs'
@@ -2344,14 +2603,131 @@ export default function StockValuationChartsView({
               </div>
             )}
           </div>
+          {/* Saved Views / Presets Manager Dropdown */}
+          <div ref={presetsMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsPresetsMenuOpen(prev => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                isPresetsMenuOpen || presets.length > 0
+                  ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/40'
+                  : 'bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover'
+              }`}
+              title="Запазени изгледи / шаблони за твоя профил"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              <span>Изгледи{presets.length > 0 ? ` (${presets.length})` : ''}</span>
+            </button>
+
+            {isPresetsMenuOpen && (
+              <div className="absolute left-0 top-full mt-1.5 z-50 w-72 sm:w-80 rounded-xl border border-border bg-card shadow-2xl p-3 space-y-3">
+                <div className="space-y-1.5">
+                  <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
+                    Запази текущия изглед
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={newPresetName}
+                      onChange={e => setNewPresetName(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') handleSaveNewPreset();
+                      }}
+                      placeholder="Напр. Моят основен, EV/EBITDA..."
+                      maxLength={40}
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-border bg-bg text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveNewPreset}
+                      disabled={!newPresetName.trim()}
+                      className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      Запази
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border-t border-border/60 pt-2.5 space-y-1.5">
+                  <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
+                    Запазени изгледи ({presets.length}/6)
+                  </span>
+                  {presets.length === 0 ? (
+                    <p className="text-[11px] text-ink-faint py-1">
+                      Все още нямаш запазени именувани изгледи. Текущата ти подредба се пази автоматично{isCloudSyncedUser ? ' в профила ти' : ' локално'}.
+                    </p>
+                  ) : (
+                    <div className="space-y-1 max-h-48 overflow-y-auto">
+                      {presets.map(preset => (
+                        <div
+                          key={preset.id}
+                          className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border border-border/70 bg-bg hover:border-indigo-500/40"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleApplyPreset(preset)}
+                            className="flex-1 text-left text-xs font-bold text-ink hover:text-indigo-400 truncate cursor-pointer"
+                            title="Зареди този изглед"
+                          >
+                            {preset.name}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePreset(preset.id)}
+                            className="p-1 rounded text-ink-faint hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                            title="Изтрий изгледа"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-ink-faint hidden md:inline">
-            {isCustomizeMode
-              ? 'Влачи панели и карти, променяй ширина/височина (S/M/L) или скривай прозорци — запазва се автоматично'
-              : 'Можеш да влачиш картите директно или да променяш размера им'}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Save View Button + Per-User Cloud Sync Status */}
+          <button
+            type="button"
+            onClick={handleManualSaveLayout}
+            disabled={cloudSyncStatus === 'saving'}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+              saveToastMsg
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+                : isCloudSyncedUser
+                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                  : 'bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover'
+            }`}
+            title={
+              isCloudSyncedUser
+                ? 'Автоматично се синхронизира в твоя профил на всички устройства — кликни за незабавен запис'
+                : 'Запазва се локално в браузъра. Влез в личен профил, за да се синхронизира на всички устройства.'
+            }
+          >
+            {cloudSyncStatus === 'saving' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : saveToastMsg ? (
+              <Check className="w-3.5 h-3.5" />
+            ) : isCloudSyncedUser ? (
+              <Cloud className="w-3.5 h-3.5" />
+            ) : (
+              <Save className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {saveToastMsg
+                ? saveToastMsg
+                : cloudSyncStatus === 'saving'
+                  ? 'Запазване...'
+                  : isCloudSyncedUser
+                    ? 'Запази в профила'
+                    : 'Запази локално'}
+            </span>
+          </button>
+
           {isLayoutCustomized && (
             <button
               type="button"
