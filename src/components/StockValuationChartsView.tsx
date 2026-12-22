@@ -55,6 +55,8 @@ interface Props {
   fxMultiplier: number;
   frequency: 'annual' | 'quarterly' | 'ttm';
   currentUser?: { uid?: string; email?: string | null; displayName?: string | null } | null;
+  initialSelectedKey?: string;
+  focusModalMode?: boolean;
 }
 
 type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | '10Y' | 'Max';
@@ -621,6 +623,8 @@ export default function StockValuationChartsView({
   fxMultiplier,
   frequency,
   currentUser = null,
+  initialSelectedKey,
+  focusModalMode = false,
 }: Props) {
   const userUid = currentUser?.uid || null;
   const userEmail = (currentUser?.email || '').toLowerCase();
@@ -630,7 +634,13 @@ export default function StockValuationChartsView({
   // User-customizable workspace layout (drag & drop order, width, height, visibility, grid columns, default range/mode)
   const [layout, setLayout] = useState<ValuationLayoutState>(() => loadSavedLayout(userUid));
   const [presets, setPresets] = useState<SavedValuationPreset[]>(() => loadSavedPresets(userUid));
-  const [selectedKey, setSelectedKey] = useState<string>('pe');
+  const [selectedKey, setSelectedKey] = useState<string>(initialSelectedKey || 'pe');
+
+  useEffect(() => {
+    if (initialSelectedKey) {
+      setSelectedKey(initialSelectedKey);
+    }
+  }, [initialSelectedKey]);
   const [chartMode, setChartMode] = useState<'area' | 'bar'>(() => loadSavedLayout(userUid).defaultChartMode);
   const [groupFilter, setGroupFilter] = useState<'all' | 'multiples' | 'enterprise' | 'size' | 'yields'>('all');
   const [selectedRange, setSelectedRange] = useState<ValuationRange>(() => loadSavedLayout(userUid).defaultRange);
@@ -2601,6 +2611,15 @@ export default function StockValuationChartsView({
       </div>
     );
   };
+
+  if (focusModalMode) {
+    return (
+      <div className="space-y-4">
+        {renderSectionContent('hero')}
+        {renderSectionContent('averages')}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

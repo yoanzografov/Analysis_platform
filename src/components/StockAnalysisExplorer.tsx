@@ -244,6 +244,23 @@ export default function StockAnalysisExplorer({
   const [financialFreq, setFinancialFreq] = useState<'annual' | 'quarterly' | 'trailing'>('annual');
   const [collapsedRowKeys, setCollapsedRowKeys] = useState<Set<string>>(new Set());
   const [selectedStatementRowKey, setSelectedStatementRowKey] = useState<string | null>(null);
+  const [overviewValuationModalKey, setOverviewValuationModalKey] = useState<string | null>(null);
+  const [valuationInitialKey, setValuationInitialKey] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!overviewValuationModalKey) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOverviewValuationModalKey(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [overviewValuationModalKey]);
+
+  const openStatementMetricFromOverview = (subTab: 'income' | 'balance' | 'cashflow', rowKey: string) => {
+    setActiveTab('financials');
+    setFinancialSubTab(subTab);
+    setSelectedStatementRowKey(rowKey);
+  };
 
   const handleStatementRowClick = useCallback((e: React.MouseEvent<HTMLTableRowElement>, rowId: string) => {
     const targetEl = e.target as HTMLElement;
@@ -1576,9 +1593,14 @@ export default function StockAnalysisExplorer({
                         
                         {/* Sub-column 1 */}
                         <div className="divide-y divide-border/60 sm:border-r sm:border-border/60 sm:pr-4">
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => setOverviewValuationModalKey('market_cap')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за интерактивна графика Market Cap (Valuation Charts)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Market Cap" tooltip={lookupStatisticTooltip('Market Cap')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.overview.marketCap ? formatLargeNum(data.overview.marketCap) : '—'}
@@ -1590,9 +1612,14 @@ export default function StockAnalysisExplorer({
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => openStatementMetricFromOverview('income', 'revenue')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за историческа графика на приходите (Revenue)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Revenue (ttm)" tooltip={lookupStatisticTooltip('Revenue (ttm)')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.financials?.revenue != null ? formatLargeNum(data.financials.revenue) : '—'}
@@ -1604,9 +1631,14 @@ export default function StockAnalysisExplorer({
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => openStatementMetricFromOverview('income', 'net_income')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за историческа графика на нетната печалба (Net Income)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Net Income" tooltip={lookupStatisticTooltip('Net Income')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.financials?.netIncome != null ? formatLargeNum(data.financials.netIncome) : '—'}
@@ -1618,9 +1650,14 @@ export default function StockAnalysisExplorer({
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => openStatementMetricFromOverview('income', 'eps_diluted')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за историческа графика на EPS (Diluted)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="EPS" tooltip={lookupStatisticTooltip('EPS')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
                               {data.metrics?.epsTrailing != null ? data.metrics.epsTrailing.toFixed(2) : (data.overview.peRatio ? (activeStockPrice / data.overview.peRatio).toFixed(2) : '—')}
@@ -1632,36 +1669,56 @@ export default function StockAnalysisExplorer({
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => openStatementMetricFromOverview('income', 'shares_diluted')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за историческа графика на броя акции (Shares Out)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Shares Out" tooltip={lookupStatisticTooltip('Shares Out')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.sharesOut ? formatStatCount(data.overview.sharesOut) : '—'}
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => setOverviewValuationModalKey('pe')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за интерактивна графика P/E Ratio (Valuation Charts)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="PE Ratio" tooltip={lookupStatisticTooltip('PE Ratio')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.peRatio ? data.overview.peRatio.toFixed(2) : '—'}
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => setOverviewValuationModalKey('pe_forward')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за интерактивна графика Forward P/E (Valuation Charts)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Forward PE" tooltip={lookupStatisticTooltip('Forward PE')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.forwardPE ? data.overview.forwardPE.toFixed(2) : '—'}
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => setOverviewValuationModalKey('dividend_yield')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за интерактивна графика Dividend Yield (Valuation Charts)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Dividend" tooltip={lookupStatisticTooltip('Dividend')} />
+                              <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {data.overview.dividendYield && data.overview.dividendYield > 0
@@ -1670,8 +1727,12 @@ export default function StockAnalysisExplorer({
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => setActiveTab('dividends')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за пълна история на дивидентите"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
                               <MetricTooltipLabel label="Ex-Dividend Date" tooltip={lookupStatisticTooltip('Ex-Dividend Date')} />
                             </span>
                             <span className="font-bold text-ink tabular-nums">
@@ -1758,8 +1819,12 @@ export default function StockAnalysisExplorer({
                             </span>
                           </div>
 
-                          <div className="py-2 flex items-center justify-between">
-                            <span className="text-ink-faint">
+                          <div
+                            onClick={() => setActiveTab('forecast')}
+                            className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+                            title="Кликни за прогнозите на анализаторите (Forecast)"
+                          >
+                            <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
                               <MetricTooltipLabel label="Price Target" tooltip={lookupStatisticTooltip('Price Target')} />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
@@ -2145,6 +2210,7 @@ export default function StockAnalysisExplorer({
                             fxMultiplier={fxMultiplier}
                             frequency={financialFreq}
                             currentUser={currentUser}
+                            initialSelectedKey={valuationInitialKey}
                           />
                         ) : financialSubTab === 'overview' ? (
                           <div className="space-y-4">
@@ -3914,6 +3980,73 @@ export default function StockAnalysisExplorer({
             )}
           </div>
         </>
+      )}
+      {/* Interactive Valuation Charts Popup Modal triggered directly from Stocks Overview */}
+      {overviewValuationModalKey && data && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5"
+          onClick={() => setOverviewValuationModalKey(null)}
+        >
+          <div
+            className="w-full max-w-5xl max-h-[92vh] rounded-2xl border border-border bg-bg shadow-2xl flex flex-col overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-border bg-card shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <BarChart3 className="w-4 h-4 text-indigo-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-ink truncate">
+                    {cleanTicker} — Valuation Charts
+                  </div>
+                  <div className="text-[11px] text-ink-muted truncate">
+                    {data.companyName || stock.companyName} · {activeCurrency}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetKey = overviewValuationModalKey;
+                    setOverviewValuationModalKey(null);
+                    setValuationInitialKey(targetKey);
+                    setActiveTab('financials');
+                    setFinancialSubTab('valuation');
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Всички Valuation Charts →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOverviewValuationModalKey(null)}
+                  className="p-1.5 rounded-lg border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                  aria-label="Затвори"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5">
+              <StockValuationChartsView
+                ticker={cleanTicker}
+                companyName={data.companyName || stock.companyName}
+                ratiosTable={data.financials?.ratios}
+                annualRatiosTable={data.financials?.ratios}
+                quarterlyRatiosTable={data.financials?.quarterlyRatios}
+                currencySymbol={currencySymbol}
+                activeCurrency={activeCurrency}
+                fxMultiplier={fxMultiplier}
+                frequency="annual"
+                currentUser={currentUser}
+                initialSelectedKey={overviewValuationModalKey}
+                focusModalMode
+              />
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
