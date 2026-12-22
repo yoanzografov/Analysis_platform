@@ -48,6 +48,10 @@ const yahooTsCache = new Map<string, {
 const yahooProfileCache = new Map<string, { profile: any; summary?: any; ts: number }>();
 const quotesRamCache = new Map<string, { payload: any; ts: number }>();
 const detailsRamCache = new Map<string, { payload: any; ts: number }>();
+const chartHistoryRamCache = new Map<string, { payload: any; ts: number }>();
+const inFlightChartHistory = new Map<string, Promise<any>>();
+const inFlightDetails = new Map<string, Promise<any>>();
+const inFlightQuotes = new Map<string, Promise<any>>();
 const finnhubQuoteRamCache = new Map<string, { c: number; dp?: number; d?: number; o?: number; h?: number; l?: number; pc?: number; ts: number }>();
 const FINNHUB_API_KEY = process.env.FINNHUB_API_KEY || "d9jqo91r01qr77bnqkc0d9jqo91r01qr77bnqkcg";
 
@@ -5311,14 +5315,25 @@ ${JSON.stringify(verifiedData)}
     }
 
     const yahooSym = toYahooSymbol(ticker);
+    const chartCacheKey = `${yahooSym}:${range}:${preferRawClose ? 'raw' : 'adj'}`;
+    const chartTtlMs =
+      range === '1d' || range === '5d' || range === '7d' || range === '1w'
+        ? 30_000
+        : range === '5y' || range === '10y' || range === 'all' || range === 'max'
+          ? 15 * 60_000
+          : 5 * 60_000;
+    const forceChart = req.query.force === '1';
+    const cachedChart = chartHistoryRamCache.get(chartCacheKey);
+    if (!forceChart && cachedChart && Date.now() - cachedChart.ts < chartTtlMs) {
+      res.setHeader('Cache-Control', `public, max-age=${Math.round(chartTtlMs / 1000)}`);
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cachedChart.payload);
+    }
 
-    // Tier 1: Try yahoo-finance2 library if available
-    try {
-      const yfModule = await import('yahoo-finance2');
-      const YahooFinanceClass = (yfModule as any).default?.default || (yfModule as any).default || yfModule;
-      if (typeof YahooFinanceClass === 'function') {
-        const yf = new YahooFinanceClass({ suppressNotices: ['yahooSurvey'] });
-        const yfRes = await yf.chart(yahooSym, { period1: period1Date, interval: yahooInterval });
+    const fetchLiveChart = async () => {
+      // Tier 1: Try yahoo-finance2 library if available
+      try {
+        const yfRes = await yahooFinance.chart(yahooSym, { period1: period1Date, interval: yahooInterval });
         if (yfRes && Array.isArray(yfRes.quotes) && yfRes.quotes.length > 0) {
           const isPence = yfRes?.meta?.currency === "GBp" || yfRes?.meta?.currency === "GBX";
           const div = isPence ? 100 : 1;
@@ -5332,44 +5347,65 @@ ${JSON.stringify(verifiedData)}
             }
           }
           if (validTimestamps.length > 0) {
-            return res.json({ timestamps: validTimestamps, prices: validPrices, source: "yahoo-finance-live" });
-          }
-        }
-      }
-    } catch {}
-
-    const encodedSym = encodeURIComponent(yahooSym);
-    const chartUrls = [
-      `https://query2.finance.yahoo.com/v8/finance/chart/${encodedSym}?range=${yahooRange}&interval=${yahooInterval}`,
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSym}?range=${yahooRange}&interval=${yahooInterval}`
-    ];
-
-    for (const u of chartUrls) {
-      try {
-        const r = await fetch(u, { headers: YAHOO_HEADERS, signal: AbortSignal.timeout(4000) });
-        if (r.ok) {
-          const data = await r.json() as any;
-          const result = data?.chart?.result?.[0];
-          const timestamps = result?.timestamp;
-          const quotes = result?.indicators?.quote?.[0];
-          const prices = quotes?.close || quotes?.open || quotes?.high;
-          const isPence = result?.meta?.currency === "GBp" || result?.meta?.currency === "GBX";
-          const div = isPence ? 100 : 1;
-          if (timestamps && prices && timestamps.length > 0) {
-            const validTimestamps: number[] = [];
-            const validPrices: number[] = [];
-            for (let i = 0; i < timestamps.length; i++) {
-              if (timestamps[i] != null && prices[i] != null && !isNaN(prices[i])) {
-                validTimestamps.push(timestamps[i]);
-                validPrices.push(parseFloat((Number(prices[i]) / div).toFixed(2)));
-              }
-            }
-            if (validTimestamps.length > 0) {
-              return res.json({ timestamps: validTimestamps, prices: validPrices, source: "yahoo-finance-live" });
-            }
+            return { timestamps: validTimestamps, prices: validPrices, source: "yahoo-finance-live" };
           }
         }
       } catch {}
+
+      const encodedSym = encodeURIComponent(yahooSym);
+      const chartUrls = [
+        `https://query2.finance.yahoo.com/v8/finance/chart/${encodedSym}?range=${yahooRange}&interval=${yahooInterval}`,
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSym}?range=${yahooRange}&interval=${yahooInterval}`
+      ];
+
+      for (const u of chartUrls) {
+        try {
+          const r = await fetch(u, { headers: YAHOO_HEADERS, signal: AbortSignal.timeout(4000) });
+          if (r.ok) {
+            const data = await r.json() as any;
+            const result = data?.chart?.result?.[0];
+            const timestamps = result?.timestamp;
+            const quotes = result?.indicators?.quote?.[0];
+            const prices = quotes?.close || quotes?.open || quotes?.high;
+            const isPence = result?.meta?.currency === "GBp" || result?.meta?.currency === "GBX";
+            const div = isPence ? 100 : 1;
+            if (timestamps && prices && timestamps.length > 0) {
+              const validTimestamps: number[] = [];
+              const validPrices: number[] = [];
+              for (let i = 0; i < timestamps.length; i++) {
+                if (timestamps[i] != null && prices[i] != null && !isNaN(prices[i])) {
+                  validTimestamps.push(timestamps[i]);
+                  validPrices.push(parseFloat((Number(prices[i]) / div).toFixed(2)));
+                }
+              }
+              if (validTimestamps.length > 0) {
+                return { timestamps: validTimestamps, prices: validPrices, source: "yahoo-finance-live" };
+              }
+            }
+          }
+        } catch {}
+      }
+      return null;
+    };
+
+    let chartPromise = !forceChart ? inFlightChartHistory.get(chartCacheKey) : undefined;
+    if (!chartPromise) {
+      chartPromise = fetchLiveChart().finally(() => {
+        inFlightChartHistory.delete(chartCacheKey);
+      });
+      inFlightChartHistory.set(chartCacheKey, chartPromise);
+    }
+
+    const liveChartPayload = await chartPromise;
+    if (liveChartPayload) {
+      if (chartHistoryRamCache.size > 300) {
+        const oldestKey = chartHistoryRamCache.keys().next().value;
+        if (oldestKey) chartHistoryRamCache.delete(oldestKey);
+      }
+      chartHistoryRamCache.set(chartCacheKey, { payload: liveChartPayload, ts: Date.now() });
+      res.setHeader('Cache-Control', `public, max-age=${Math.round(chartTtlMs / 1000)}`);
+      res.setHeader('X-Cache', 'MISS');
+      return res.json(liveChartPayload);
     }
 
     // Realistic organic stock market random walk fallback (NEVER a periodic sine wave)
@@ -5575,11 +5611,30 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
 
     const forceDetails = req.query.force === '1';
     const cachedDetail = detailsRamCache.get(rawTicker);
-    if (!forceDetails && cachedDetail && Date.now() - cachedDetail.ts < 60_000) {
-      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
+    if (!forceDetails && cachedDetail && Date.now() - cachedDetail.ts < 180_000) {
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=180, stale-while-revalidate=240');
       res.setHeader('X-Cache', 'HIT');
       return res.json(cachedDetail.payload);
     }
+
+    // Coalesce concurrent requests for the exact same ticker across multiple users into 1 upstream fetch
+    if (!forceDetails && inFlightDetails.has(rawTicker)) {
+      try {
+        const sharedPayload = await inFlightDetails.get(rawTicker);
+        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=180, stale-while-revalidate=240');
+        res.setHeader('X-Cache', 'COALESCED');
+        return res.json(sharedPayload);
+      } catch {}
+    }
+
+    let resolveInFlightDetail!: (val: any) => void;
+    let rejectInFlightDetail!: (err: any) => void;
+    const detailInFlightPromise = new Promise<any>((resolve, reject) => {
+      resolveInFlightDetail = resolve;
+      rejectInFlightDetail = reject;
+    });
+    detailInFlightPromise.catch(() => {});
+    inFlightDetails.set(rawTicker, detailInFlightPromise);
 
     const parsed = parseStockExchangeAndMarket(rawTicker);
     let cleanTicker = parsed.cleanTicker;
@@ -5967,6 +6022,12 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           year: 'numeric',
           timeZone: 'UTC',
         }).format(d);
+      };
+      const BG_SHORT_MONTHS = ['Яну', 'Фев', 'Мар', 'Апр', 'Май', 'Юни', 'Юли', 'Авг', 'Сеп', 'Окт', 'Ное', 'Дек'];
+      const formatShortDateBg = (v: any): string | null => {
+        const d = toValidDate(v);
+        if (!d) return null;
+        return `${d.getUTCDate()} ${BG_SHORT_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
       };
 
       const marketState: string | null = typeof yfQuote?.marketState === 'string' ? yfQuote.marketState : null;
@@ -6624,8 +6685,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           week52High: realWeek52High ?? roundOrNull(yfQuote?.fiftyTwoWeekHigh != null ? yfQuote.fiftyTwoWeekHigh / penceDivisor : null),
           dividendYield: dividendsData.dividendYield != null && dividendsData.dividendYield > 0 ? dividendsData.dividendYield : null,
           dividendAmount: dividendsData.dividendRate != null && dividendsData.dividendRate > 0 ? parseFloat(dividendsData.dividendRate.toFixed(2)) : null,
-          exDividendDate: dividendsData.exDividendDate !== '—' ? dividendsData.exDividendDate : (formatShortDateEn(yfSD?.exDividendDate ?? yfKS?.lastDividendDate ?? yfQuote?.dividendDate) || '—'),
-          nextEarningsDate: formatShortDateEn(yfQuote?.earningsTimestampStart ?? yfQuote?.earningsTimestamp ?? tv?.earningsDate) || '—',
+          exDividendDate: dividendsData.exDividendDate !== '—' ? dividendsData.exDividendDate : (formatShortDateBg(yfSD?.exDividendDate ?? yfKS?.lastDividendDate ?? yfQuote?.dividendDate) || '—'),
+          nextEarningsDate: formatShortDateBg(yfQuote?.earningsTimestampStart ?? yfQuote?.earningsTimestamp ?? tv?.earningsDate) || '—',
           analystsRecommendation: recKey,
           priceTarget: parseFloat(Number(targetMean).toFixed(2)),
           priceTargetUpside: upsidePercent,
@@ -6815,15 +6876,19 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         }
       };
 
-      if (detailsRamCache.size > 150) {
+      if (detailsRamCache.size > 250) {
         const oldestKey = detailsRamCache.keys().next().value;
         if (oldestKey) detailsRamCache.delete(oldestKey);
       }
       detailsRamCache.set(rawTicker, { payload: data, ts: Date.now() });
-      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
+      inFlightDetails.delete(rawTicker);
+      resolveInFlightDetail(data);
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=180, stale-while-revalidate=240');
       res.setHeader('X-Cache', 'MISS');
       return res.json(data);
     } catch (err: any) {
+      inFlightDetails.delete(rawTicker);
+      rejectInFlightDetail(err);
       console.error("Serverless stock-analysis-details error:", err?.message);
       return res.status(500).json({ error: "Failed to fetch stock analysis details" });
     }
@@ -6846,6 +6911,22 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       res.setHeader("X-Cache", "HIT");
       return res.json(cachedQuotes.payload);
     }
+    if (!forceQuotes && inFlightQuotes.has(quotesCacheKey)) {
+      try {
+        const sharedQuotes = await inFlightQuotes.get(quotesCacheKey);
+        res.setHeader("Cache-Control", "public, max-age=30, s-maxage=45, stale-while-revalidate=60");
+        res.setHeader("X-Cache", "COALESCED");
+        return res.json(sharedQuotes);
+      } catch {}
+    }
+    let resolveInFlightQuotes!: (val: any) => void;
+    let rejectInFlightQuotes!: (err: any) => void;
+    const quotesInFlightPromise = new Promise<any>((resolve, reject) => {
+      resolveInFlightQuotes = resolve;
+      rejectInFlightQuotes = reject;
+    });
+    quotesInFlightPromise.catch(() => {});
+    inFlightQuotes.set(quotesCacheKey, quotesInFlightPromise);
 
     // Build bidirectional symbol map
     const originalToYahoo: Record<string, string> = {};
@@ -7001,16 +7082,22 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       verifiedCount,
       fetchedAt: new Date().toISOString()
     };
-    if (quotesRamCache.size > 60) {
+    if (quotesRamCache.size > 120) {
       const oldestKey = quotesRamCache.keys().next().value;
       if (oldestKey) quotesRamCache.delete(oldestKey);
     }
     quotesRamCache.set(quotesCacheKey, { payload: responsePayload, ts: Date.now() });
+    inFlightQuotes.delete(quotesCacheKey);
+    resolveInFlightQuotes(responsePayload);
     res.setHeader("Cache-Control", "public, max-age=30, s-maxage=45, stale-while-revalidate=60");
     res.setHeader("X-Cache", "MISS");
     return res.json(responsePayload);
 
   } catch (err: any) {
+    // Clean up any pending in-flight quote promise on error
+    for (const [k] of inFlightQuotes) {
+      inFlightQuotes.delete(k);
+    }
     console.error("API handler error:", err.message);
     return res.status(500).json({ error: err.message });
   }

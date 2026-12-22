@@ -1,9 +1,254 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: portfolio
+// Document ID: 'user_' + request.auth.uid (strictly private per authenticated user)
+// Access Pattern:
+//   - get: authenticated owner only (onSnapshot on portfolio/user_{uid})
+//   - list: denied (users never enumerate other portfolios)
+//   - create: authenticated owner only (initial user doc or partial merge bootstrap)
+//   - update: authenticated owner only (partial setDoc(..., { merge: true }) updates)
+//   - delete: denied (users never delete their root portfolio document)
+// Fields (all optional on partial merge writes, validated whenever present):
+//   - stocks: list (max 1000 items) - tracked stocks & overrides
+//   - indices: list (max 200 items) - tracked market indices
+//   - alerts: list (max 500 items) - price alerts
+//   - positions: list (max 1000 items) - portfolio holdings
+//   - transactions: list (max 5000 items) - buy/sell transaction history
+//   - dividends: list (max 5000 items) - dividend history
+//   - cashBalance: number (-1e12 to 1e12) - brokerage cash balance
+//   - baseCurrency: string (enum: 'EUR', 'USD', 'BGN', 'GBP', 'CNY') - base display currency
+//   - deletedStockTickers: list (max 1000 items) - tickers hidden/deleted by user
+//   - settings: map (optional keys: buyThreshold, sellThreshold, buySellThreshold, signalThreshold; numbers 0..1000)
+//   - valuationChartsLayout: map (strict layout schema for StockValuationChartsView)
+//   - valuationChartsPresets: list (max 10 items) - saved chart layout presets
+//   - valuationChartsUpdatedAt: string (ISO 8601 date string, max 64 chars)
+//   - updatedAt: timestamp | number | string (max 64 chars) - legacy compatibility field
+//
+// Collection: user_checklists
+// Document ID: 'user_' + request.auth.uid (strictly private per authenticated user)
+// Access Pattern:
+//   - get: authenticated owner only (onSnapshot on user_checklists/user_{uid})
+//   - list: denied (users never enumerate other checklists)
+//   - create: authenticated owner only (setDoc(..., { merge: true }))
+//   - update: authenticated owner only (setDoc(..., { merge: true }) and updateDoc(..., { [ticker]: deleteField() }))
+//   - delete: denied (users remove individual tickers via deleteField())
+// Fields:
+//   - Dynamic top-level keys keyed by uppercase stock ticker (e.g. 'AAPL', 'SAP.DE', 'NVDA'),
+//     capped at 500 keys total per user document.
+//
+// All other collections, documents, and subcollections are denied by default.
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user matches a raw userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user owns a 'user_{uid}' document
+    function isUserPrefixedOwner(docId) {
+      return isAuthenticated() && docId == 'user_' + request.auth.uid;
+    }
+
+    // Verify uid field (if present) matches the authenticated user on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Verify uid field (if present) is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    // Validate that a map contains only the allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that a value is a list within the maximum size limit
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    // Validate an optional list field on a map
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || isValidList(data[field], maxSize);
+    }
+
+    // Validate an optional numeric field within [minVal, maxVal]
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (
+        data[field] is number &&
+        data[field] >= minVal &&
+        data[field] <= maxVal
+      );
+    }
+
+    // Validate ISO 8601 date string format with bounded length
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 19 &&
+        dateStr.size() <= 64 &&
+        dateStr.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$');
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function portfolioAllowedFields() {
+      return [
+        'stocks',
+        'indices',
+        'alerts',
+        'positions',
+        'transactions',
+        'dividends',
+        'cashBalance',
+        'baseCurrency',
+        'deletedStockTickers',
+        'settings',
+        'valuationChartsLayout',
+        'valuationChartsPresets',
+        'valuationChartsUpdatedAt',
+        'updatedAt'
+      ];
+    }
+
+    function isValidPortfolioSettings(settings) {
+      return settings is map &&
+        settings.keys().hasOnly([
+          'buyThreshold',
+          'sellThreshold',
+          'buySellThreshold',
+          'signalThreshold'
+        ]) &&
+        isValidOptionalNumber(settings, 'buyThreshold', 0, 1000) &&
+        isValidOptionalNumber(settings, 'sellThreshold', 0, 1000) &&
+        isValidOptionalNumber(settings, 'buySellThreshold', 0, 1000) &&
+        isValidOptionalNumber(settings, 'signalThreshold', 0, 1000);
+    }
+
+    function isValidValuationChartsLayout(layout) {
+      return layout is map &&
+        layout.keys().hasOnly([
+          'sectionOrder',
+          'hiddenSections',
+          'snapshotOrder',
+          'cardOrder',
+          'hiddenCards',
+          'wideCards',
+          'cardHeights',
+          'gridCols',
+          'heroHeight',
+          'defaultRange',
+          'defaultChartMode'
+        ]) &&
+        isValidOptionalList(layout, 'sectionOrder', 10) &&
+        isValidOptionalList(layout, 'hiddenSections', 10) &&
+        isValidOptionalList(layout, 'snapshotOrder', 30) &&
+        isValidOptionalList(layout, 'cardOrder', 50) &&
+        isValidOptionalList(layout, 'hiddenCards', 50) &&
+        isValidOptionalList(layout, 'wideCards', 50) &&
+        (!('cardHeights' in layout) || (layout.cardHeights is map && layout.cardHeights.keys().size() <= 50)) &&
+        (!('gridCols' in layout) || (layout.gridCols is number && layout.gridCols in [1, 2, 3])) &&
+        isValidOptionalNumber(layout, 'heroHeight', 100, 2000) &&
+        (!('defaultRange' in layout) || (
+          layout.defaultRange is string &&
+          layout.defaultRange in ['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y', '5Y', '10Y', 'Max']
+        )) &&
+        (!('defaultChartMode' in layout) || (
+          layout.defaultChartMode is string &&
+          layout.defaultChartMode in ['area', 'bar']
+        ));
+    }
+
+    function isValidPortfolioDocument(data) {
+      return data is map &&
+        isValidOptionalList(data, 'stocks', 1000) &&
+        isValidOptionalList(data, 'indices', 200) &&
+        isValidOptionalList(data, 'alerts', 500) &&
+        isValidOptionalList(data, 'positions', 1000) &&
+        isValidOptionalList(data, 'transactions', 5000) &&
+        isValidOptionalList(data, 'dividends', 5000) &&
+        isValidOptionalNumber(data, 'cashBalance', -1000000000000, 1000000000000) &&
+        (!('baseCurrency' in data) || (
+          data.baseCurrency is string &&
+          data.baseCurrency in ['EUR', 'USD', 'BGN', 'GBP', 'CNY']
+        )) &&
+        isValidOptionalList(data, 'deletedStockTickers', 1000) &&
+        (!('settings' in data) || isValidPortfolioSettings(data.settings)) &&
+        (!('valuationChartsLayout' in data) || isValidValuationChartsLayout(data.valuationChartsLayout)) &&
+        isValidOptionalList(data, 'valuationChartsPresets', 10) &&
+        (!('valuationChartsUpdatedAt' in data) || isValidDateString(data.valuationChartsUpdatedAt)) &&
+        (!('updatedAt' in data) || (
+          data.updatedAt is timestamp ||
+          data.updatedAt is number ||
+          (data.updatedAt is string && data.updatedAt.size() <= 64)
+        ));
+    }
+
+    function isValidChecklistDocument(data) {
+      return data is map &&
+        data.keys().size() <= 500 &&
+        !data.keys().hasAny(['role', 'isAdmin', 'admin', 'permissions']);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Private per-user portfolio document: portfolio/user_{uid}
+    match /portfolio/{docId} {
+      allow get: if isUserPrefixedOwner(docId);
+      allow list: if false;
+      allow create: if isUserPrefixedOwner(docId) &&
+        uidUnchanged() &&
+        request.resource.data.keys().size() > 0 &&
+        hasOnlyAllowedFields(request.resource.data, portfolioAllowedFields()) &&
+        isValidPortfolioDocument(request.resource.data);
+      allow update: if isUserPrefixedOwner(docId) &&
+        uidNotModified() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(portfolioAllowedFields()) &&
+        isValidPortfolioDocument(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Private per-user stock checklists document: user_checklists/user_{uid}
+    match /user_checklists/{docId} {
+      allow get: if isUserPrefixedOwner(docId);
+      allow list: if false;
+      allow create: if isUserPrefixedOwner(docId) &&
+        uidUnchanged() &&
+        isValidChecklistDocument(request.resource.data);
+      allow update: if isUserPrefixedOwner(docId) &&
+        uidNotModified() &&
+        isValidChecklistDocument(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Explicit default deny-all rule for all other collections and subcollections
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }
