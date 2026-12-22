@@ -35,6 +35,8 @@ import {
   Save,
   Bookmark,
   Trash2,
+  Plus,
+  X,
 } from 'lucide-react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -155,7 +157,7 @@ const DEFAULT_SNAPSHOT_ORDER: string[] = ['pe', 'ev_ebitda', 'pfcf', 'ps', 'ev_s
 const DEFAULT_CARD_ORDER: string[] = VALUATION_METRICS.map(m => m.key);
 const VALID_RANGES_SET = new Set<string>(VALUATION_RANGES);
 const SECTION_LABELS: Record<ValuationSectionId, string> = {
-  snapshot: 'Бърз преглед (6 карти)',
+  snapshot: 'Бърз преглед (горни карти)',
   hero: 'Главна графика',
   averages: 'Средни стойности по периоди',
   grid: 'Мрежа с всички графики',
@@ -210,12 +212,10 @@ function sanitizeLayout(raw: unknown): ValuationLayoutState {
     : [];
 
   const validCards = new Set(DEFAULT_CARD_ORDER);
-  const savedSnapshotOrder: string[] = Array.isArray(parsed.snapshotOrder)
-    ? parsed.snapshotOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
+  const rawSnapshotOrder: string[] = Array.isArray(parsed.snapshotOrder)
+    ? Array.from(new Set(parsed.snapshotOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))))
     : [];
-  for (const k of DEFAULT_SNAPSHOT_ORDER) {
-    if (!savedSnapshotOrder.includes(k)) savedSnapshotOrder.push(k);
-  }
+  const savedSnapshotOrder = rawSnapshotOrder.length > 0 ? rawSnapshotOrder.slice(0, 8) : [...DEFAULT_SNAPSHOT_ORDER];
 
   const savedCardOrder: string[] = Array.isArray(parsed.cardOrder)
     ? parsed.cardOrder.filter((k: unknown): k is string => typeof k === 'string' && validCards.has(k))
@@ -251,7 +251,7 @@ function sanitizeLayout(raw: unknown): ValuationLayoutState {
   return {
     sectionOrder: savedSecOrder,
     hiddenSections: savedHiddenSections,
-    snapshotOrder: savedSnapshotOrder.slice(0, 6),
+    snapshotOrder: savedSnapshotOrder,
     cardOrder: savedCardOrder,
     hiddenCards: savedHiddenCards,
     wideCards: savedWideCards,
@@ -641,6 +641,7 @@ export default function StockValuationChartsView({
   const [isCustomizeMode, setIsCustomizeMode] = useState(false);
   const [isWindowsMenuOpen, setIsWindowsMenuOpen] = useState(false);
   const [isPresetsMenuOpen, setIsPresetsMenuOpen] = useState(false);
+  const [isAddSnapshotOpen, setIsAddSnapshotOpen] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [saveToastMsg, setSaveToastMsg] = useState<string | null>(null);
@@ -654,6 +655,7 @@ export default function StockValuationChartsView({
   const [overSectionId, setOverSectionId] = useState<ValuationSectionId | null>(null);
   const windowsMenuRef = useRef<HTMLDivElement>(null);
   const presetsMenuRef = useRef<HTMLDivElement>(null);
+  const addSnapshotRef = useRef<HTMLDivElement>(null);
   const isCloudHydratedRef = useRef(false);
   const lastSyncedCloudPayloadRef = useRef<string | null>(null);
 
@@ -829,7 +831,7 @@ export default function StockValuationChartsView({
   };
 
   useEffect(() => {
-    if (!isWindowsMenuOpen && !isPresetsMenuOpen) return;
+    if (!isWindowsMenuOpen && !isPresetsMenuOpen && !isAddSnapshotOpen) return;
     const onOutside = (e: MouseEvent) => {
       if (isWindowsMenuOpen && windowsMenuRef.current && !windowsMenuRef.current.contains(e.target as Node)) {
         setIsWindowsMenuOpen(false);
@@ -837,10 +839,13 @@ export default function StockValuationChartsView({
       if (isPresetsMenuOpen && presetsMenuRef.current && !presetsMenuRef.current.contains(e.target as Node)) {
         setIsPresetsMenuOpen(false);
       }
+      if (isAddSnapshotOpen && addSnapshotRef.current && !addSnapshotRef.current.contains(e.target as Node)) {
+        setIsAddSnapshotOpen(false);
+      }
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [isWindowsMenuOpen, isPresetsMenuOpen]);
+  }, [isWindowsMenuOpen, isPresetsMenuOpen, isAddSnapshotOpen]);
 
   const isLayoutCustomized = useMemo(() => {
     return (
@@ -853,10 +858,34 @@ export default function StockValuationChartsView({
       layout.wideCards.length > 0 ||
       Object.keys(layout.cardHeights).length > 0 ||
       layout.sectionOrder.some((s, i) => s !== DEFAULT_SECTION_ORDER[i]) ||
+      layout.snapshotOrder.length !== DEFAULT_SNAPSHOT_ORDER.length ||
       layout.snapshotOrder.some((k, i) => k !== DEFAULT_SNAPSHOT_ORDER[i]) ||
       layout.cardOrder.some((k, i) => k !== DEFAULT_CARD_ORDER[i])
     );
   }, [layout]);
+
+  const toggleSnapshotMetric = (metricKey: string) => {
+    setLayout(prev => {
+      const exists = prev.snapshotOrder.includes(metricKey);
+      if (exists) {
+        if (prev.snapshotOrder.length <= 1) return prev; // Keep at least 1 card
+        return { ...prev, snapshotOrder: prev.snapshotOrder.filter(k => k !== metricKey) };
+      }
+      if (prev.snapshotOrder.length >= 8) return prev; // Max 8 snapshot cards
+      return { ...prev, snapshotOrder: [...prev.snapshotOrder, metricKey] };
+    });
+  };
+
+  const moveSnapshotBy = (metricKey: string, delta: -1 | 1) => {
+    setLayout(prev => {
+      const idx = prev.snapshotOrder.indexOf(metricKey);
+      const target = idx + delta;
+      if (idx === -1 || target < 0 || target >= prev.snapshotOrder.length) return prev;
+      const next = [...prev.snapshotOrder];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, snapshotOrder: next };
+    });
+  };
 
   const resetLayout = () => {
     const def = createDefaultLayout();
@@ -1505,16 +1534,32 @@ export default function StockValuationChartsView({
   const renderSectionContent = (secId: ValuationSectionId) => {
     if (secId === 'snapshot') {
       if (summaryHighlights.length === 0) return null;
+      const snapshotSet = new Set(layout.snapshotOrder);
+      const addableSnapshotSeries = orderedComputedSeries.filter(s => !snapshotSet.has(s.spec.key));
+      const showAddSlot = addableSnapshotSeries.length > 0 && layout.snapshotOrder.length < 8;
+      const totalSlots = summaryHighlights.length + (showAddSlot && (isCustomizeMode || layout.snapshotOrder.length < 6) ? 1 : 0);
+      const snapColsClass =
+        totalSlots <= 2
+          ? 'grid-cols-2'
+          : totalSlots === 3
+            ? 'grid-cols-2 sm:grid-cols-3'
+            : totalSlots === 4
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : totalSlots === 5
+                ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+                : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
+
       return (
-        <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 ${isCustomizeMode ? 'p-2.5 rounded-b-xl border border-t-0 border-border/70 bg-bg/30' : ''}`}>
-          {summaryHighlights.map(item => {
+        <div className={`grid ${snapColsClass} gap-2.5 ${isCustomizeMode ? 'p-2.5 rounded-b-xl border border-t-0 border-border/70 bg-bg/30' : ''}`}>
+          {summaryHighlights.map((item, snapIdx) => {
             const isSelected = activeSeries.spec.key === item.spec.key;
             const isSnapDragging = dragSnapshotKey === item.spec.key;
             const isSnapTarget = overSnapshotKey === item.spec.key && dragSnapshotKey !== null && dragSnapshotKey !== item.spec.key;
             return (
-              <button
+              <div
                 key={item.spec.key}
-                type="button"
+                role="button"
+                tabIndex={0}
                 draggable
                 onDragStart={e => {
                   e.stopPropagation();
@@ -1555,7 +1600,13 @@ export default function StockValuationChartsView({
                   setOverSnapshotKey(null);
                 }}
                 onClick={() => setSelectedKey(item.spec.key)}
-                className={`text-left p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedKey(item.spec.key);
+                  }
+                }}
+                className={`group relative text-left p-3 rounded-xl border transition-all cursor-pointer select-none ${
                   isSnapDragging
                     ? 'opacity-45 scale-[0.98] border-indigo-500'
                     : isSnapTarget
@@ -1571,10 +1622,55 @@ export default function StockValuationChartsView({
                     <GripVertical className="w-3 h-3 text-ink-faint/70 shrink-0 cursor-grab" />
                     <span className="text-[11px] font-bold text-ink-muted truncate">{item.spec.label}</span>
                   </span>
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: item.spec.color }}
-                  />
+                  <div className="flex items-center gap-1 shrink-0">
+                    {isCustomizeMode && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={snapIdx === 0}
+                          onClick={e => {
+                            e.stopPropagation();
+                            moveSnapshotBy(item.spec.key, -1);
+                          }}
+                          className="p-0.5 rounded bg-bg/80 border border-border/70 text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
+                          title="Премести наляво"
+                        >
+                          <ChevronLeft className="w-2.5 h-2.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={snapIdx === summaryHighlights.length - 1}
+                          onClick={e => {
+                            e.stopPropagation();
+                            moveSnapshotBy(item.spec.key, 1);
+                          }}
+                          className="p-0.5 rounded bg-bg/80 border border-border/70 text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
+                          title="Премести надясно"
+                        >
+                          <ChevronRight className="w-2.5 h-2.5" />
+                        </button>
+                      </>
+                    )}
+                    {summaryHighlights.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          toggleSnapshotMetric(item.spec.key);
+                        }}
+                        className={`p-0.5 rounded text-ink-faint hover:text-rose-400 hover:bg-rose-500/15 transition-opacity cursor-pointer ${
+                          isCustomizeMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        }`}
+                        title="Премахни от горната лента"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: item.spec.color }}
+                    />
+                  </div>
                 </div>
                 <div className="mt-1 text-base font-black font-mono text-ink">
                   {formatMetricValue(item.latest, item.spec.kind, currencySymbol)}
@@ -1595,9 +1691,52 @@ export default function StockValuationChartsView({
                     </span>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
+
+          {showAddSlot && (isCustomizeMode || layout.snapshotOrder.length < 6) && (
+            <div ref={addSnapshotRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsAddSnapshotOpen(prev => !prev)}
+                className="w-full h-full min-h-[82px] p-3 rounded-xl border border-dashed border-indigo-500/45 bg-indigo-500/5 hover:bg-indigo-500/10 hover:border-indigo-400 text-indigo-400 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer"
+                title="Добави нов показател в горната лента"
+              >
+                <Plus className="w-4 h-4" />
+                <span className="text-[11px] font-bold">Добави карта</span>
+              </button>
+
+              {isAddSnapshotOpen && (
+                <div className="absolute right-0 top-full mt-1.5 z-50 w-64 rounded-xl border border-border bg-card shadow-2xl p-2.5 space-y-1.5">
+                  <div className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted px-1">
+                    Избери показател ({layout.snapshotOrder.length}/8)
+                  </div>
+                  <div className="max-h-56 overflow-y-auto space-y-1">
+                    {addableSnapshotSeries.map(s => (
+                      <button
+                        key={s.spec.key}
+                        type="button"
+                        onClick={() => {
+                          toggleSnapshotMetric(s.spec.key);
+                          if (layout.snapshotOrder.length + 1 >= 8) setIsAddSnapshotOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-border/60 bg-bg hover:border-indigo-500/50 hover:bg-card-hover text-xs font-bold text-ink transition-colors cursor-pointer"
+                      >
+                        <span className="flex items-center gap-1.5 truncate">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.spec.color }} />
+                          <span className="truncate">{s.spec.label}</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-ink-muted shrink-0">
+                          {formatMetricValue(s.latest, s.spec.kind, currencySymbol)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       );
     }
@@ -2555,6 +2694,46 @@ export default function StockValuationChartsView({
                           ) : (
                             <EyeOff className="w-3.5 h-3.5 text-ink-faint shrink-0" />
                           )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-border/60 pt-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
+                      Горни карти ({layout.snapshotOrder.length}/8)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLayout(prev => ({ ...prev, snapshotOrder: [...DEFAULT_SNAPSHOT_ORDER] }))}
+                      className="text-[10.5px] font-bold text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      По подразбиране
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 max-h-40 overflow-y-auto pr-0.5">
+                    {orderedComputedSeries.map(s => {
+                      const inTop = layout.snapshotOrder.includes(s.spec.key);
+                      const disabledAdd = !inTop && layout.snapshotOrder.length >= 8;
+                      return (
+                        <button
+                          key={`snap_${s.spec.key}`}
+                          type="button"
+                          disabled={disabledAdd}
+                          onClick={() => toggleSnapshotMetric(s.spec.key)}
+                          className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 ${
+                            inTop
+                              ? 'bg-indigo-500/10 border-indigo-500/40 text-ink'
+                              : 'bg-bg/40 border-border/50 text-ink-faint hover:text-ink'
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5 truncate">
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.spec.color }} />
+                            <span className="truncate">{s.spec.label}</span>
+                          </span>
+                          {inTop && <Check className="w-3 h-3 text-indigo-400 shrink-0" />}
                         </button>
                       );
                     })}
