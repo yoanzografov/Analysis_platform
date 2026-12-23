@@ -312,6 +312,20 @@ export default function StockAnalysisExplorer({
   const [pinnedMetricRow, setPinnedMetricRow] = useState<FinancialStatementRow | null>(null);
   const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
   const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!pinnedMetricRow && !hoveredMetricRow) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPinnedMetricRow(null);
+        setHoveredMetricRow(null);
+        setSelectedBarIndex(null);
+        setHoverPos(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pinnedMetricRow, hoveredMetricRow]);
   const [data, setData] = useState<StockAnalysisData | null>(() => {
     const clean = getCleanTicker(stock.ticker);
     const cached = clientAnalysisCache.get(clean);

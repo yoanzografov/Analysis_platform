@@ -666,6 +666,8 @@ export default function StockValuationChartsView({
   const windowsMenuRef = useRef<HTMLDivElement>(null);
   const presetsMenuRef = useRef<HTMLDivElement>(null);
   const addSnapshotRef = useRef<HTMLDivElement>(null);
+  const preCustomizeLayoutRef = useRef<ValuationLayoutState | null>(null);
+  const preWindowsMenuLayoutRef = useRef<ValuationLayoutState | null>(null);
   const isCloudHydratedRef = useRef(false);
   const lastSyncedCloudPayloadRef = useRef<string | null>(null);
 
@@ -748,9 +750,9 @@ export default function StockValuationChartsView({
     } catch {}
   }, [layout, presets, userUid]);
 
-  // Debounced auto-save to Firebase Firestore for registered users
+  // Debounced auto-save to Firebase Firestore for registered users (paused during Customize Mode until Enter/Confirm)
   useEffect(() => {
-    if (!isCloudSyncedUser || !userUid || !isCloudHydratedRef.current) return;
+    if (!isCloudSyncedUser || !userUid || !isCloudHydratedRef.current || isCustomizeMode) return;
     const serialized = JSON.stringify({ layout, presets });
     if (lastSyncedCloudPayloadRef.current === serialized) return;
 
@@ -777,7 +779,7 @@ export default function StockValuationChartsView({
     }, 450);
 
     return () => clearTimeout(timer);
-  }, [layout, presets, isCloudSyncedUser, userUid]);
+  }, [layout, presets, isCloudSyncedUser, userUid, isCustomizeMode]);
 
   const handleManualSaveLayout = async () => {
     try {
@@ -840,10 +842,110 @@ export default function StockValuationChartsView({
     setPresets(prev => prev.filter(p => p.id !== id));
   };
 
+  const openCustomizeMode = () => {
+    preCustomizeLayoutRef.current = sanitizeLayout(layout);
+    setIsCustomizeMode(true);
+  };
+
+  const confirmCustomizeMode = () => {
+    preCustomizeLayoutRef.current = null;
+    setIsCustomizeMode(false);
+    void handleManualSaveLayout();
+  };
+
+  const cancelCustomizeMode = () => {
+    const prev = preCustomizeLayoutRef.current;
+    if (prev) {
+      setLayout(prev);
+      setSelectedRange(prev.defaultRange);
+      setChartMode(prev.defaultChartMode);
+    }
+    preCustomizeLayoutRef.current = null;
+    setIsCustomizeMode(false);
+    setSaveToastMsg('Промените са отказани');
+    setTimeout(() => setSaveToastMsg(null), 2000);
+  };
+
+  const toggleWindowsMenu = () => {
+    if (!isWindowsMenuOpen) {
+      preWindowsMenuLayoutRef.current = sanitizeLayout(layout);
+      setIsWindowsMenuOpen(true);
+    } else {
+      preWindowsMenuLayoutRef.current = null;
+      setIsWindowsMenuOpen(false);
+    }
+  };
+
+  const confirmWindowsMenu = () => {
+    preWindowsMenuLayoutRef.current = null;
+    setIsWindowsMenuOpen(false);
+  };
+
+  const cancelWindowsMenu = () => {
+    const prev = preWindowsMenuLayoutRef.current;
+    if (prev) {
+      setLayout(prev);
+    }
+    preWindowsMenuLayoutRef.current = null;
+    setIsWindowsMenuOpen(false);
+    setSaveToastMsg('Промените са отказани');
+    setTimeout(() => setSaveToastMsg(null), 1800);
+  };
+
+  useEffect(() => {
+    if (focusModalMode) return;
+    if (!isCustomizeMode && !isWindowsMenuOpen && !isPresetsMenuOpen && !isAddSnapshotOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTextField = Boolean(
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      );
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isPresetsMenuOpen) {
+          setNewPresetName('');
+          setIsPresetsMenuOpen(false);
+          return;
+        }
+        if (isAddSnapshotOpen) {
+          setIsAddSnapshotOpen(false);
+          return;
+        }
+        if (isWindowsMenuOpen) {
+          cancelWindowsMenu();
+          return;
+        }
+        if (isCustomizeMode) {
+          cancelCustomizeMode();
+        }
+        return;
+      }
+
+      if (e.key === 'Enter' && !isTextField) {
+        if (isWindowsMenuOpen) {
+          e.preventDefault();
+          confirmWindowsMenu();
+          return;
+        }
+        if (isCustomizeMode && !isPresetsMenuOpen && !isAddSnapshotOpen) {
+          e.preventDefault();
+          confirmCustomizeMode();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusModalMode, isCustomizeMode, isWindowsMenuOpen, isPresetsMenuOpen, isAddSnapshotOpen, layout, presets, isCloudSyncedUser, userUid]);
+
   useEffect(() => {
     if (!isWindowsMenuOpen && !isPresetsMenuOpen && !isAddSnapshotOpen) return;
     const onOutside = (e: MouseEvent) => {
       if (isWindowsMenuOpen && windowsMenuRef.current && !windowsMenuRef.current.contains(e.target as Node)) {
+        preWindowsMenuLayoutRef.current = null;
         setIsWindowsMenuOpen(false);
       }
       if (isPresetsMenuOpen && presetsMenuRef.current && !presetsMenuRef.current.contains(e.target as Node)) {
@@ -2639,18 +2741,39 @@ export default function StockValuationChartsView({
       {/* Compact Workspace Customization Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/70 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsCustomizeMode(prev => !prev)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-              isCustomizeMode
-                ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
-                : 'bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>{isCustomizeMode ? 'Готово с подредбата' : 'Подреди прозорците'}</span>
-          </button>
+          {!isCustomizeMode ? (
+            <button
+              type="button"
+              onClick={openCustomizeMode}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Подреди прозорците</span>
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={confirmCustomizeMode}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 shadow-2xs"
+                title="Потвърди и запази подредбата (Enter)"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Потвърди</span>
+                <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-white/15 text-[9.5px] font-mono font-semibold">Enter</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={cancelCustomizeMode}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer bg-bg hover:bg-rose-500/10 text-ink-muted hover:text-rose-400 border-border/80 hover:border-rose-500/40"
+                title="Откажи промените и върни предишната подредба (Esc)"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Откажи</span>
+                <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-card-hover text-[9.5px] font-mono font-semibold">Esc</kbd>
+              </button>
+            </div>
+          )}
 
           {/* Grid columns switcher */}
           <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold">
@@ -2676,7 +2799,7 @@ export default function StockValuationChartsView({
           <div ref={windowsMenuRef} className="relative">
             <button
               type="button"
-              onClick={() => setIsWindowsMenuOpen(prev => !prev)}
+              onClick={toggleWindowsMenu}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
                 isWindowsMenuOpen || layout.hiddenCards.length > 0 || layout.hiddenSections.length > 0
                   ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/40'
@@ -2811,6 +2934,26 @@ export default function StockValuationChartsView({
                     })}
                   </div>
                 </div>
+
+                <div className="border-t border-border/60 pt-2 flex items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={cancelWindowsMenu}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border/80 bg-bg hover:bg-rose-500/10 text-[11px] font-bold text-ink-muted hover:text-rose-400 cursor-pointer"
+                  >
+                    <span>Откажи</span>
+                    <kbd className="text-[9.5px] font-mono opacity-75">Esc</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmWindowsMenu}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>Потвърди</span>
+                    <kbd className="text-[9.5px] font-mono opacity-85">Enter</kbd>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -2842,10 +2985,19 @@ export default function StockValuationChartsView({
                       value={newPresetName}
                       onChange={e => setNewPresetName(e.target.value)}
                       onKeyDown={e => {
-                        if (e.key === 'Enter') handleSaveNewPreset();
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSaveNewPreset();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setNewPresetName('');
+                          setIsPresetsMenuOpen(false);
+                        }
                       }}
                       placeholder="Напр. Моят основен, EV/EBITDA..."
                       maxLength={40}
+                      autoFocus
                       className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-border bg-bg text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500"
                     />
                     <button
