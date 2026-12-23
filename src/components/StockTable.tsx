@@ -15,6 +15,7 @@ import StockAnalysisExplorer from './StockAnalysisExplorer';
 import { getSectorForStock, formatDividend } from '../utils/sectorHelper';
 import { calculateBuySellStatus, calculateSignalStatus, calculateDifference } from '../utils/stockCalculations';
 import { DisplayCurrency, FxRates, getStockNativeCurrency, getCurrencySymbol, convertCurrency, formatCurrencyMarketCap, getCachedFxRates } from '../utils/currencyConverter';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   stocks: Stock[];
@@ -266,6 +267,7 @@ export default function StockTable({
   displayCurrency = 'AUTO',
   fxRates
 }: Props) {
+  const { locale, tx } = useLanguage();
   // Active live FX rates
   const activeFxRates: FxRates = useMemo(() => {
     if (fxRates) return fxRates;
@@ -742,17 +744,17 @@ export default function StockTable({
    const sym = clean.toLowerCase();
    const chartSym = clean.toUpperCase();
    return [
-     { id: 'overview',   label: 'Overview',   url: `https://stockanalysis.com/stocks/${sym}/`,            icon: LayoutDashboard, desc: 'Общ преглед, коефициенти и ключова статистика' },
-     { id: 'financials', label: 'Financials', url: `https://stockanalysis.com/stocks/${sym}/financials/`,  icon: DollarSign,     desc: 'Финансови отчети, баланс и парични потоци' },
-     { id: 'forecast',   label: 'Forecast',   url: `https://stockanalysis.com/stocks/${sym}/forecast/`,    icon: Target,         desc: 'Прогнози и ценови таргети от Уолстрийт' },
-     { id: 'statistics', label: 'Statistics', url: `https://stockanalysis.com/stocks/${sym}/statistics/`,  icon: BarChart2,      desc: 'Подробни пазарни мултипликатори и маржове' },
-     { id: 'metrics',    label: 'Metrics',    url: `https://stockanalysis.com/stocks/${sym}/metrics/`,     icon: Activity,       desc: 'Ключови финансови показатели за ефективност' },
-     { id: 'dividends',  label: 'Dividends',  url: `https://stockanalysis.com/stocks/${sym}/dividend/`,    icon: Coins,          desc: 'Дивидентна история, доходност и дати' },
-     { id: 'history',    label: 'History',    url: `https://stockanalysis.com/stocks/${sym}/history/`,     icon: History,        desc: 'Исторически цени, обеми и корекции' },
-     { id: 'profile',    label: 'Profile',    url: `https://stockanalysis.com/stocks/${sym}/company/`,     icon: Building2,      desc: 'Бизнес модел, сектор, служители и борд' },
-     { id: 'chart',      label: 'Chart',      url: `https://stockanalysis.com/chart/${chartSym}/`,         icon: LineChart,      desc: 'Пълна интерактивна техническа графика' },
+     { id: 'overview',   label: 'Overview',   url: `https://stockanalysis.com/stocks/${sym}/`,            icon: LayoutDashboard, desc: tx('Общ преглед, коефициенти и ключова статистика', 'Overview, multiples, and key statistics') },
+     { id: 'financials', label: 'Financials', url: `https://stockanalysis.com/stocks/${sym}/financials/`,  icon: DollarSign,     desc: tx('Финансови отчети, баланс и парични потоци', 'Income statement, balance sheet, and cash flows') },
+     { id: 'forecast',   label: 'Forecast',   url: `https://stockanalysis.com/stocks/${sym}/forecast/`,    icon: Target,         desc: tx('Прогнози и ценови таргети от Уолстрийт', 'Wall Street price targets and estimates') },
+     { id: 'statistics', label: 'Statistics', url: `https://stockanalysis.com/stocks/${sym}/statistics/`,  icon: BarChart2,      desc: tx('Подробни пазарни мултипликатори и маржове', 'Detailed valuation ratios and margins') },
+     { id: 'metrics',    label: 'Metrics',    url: `https://stockanalysis.com/stocks/${sym}/metrics/`,     icon: Activity,       desc: tx('Ключови финансови показатели за ефективност', 'Key operating and efficiency KPIs') },
+     { id: 'dividends',  label: 'Dividends',  url: `https://stockanalysis.com/stocks/${sym}/dividend/`,    icon: Coins,          desc: tx('Дивидентна история, доходност и дати', 'Dividend history, yield, and payout dates') },
+     { id: 'history',    label: 'History',    url: `https://stockanalysis.com/stocks/${sym}/history/`,     icon: History,        desc: tx('Исторически цени, обеми и корекции', 'Historical prices, volume, and returns') },
+     { id: 'profile',    label: 'Profile',    url: `https://stockanalysis.com/stocks/${sym}/company/`,     icon: Building2,      desc: tx('Бизнес модел, сектор, служители и борд', 'Business model, sector, and leadership') },
+     { id: 'chart',      label: 'Chart',      url: `https://stockanalysis.com/chart/${chartSym}/`,         icon: LineChart,      desc: tx('Пълна интерактивна техническа графика', 'Full interactive price chart') },
    ];
- }, [activeSelectedStock]);
+ }, [activeSelectedStock, tx]);
 
  const formatLargeNum = (num: number | null | undefined) => {
  if (num == null || isNaN(Number(num))) return '-';
@@ -772,7 +774,7 @@ export default function StockTable({
  <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-ink-faint" />
  <input
  type="text"
- placeholder="Търсене по тикер или име..."
+ placeholder={tx('Търсене по тикер или име...', 'Search by ticker or name...')}
  value={search}
  onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
  className="w-full bg-bg rounded-2xl border border-border pl-8 pr-3 py-1 text-xs text-ink focus:outline-none focus:border-border font-sans tabular-nums"
@@ -788,9 +790,9 @@ export default function StockTable({
           }}
           className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase transition-all rounded-xl border border-border-hover bg-bg text-ink cursor-pointer focus:outline-none focus:border-indigo-500 h-[26px]"
         >
-          <option value="all|all">Всички ({stocks.length})</option>
-          <option value="range52|low">52W Дъно ({count52Low})</option>
-          <option value="range52|high">52W Връх ({count52High})</option>
+          <option value="all|all">{tx('Всички', 'All')} ({stocks.length})</option>
+          <option value="range52|low">{tx('52W Дъно', '52W Low')} ({count52Low})</option>
+          <option value="range52|high">{tx('52W Връх', '52W High')} ({count52High})</option>
           <option value="watch|Buy">Buy ({stocks.filter(s => s.watch === 'Buy').length})</option>
           <option value="watch|Sell">Sell ({stocks.filter(s => s.watch === 'Sell').length})</option>
           <option value="watch|Watch">Watch ({stocks.filter(s => s.watch === 'Watch').length})</option>
@@ -803,7 +805,7 @@ export default function StockTable({
   <button
     onClick={() => {
       if (!currentUser) {
-        onRequireAuth?.('Добавяне на нова акция');
+        onRequireAuth?.(tx('Добавяне на нова акция', 'Add New Stock'));
         return;
       }
       // Pre-fill today's ISO date
@@ -816,10 +818,10 @@ export default function StockTable({
       setIsAddModalOpen(true);
     }}
     className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase transition-all rounded-md border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500 text-indigo-400 hover:text-white flex items-center gap-1 cursor-pointer shrink-0"
-    title={currentUser ? "Добави нова акция в таблицата" : "Добавяне (Изисква регистрация)"}
+    title={currentUser ? tx('Добави нова акция в таблицата', 'Add a new stock to the table') : tx('Добавяне (Изисква регистрация)', 'Add Stock (Sign in required)')}
   >
     <Plus className="w-3.5 h-3.5" />
-    <span>Добавяне</span>
+    <span>{tx('Добавяне', 'Add Stock')}</span>
     {!currentUser && <Lock className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
   </button>
 
@@ -827,7 +829,7 @@ export default function StockTable({
   <button
     onClick={() => {
       if (!currentUser) {
-        onRequireAuth?.('Ценови известия');
+        onRequireAuth?.(tx('Ценови известия', 'Price Alerts'));
         return;
       }
       setAlertModalTicker('AAPL');
@@ -836,10 +838,10 @@ export default function StockTable({
       setIsQuickAlertOpen(true);
     }}
     className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase transition-all rounded-md border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500 text-indigo-400 hover:text-white flex items-center gap-1 cursor-pointer shrink-0"
-    title={currentUser ? "Планиране на персонализирани известия за цена" : "Известие (Изисква регистрация)"}
+    title={currentUser ? tx('Планиране на персонализирани известия за цена', 'Set custom price alerts') : tx('Известие (Изисква регистрация)', 'Price Alert (Sign in required)')}
   >
     <Bell className="w-3.5 h-3.5" />
-    <span>Известие</span>
+    <span>{tx('Известие', 'Alert')}</span>
     {!currentUser && <Lock className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
   </button>
 
@@ -903,19 +905,19 @@ export default function StockTable({
  {/* Special badges when filtering by signals or buy/sell from the charts */}
  {activeFilter.type === 'signal' && activeFilter.value === 'buy' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-[#10b981] text-black border-[#10b981]/50 flex items-center gap-1 shrink-0 shadow-sm">
- Активен Сигнал: КУПУВАЙ ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'buy').length})
+ {tx('Активен Сигнал: КУПУВАЙ', 'Signal: BUY')} ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'buy').length})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-900 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
  {activeFilter.type === 'signal' && activeFilter.value === 'sell' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-[#f43f5e] text-white border-[#f43f5e]/50 flex items-center gap-1 shrink-0 shadow-sm">
- Активен Сигнал: ПРОДАВАЙ ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'sell').length})
+ {tx('Активен Сигнал: ПРОДАВАЙ', 'Signal: SELL')} ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'sell').length})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-200 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
  {activeFilter.type === 'signal' && activeFilter.value === 'hold' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-amber-500/20 text-amber-400 border-amber-500/40 flex items-center gap-1 shrink-0 shadow-sm">
- Активен Сигнал: ИЗЧАКАЙ ({stocks.filter(s => {
+ {tx('Активен Сигнал: ИЗЧАКАЙ', 'Signal: HOLD')} ({stocks.filter(s => {
    const val = s.signal?.trim().toLowerCase();
    return val === 'hold' || val === 'изчакай' || !val || val === '-';
  }).length})
@@ -925,40 +927,40 @@ export default function StockTable({
 
  {activeFilter.type === 'buySell' && activeFilter.value === 'UNDERVALUED' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-emerald-500/20 text-emerald-400 border-emerald-500/40 flex items-center gap-1 shrink-0 shadow-sm">
- Оценка: UNDERVALUED ({stocks.filter(s => s.buySell === 'UNDERVALUED').length})
+ {tx('Оценка: UNDERVALUED', 'Valuation: UNDERVALUED')} ({stocks.filter(s => s.buySell === 'UNDERVALUED').length})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-300 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
  {activeFilter.type === 'buySell' && activeFilter.value === 'OVERVALUED' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-rose-500/20 text-rose-400 border-rose-500/40 flex items-center gap-1 shrink-0 shadow-sm">
- Оценка: OVERVALUED ({stocks.filter(s => s.buySell === 'OVERVALUED').length})
+ {tx('Оценка: OVERVALUED', 'Valuation: OVERVALUED')} ({stocks.filter(s => s.buySell === 'OVERVALUED').length})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-300 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
  {activeFilter.type === 'buySell' && activeFilter.value === 'ДРУГИ' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-slate-500/20 text-slate-300 border-slate-500/40 flex items-center gap-1 shrink-0 shadow-sm">
- Оценка: ДРУГИ ({stocks.filter(s => s.buySell === 'ДРУГИ').length})
+ {tx('Оценка: ДРУГИ', 'Valuation: OTHER')} ({stocks.filter(s => s.buySell === 'ДРУГИ').length})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-300 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
 
  {activeFilter.type === 'ticker' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-indigo-600 text-ink border-indigo-950 flex items-center gap-1 shrink-0">
- Активен актив: {activeFilter.value}
+ {tx('Активен актив:', 'Active Ticker:')} {activeFilter.value}
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-indigo-200 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
 
  {activeFilter.type === 'range52' && activeFilter.value === 'low' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-emerald-700 text-white border-emerald-500/50 flex items-center gap-1 shrink-0">
- 🎯 52-седмично дъно ({count52Low})
+ 🎯 {tx('52-седмично дъно', '52-Week Low')} ({count52Low})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-200 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
 
  {activeFilter.type === 'range52' && activeFilter.value === 'high' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-amber-700 text-white border-amber-500/50 flex items-center gap-1 shrink-0">
- 🔥 52-седмичен връх ({count52High})
+ 🔥 {tx('52-седмичен връх', '52-Week High')} ({count52High})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-200 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
@@ -982,7 +984,7 @@ export default function StockTable({
    <div className="flex flex-col leading-tight">
      <span>Company Name</span>
      <span className="text-[10px] font-semibold normal-case tracking-normal text-indigo-400/90 mt-0.5">
-       2× клик → Stocks
+       {tx('2× клик → Stocks', '2× click → Stocks')}
      </span>
    </div>
  </th>
@@ -1012,9 +1014,9 @@ export default function StockTable({
  <th className="py-3 px-4 whitespace-nowrap">Signal</th>
  <th className="py-3 px-4 text-right whitespace-nowrap">52 Low{globalHeaderSymbol}</th>
  <th className="py-3 px-4 text-right whitespace-nowrap">52 High{globalHeaderSymbol}</th>
- <th className="py-3 px-4 text-center whitespace-nowrap">AI Анализ</th>
- <th className="py-3 px-4 text-center whitespace-nowrap">Калк</th>
- <th className="py-3 px-4 text-center whitespace-nowrap">Важни Новини</th>
+ <th className="py-3 px-4 text-center whitespace-nowrap">{tx('AI Анализ', 'AI Analysis')}</th>
+ <th className="py-3 px-4 text-center whitespace-nowrap">{tx('Калк', 'Calc')}</th>
+ <th className="py-3 px-4 text-center whitespace-nowrap">{tx('Важни Новини', 'News')}</th>
  </tr>
  </thead>
 
@@ -1139,8 +1141,8 @@ export default function StockTable({
         const daysLeft = Math.ceil((stock.earningsTimestamp * 1000 - Date.now()) / (1000 * 60 * 60 * 24));
         if (daysLeft >= 0 && daysLeft <= 14) {
           return (
-            <span className="animate-pulse bg-amber-500/10 text-amber-500 text-xs font-bold px-1.5 py-0.5 rounded-md border border-amber-500/30 flex items-center gap-1 shadow-sm shadow-amber-500/10" title="Наближаващ финансов отчет">
-              ⚠️ {daysLeft === 0 ? 'ДНЕС' : `ОТЧЕТ: ${daysLeft} ДНИ`}
+            <span className="animate-pulse bg-amber-500/10 text-amber-500 text-xs font-bold px-1.5 py-0.5 rounded-md border border-amber-500/30 flex items-center gap-1 shadow-sm shadow-amber-500/10" title={tx('Наближаващ финансов отчет', 'Upcoming earnings release')}>
+              ⚠️ {daysLeft === 0 ? tx('ДНЕС', 'TODAY') : tx(`ОТЧЕТ: ${daysLeft} ДНИ`, `EARNINGS: ${daysLeft}D`)}
             </span>
           );
         }
@@ -1169,7 +1171,7 @@ export default function StockTable({
         e.stopPropagation();
         onNavigateToStocksTab?.(stock);
       }}
-      title="Двоен клик за отваряне в Stocks"
+      title={tx('Двоен клик за отваряне в Stocks', 'Double-click to open in Stocks')}
       className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer select-none hover:text-indigo-400 transition-colors"
     >
       <StockLogo ticker={stock.ticker} />
@@ -1184,8 +1186,8 @@ export default function StockTable({
         }}
         onDoubleClick={(e) => e.stopPropagation()}
         className="p-1 rounded-md text-indigo-400 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer shrink-0"
-        title="Отвори в Stocks (или двоен клик)"
-        aria-label={`Отвори ${stock.companyName} в Stocks`}
+        title={tx('Отвори в Stocks (или двоен клик)', 'Open in Stocks (or double-click)')}
+        aria-label={tx(`Отвори ${stock.companyName} в Stocks`, `Open ${stock.companyName} in Stocks`)}
       >
         <ArrowUpRight className="w-3.5 h-3.5" />
       </button>
@@ -1197,7 +1199,7 @@ export default function StockTable({
         }}
         onDoubleClick={(e) => e.stopPropagation()}
         className="p-1 rounded-md text-indigo-400 opacity-70 group-hover:opacity-100 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer shrink-0"
-        title="Редактирай ред"
+        title={tx('Редактирай ред', 'Edit row')}
       >
         <Edit3 className="w-3.5 h-3.5 text-indigo-400" />
       </button>
@@ -1224,7 +1226,7 @@ export default function StockTable({
           <button
             onClick={() => setEarningsModalStock(stock)}
             className="w-5 h-5 rounded-full bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white border border-blue-500/30 font-black text-[10px] leading-none transition-all flex items-center justify-center shadow-2xs cursor-pointer"
-            title={`Earnings Date & Schedule: ${stock.earningsTimestamp ? new Date(stock.earningsTimestamp * 1000).toLocaleDateString('bg-BG') : 'Отвори TradingView отчети'}`}
+            title={`Earnings Date & Schedule: ${stock.earningsTimestamp ? new Date(stock.earningsTimestamp * 1000).toLocaleDateString(locale) : tx('Отвори TradingView отчети', 'Open TradingView earnings')}`}
           >
             E
           </button>
@@ -1298,7 +1300,7 @@ export default function StockTable({
  <button
  onClick={() => setActiveChartStock(stock)}
  className="inline-flex items-center justify-center p-1 rounded-md hover:bg-stone-100 border border-transparent hover:border-border transition-all cursor-pointer shrink-0 min-w-[64px]"
- title="Кликнете за детайлна интерактивна графика"
+ title={tx('Кликнете за детайлна интерактивна графика', 'Click for interactive price chart')}
  >
  <StockSparkline changePct={stock.dailyChangePct} ticker={stock.ticker} />
  </button>
@@ -1452,21 +1454,21 @@ export default function StockTable({
      if (sig === 'buy') {
        return (
          <span className="inline-block w-24 text-center bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/30 py-0.5 text-xs font-extrabold uppercase tracking-wide rounded-full shadow-2xs">
-           КУПУВАЙ
+           {tx('КУПУВАЙ', 'BUY')}
          </span>
        );
      }
      if (sig === 'sell') {
        return (
          <span className="inline-block w-24 text-center bg-[#f43f5e]/15 text-[#f43f5e] border border-[#f43f5e]/30 py-0.5 text-xs font-extrabold uppercase tracking-wide rounded-full shadow-2xs">
-           ПРОДАВАЙ
+           {tx('ПРОДАВАЙ', 'SELL')}
          </span>
        );
      }
      if (sig === 'hold' || sig === 'изчакай') {
        return (
          <span className="inline-block w-24 text-center bg-amber-500/15 text-amber-400 border border-amber-500/30 py-0.5 text-xs font-extrabold uppercase tracking-wide rounded-full shadow-2xs">
-           ИЗЧАКАЙ
+           {tx('ИЗЧАКАЙ', 'HOLD')}
          </span>
        );
      }
@@ -1636,15 +1638,15 @@ export default function StockTable({
  <button
  onClick={() => onSelectStockForAi(stock)}
  className="inline-flex items-center gap-1 text-xs font-bold py-0.5 px-2.5 border border-border bg-bg hover:bg-[#10b981] hover:text-ink hover:border-emerald-900 text-ink transition-all rounded-md"
- title="Прочетете най-новите достоверни новини за компанията"
+ title={tx('Прочетете най-новите достоверни новини за компанията', 'Read latest company news')}
  >
  <Newspaper className="w-2.5 h-2.5 text-[#10b981] group-hover:text-ink" />
- <span>Новини</span>
+ <span>{tx('Новини', 'News')}</span>
  </button>
  <button
  onClick={() => onDeleteStock(stock.ticker)}
  className="p-1 rounded-md border border-transparent hover:border-[#f43f5e]/20 hover:bg-red-50 text-gray-550 hover:text-red-700 transition-all cursor-pointer"
- title="Изтриване на този ред"
+ title={tx('Изтриване на този ред', 'Delete row')}
  >
  <Trash2 className="w-3.5 h-3.5" />
  </button>
@@ -1659,7 +1661,7 @@ export default function StockTable({
  {pageStocks.length === 0 && (
  <tr>
  <td colSpan={22} className="py-12 text-center text-gray-650 font-sans text-xs">
- Няма намерени резултати за "{search}". Проверете вашето търсене.
+ {tx(`Няма намерени резултати за "${search}". Проверете вашето търсене.`, `No results found for "${search}". Try a different search.`)}
  </td>
  </tr>
  )}
@@ -1670,10 +1672,10 @@ export default function StockTable({
  {/* table status footer */}
  <div className="p-3 bg-bg border-t border-border flex flex-col sm:flex-row sm:items-center justify-between font-sans tabular-nums text-xs text-ink/90 gap-1.5">
  <span>
- Показване на всички <span className="font-extrabold underline">{sortedStocks.length}</span> намерени акции
+ {tx('Показване на всички', 'Showing all')} <span className="font-extrabold underline">{sortedStocks.length}</span> {tx('намерени акции', 'stocks')}
  </span>
  <span className="text-xs text-ink-faint italic">
- Използвайте скрол лентата за нагоре и надолу, за да прегледате пълната таблица
+ {tx('Използвайте скрол лентата за нагоре и надолу, за да прегледате пълната таблица', 'Scroll vertically and horizontally to explore all columns')}
  </span>
  </div>
 
@@ -1681,7 +1683,7 @@ export default function StockTable({
  {activeSelectedStock && (
    <div className="p-3 bg-card/70 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 font-sans">
      <div className="flex flex-wrap items-center gap-2 min-w-0">
-       <span className="text-xs font-bold text-ink-faint">Избран актив:</span>
+       <span className="text-xs font-bold text-ink-faint">{tx('Избран актив:', 'Selected:')}</span>
        <span className="font-extrabold text-xs text-ink">{activeSelectedStock.companyName || activeSelectedStock.ticker}</span>
        <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 font-mono text-[11px] font-bold">
          {activeSelectedStock.ticker}
@@ -1709,7 +1711,7 @@ export default function StockTable({
        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black transition-all cursor-pointer shadow-md shadow-indigo-600/20 active:scale-95 shrink-0"
      >
        <BarChart2 className="w-3.5 h-3.5" />
-       <span>Отвори в STOCKS (9 Раздела) ➔</span>
+       <span>{tx('Отвори в STOCKS (9 Раздела) ➔', 'Open in STOCKS (9 Tabs) ➔')}</span>
      </button>
    </div>
  )}
@@ -1723,7 +1725,7 @@ export default function StockTable({
  <div className="flex items-center justify-between border-b-2 border-border pb-2.5 mb-4">
  <h3 className="text-xs uppercase font-extrabold text-ink flex items-center gap-1.5">
  <Plus className="w-4 h-4 text-blue-800 animate-pulse" />
- <span>Добави нов актив</span>
+ <span>{tx('Добави нов актив', 'Add New Stock')}</span>
  </h3>
  <button 
  onClick={() => setIsAddModalOpen(false)} 
@@ -1740,12 +1742,12 @@ export default function StockTable({
  {/* Ticker */}
  <div>
  <label className="block text-xs font-bold uppercase text-ink/90 mb-1">
- Тикер / Ticker *
+ {tx('Тикер / Ticker *', 'Ticker *')}
  </label>
  <input
  type="text"
  required
- placeholder="напр. MSFT или KRX:005930"
+ placeholder={tx('напр. MSFT или KRX:005930', 'e.g. MSFT or KRX:005930')}
  value={newTicker}
  onChange={e => {
    const val = e.target.value;
@@ -1766,11 +1768,11 @@ export default function StockTable({
  {/* Company Name */}
  <div>
  <label className="block text-xs font-bold uppercase text-ink/90 mb-1">
- Компания / Name
+ {tx('Компания / Name', 'Company Name')}
  </label>
  <input
  type="text"
- placeholder="напр. Samsung Electronics"
+ placeholder={tx('напр. Samsung Electronics', 'e.g. Samsung Electronics')}
  value={newCompanyName}
  onChange={e => {
    const val = e.target.value;
@@ -1792,14 +1794,14 @@ export default function StockTable({
  {(isFetchingNewTickerQuote || newLiveQuote) && (
    <div className="px-3 py-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-[11px] flex items-center justify-between gap-2">
      {isFetchingNewTickerQuote ? (
-       <span className="text-indigo-400 font-bold animate-pulse">Зареждане на пазарна котировка на живо...</span>
+       <span className="text-indigo-400 font-bold animate-pulse">{tx('Зареждане на пазарна котировка на живо...', 'Fetching live market quote...')}</span>
      ) : newLiveQuote ? (
        <>
          <span className="text-emerald-400 font-bold truncate">
            ✓ {newLiveQuote.companyName || newTicker.toUpperCase()}
          </span>
          <span className="font-mono font-extrabold text-ink shrink-0">
-           Цена: {Number(newLiveQuote.currentPrice).toLocaleString('en-US', { maximumFractionDigits: 2 })}
+           {tx('Цена:', 'Price:')} {Number(newLiveQuote.currentPrice).toLocaleString('en-US', { maximumFractionDigits: 2 })}
          </span>
        </>
      ) : null}
@@ -1809,7 +1811,7 @@ export default function StockTable({
  {/* DATE Calendar widget */}
  <div>
  <label className="block text-xs font-bold uppercase text-ink/90 mb-1">
- Дата / Date
+ {tx('Дата / Date', 'Date')}
  </label>
  <input
  type="date"
@@ -1824,12 +1826,12 @@ export default function StockTable({
  {/* Price of Calc */}
  <div>
  <label className="block text-xs font-bold uppercase text-ink/90 mb-1">
- Цена на калкулация (Авто)
+ {tx('Цена на калкулация (Авто)', 'Calculation Price (Auto)')}
  </label>
  <input
  type="number"
  step="any"
- placeholder="Автоматично от борсата"
+ placeholder={tx('Автоматично от борсата', 'Auto from live market')}
  value={newPriceOfCalc}
  onChange={e => setNewPriceOfCalc(e.target.value)}
  className="w-full bg-bg rounded-2xl border border-border p-2 focus:outline-none focus:border-blue-900"
@@ -1839,12 +1841,12 @@ export default function StockTable({
  {/* Fair Price */}
  <div>
  <label className="block text-xs font-bold uppercase text-ink/90 mb-1">
- Справедлива цена (Опц.)
+ {tx('Справедлива цена (Опц.)', 'Fair Value (Optional)')}
  </label>
  <input
  type="number"
  step="any"
- placeholder="напр. 410.00 (по избор)"
+ placeholder={tx('напр. 410.00 (по избор)', 'e.g. 410.00 (optional)')}
  value={newFairPrice}
  onChange={e => setNewFairPrice(e.target.value)}
  className="w-full bg-bg rounded-2xl border border-border p-2 focus:outline-none focus:border-blue-900"
@@ -1855,7 +1857,7 @@ export default function StockTable({
  {/* Calc Link */}
  <div className="mt-3.5">
  <label className="block text-xs font-bold uppercase text-ink/90 mb-1">
- Линк към калкулация (Опционално)
+ {tx('Линк към калкулация (Опционално)', 'Valuation Link (Optional)')}
  </label>
  <input
  type="url"
@@ -1867,7 +1869,7 @@ export default function StockTable({
  </div>
 
  <div className="text-xs text-ink-faint italic pt-1 text-right leading-tight">
- * Разликата, Сигналът и Over/Under се изчисляват автоматично на база цена и качество.
+ {tx('* Разликата, Сигналът и Over/Under се изчисляват автоматично на база цена и качество.', '* Difference, Signal, and Over/Under are calculated automatically.')}
  </div>
 
  {/* Footer Buttons */}
@@ -1877,13 +1879,13 @@ export default function StockTable({
  onClick={() => setIsAddModalOpen(false)}
  className="px-3.5 py-2 font-bold uppercase bg-bg rounded-2xl hover:bg-white/10/50 border border-border rounded-md text-ink cursor-pointer"
  >
- Отказ
+ {tx('Отказ', 'Cancel')}
  </button>
  <button
  type="submit"
  className="px-4 py-2 font-extrabold uppercase bg-emerald-700 hover:bg-[#10b981] border border-[#10b981]/50 text-ink rounded-md shadow-sm cursor-pointer"
  >
- Запази & Добави
+ {tx('Запази & Добави', 'Save & Add')}
  </button>
  </div>
 
@@ -1942,7 +1944,7 @@ export default function StockTable({
  <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
  <h3 className="text-xs uppercase font-extrabold text-ink tracking-tight flex items-center gap-2">
  <Bell className="w-4 h-4 text-indigo-400" />
- Планиране на персонализирани известия за цена
+ {tx('Планиране на персонализирани известия за цена', 'Custom Price Alert Planner')}
  </h3>
  <button
  onClick={() => setIsQuickAlertOpen(false)}
@@ -1953,7 +1955,7 @@ export default function StockTable({
  </div>
 
  <p className="text-xs text-ink-faint mb-4">
- Конфигурирайте известия при пресичане на таргета.
+ {tx('Конфигурирайте известия при пресичане на таргета.', 'Configure alerts when the target price is crossed.')}
  </p>
 
  <form
@@ -1969,7 +1971,7 @@ export default function StockTable({
  >
  <div>
  <label className="block text-[10px] text-ink-faint font-bold uppercase mb-1">
- ТИКЕР
+ {tx('ТИКЕР', 'TICKER')}
  </label>
  <input
  type="text"
@@ -1983,21 +1985,21 @@ export default function StockTable({
 
  <div>
  <label className="block text-[10px] text-ink-faint font-bold uppercase mb-1">
- СИГНАЛ ПРИ
+ {tx('СИГНАЛ ПРИ', 'TRIGGER WHEN')}
  </label>
  <select
  value={alertModalCriteria}
  onChange={e => setAlertModalCriteria(e.target.value as any)}
  className="w-full bg-card rounded-xl border border-border px-3 py-2 text-xs font-extrabold text-ink focus:outline-none focus:border-indigo-500"
  >
- <option value="ABOVE">ЦЕНА НАД (▲)</option>
- <option value="BELOW">ЦЕНА ПОД (▼)</option>
+ <option value="ABOVE">{tx('ЦЕНА НАД (▲)', 'PRICE ABOVE (▲)')}</option>
+ <option value="BELOW">{tx('ЦЕНА ПОД (▼)', 'PRICE BELOW (▼)')}</option>
  </select>
  </div>
 
  <div>
  <label className="block text-[10px] text-ink-faint font-bold uppercase mb-1">
- ТАРГЕТ ЦЕНА ($)
+ {tx('ТАРГЕТ ЦЕНА ($)', 'TARGET PRICE ($)')}
  </label>
  <input
  type="number"
@@ -2016,14 +2018,14 @@ export default function StockTable({
  onClick={() => setIsQuickAlertOpen(false)}
  className="px-3.5 py-1.5 rounded-xl border border-border text-xs font-bold uppercase text-ink-muted hover:bg-white/5 transition-all cursor-pointer"
  >
- Отказ
+ {tx('Отказ', 'Cancel')}
  </button>
  <button
  type="submit"
  className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase shadow-md transition-all cursor-pointer flex items-center gap-1.5"
  >
  <Plus className="w-4 h-4" />
- Добави известие
+ {tx('Добави известие', 'Add Alert')}
  </button>
  </div>
  </form>

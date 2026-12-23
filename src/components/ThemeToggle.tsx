@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function ThemeToggle() {
+  const { tx } = useLanguage();
   const [isDark, setIsDark] = useState(true); // Default to dark based on initial theme
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export default function ThemeToggle() {
       onClick={toggleTheme}
       className="h-9 w-9 rounded-xl bg-card border border-border hover:bg-card-hover hover:border-indigo-500/30 text-ink-muted hover:text-ink transition-all duration-150 focus:outline-none inline-flex items-center justify-center cursor-pointer shadow-xs shrink-0"
       aria-label="Toggle theme"
-      title={isDark ? "Превключи към светла тема" : "Превключи към тъмна тема"}
+      title={isDark ? tx('Превключи към светла тема', 'Switch to light theme') : tx('Превключи към тъмна тема', 'Switch to dark theme')}
     >
       {isDark ? (
         <Sun className="w-3.5 h-3.5 text-amber-400" />

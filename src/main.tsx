@@ -2,6 +2,7 @@
 import { StrictMode, Component, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { LanguageProvider, txStatic } from './contexts/LanguageContext.tsx';
 import './index.css';
 
 // Error Boundary - catches any crash and shows friendly message instead of black screen
@@ -24,16 +25,19 @@ class ErrorBoundary extends Component<EBProps, EBState> {
         }}>
           <div style={{ fontSize: '48px' }}>⚠️</div>
           <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#18181b', textAlign: 'center' }}>
-            Възникна грешка в приложението
+            {txStatic('Възникна грешка в приложението', 'An application error occurred')}
           </h1>
           <p style={{ fontSize: '14px', color: '#71717a', textAlign: 'center', maxWidth: '400px' }}>
-            Моля, опреснете страницата. Ако проблемът продължи, данните в Firebase са непроменени.
+            {txStatic(
+              'Моля, опреснете страницата. Ако проблемът продължи, данните в Firebase са непроменени.',
+              'Please refresh the page. Your saved data in Firebase remains safe.'
+            )}
           </p>
           <button
             onClick={() => window.location.reload()}
             style={{ padding: '10px 24px', background: '#10b981', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '14px', cursor: 'pointer' }}
           >
-            Опресни страницата
+            {txStatic('Опресни страницата', 'Refresh Page')}
           </button>
           <pre style={{ fontSize: '11px', color: '#a1a1aa', maxWidth: '500px', overflow: 'auto', textAlign: 'left' }}>
             {this.state.message}
@@ -58,7 +62,9 @@ const root = createRoot(document.getElementById('root')!);
 root.render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
     </ErrorBoundary>
   </StrictMode>
 );

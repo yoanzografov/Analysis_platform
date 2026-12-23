@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, X, Plus, Sparkles, Check } from 'lucide-react';
 import { Stock } from '../types';
 import { GLOBAL_TICKERS_CATALOG, CatalogStockItem } from '../utils/globalTickersCatalog';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   stocks: Stock[];
@@ -20,10 +21,15 @@ export default function StockAnalysisSearchCombobox({
   onSelectStock,
   onAddStockToTable,
   size = 'compact',
-  placeholder = 'Търсене по тикер или име (напр. NVDA, AAPL, SAP)...',
+  placeholder,
   onQueryChange,
   hideGlobalStocks = false
 }: Props) {
+  const { tx } = useLanguage();
+  const resolvedPlaceholder = placeholder ?? tx(
+    'Търсене по тикер или име (напр. NVDA, AAPL, SAP)...',
+    'Search by ticker or company (e.g. NVDA, AAPL, SAP)...'
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [remoteMatches, setRemoteMatches] = useState<Array<{ ticker: string; companyName: string; exchange: string; quoteType: string }>>([]);
@@ -226,10 +232,10 @@ export default function StockAnalysisSearchCombobox({
           type="button"
           onClick={() => onAddStockToTable(selectedStock)}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-black transition-colors cursor-pointer shadow-xs"
-          title={`Добави ${selectedStock.ticker} към твоята Интерактивна таблица`}
+          title={tx(`Добави ${selectedStock.ticker} към твоята Интерактивна таблица`, `Add ${selectedStock.ticker} to your Interactive Table`)}
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>+ Добави към таблицата</span>
+          <span>{tx('+ Добави към таблицата', '+ Add to Table')}</span>
         </button>
       )}
 
@@ -269,7 +275,7 @@ export default function StockAnalysisSearchCombobox({
                 setIsOpen(false);
               }
             }}
-            placeholder={placeholder}
+            placeholder={resolvedPlaceholder}
             className={
               size === 'hero'
                 ? 'w-full bg-bg rounded-2xl border border-border/90 pl-10 pr-14 py-1.5 sm:py-2 text-xs sm:text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/20 font-sans tabular-nums shadow-sm transition-all'
@@ -311,10 +317,10 @@ export default function StockAnalysisSearchCombobox({
                   </div>
                   <div>
                     <div className="text-xs font-black text-ink group-hover:text-indigo-400">
-                      Зареди пълен анализ за "{cleanQuery}"
+                      {tx(`Зареди пълен анализ за "${cleanQuery}"`, `Load full analysis for "${cleanQuery}"`)}
                     </div>
                     <div className="text-[10px] text-ink-faint">
-                      Извличане на живи борсови данни и 10-годишни отчети от TradingView
+                      {tx('Извличане на живи борсови данни и 10-годишни отчети от TradingView', 'Fetch live market data and 10-year financial statements')}
                     </div>
                   </div>
                 </div>
@@ -429,10 +435,10 @@ export default function StockAnalysisSearchCombobox({
                 <div className={`space-y-1 ${(userMatches.length > 0 || globalMatches.length > 0) ? 'pt-1.5 border-t border-border/40' : ''}`}>
                   <div className="px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-ink-faint">
                     {remoteLoading && filteredRemote.length === 0
-                      ? 'Търсене в глобалните борси...'
+                      ? tx('Търсене в глобалните борси...', 'Searching global exchanges...')
                       : hideGlobalStocks
-                        ? 'Всички борси (ETF)'
-                        : 'Глобални борси (Yahoo Finance)'}
+                        ? tx('Всички борси (ETF)', 'All Exchanges (ETF)')
+                        : tx('Глобални борси (Yahoo Finance)', 'Global Exchanges (Yahoo Finance)')}
                   </div>
                   {filteredRemote.map((item) => (
                     <button
@@ -471,7 +477,7 @@ export default function StockAnalysisSearchCombobox({
             {userMatches.length === 0 && globalMatches.length === 0 && remoteMatches.length === 0 && !remoteLoading && cleanQuery && (
               <div className="p-4 text-center space-y-2">
                 <p className="text-xs text-ink-faint">
-                  Няма локално намерено име за "{cleanQuery}".
+                  {tx(`Няма локално намерено име за "${cleanQuery}".`, `No local match found for "${cleanQuery}".`)}
                 </p>
                 <button
                   type="button"
@@ -479,7 +485,7 @@ export default function StockAnalysisSearchCombobox({
                   className="px-3 py-1.5 rounded-xl bg-indigo-500 text-white font-bold text-xs hover:bg-indigo-600 transition-colors shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Търси "{cleanQuery}" в глобалните борси</span>
+                  <span>{tx(`Търси "${cleanQuery}" в глобалните борси`, `Search "${cleanQuery}" across global exchanges`)}</span>
                 </button>
               </div>
             )}

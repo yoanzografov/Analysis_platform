@@ -16,6 +16,8 @@ const AiEquityResearchView = lazy(() => import('./components/AiEquityResearchVie
 const StockTable = lazy(() => import('./components/StockTable'));
 const CompanyNewsContainer = lazy(() => import('./components/CompanyNewsContainer'));
 import ThemeToggle from './components/ThemeToggle';
+import LanguageToggle from './components/LanguageToggle';
+import { useLanguage } from './contexts/LanguageContext';
 import { DisplayCurrency, FxRates, DEFAULT_FX_RATES, fetchLiveFxRates } from './utils/currencyConverter';
 import { db, auth } from './lib/firebase';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -89,6 +91,7 @@ import {
 } from 'lucide-react';
 
 export default function App() {
+  const { lang, locale, tx } = useLanguage();
   // Primary datasets
   const [stocks, setStocks] = useState<Stock[]>(() => {
     try {
@@ -182,19 +185,22 @@ export default function App() {
  }, []);
 
  useEffect(() => {
-   if (!standaloneTool) return;
-   const titles: Record<StandaloneToolId, string> = {
-     percent: 'Percent Calculator — RayVes Capital',
-     profit: 'Stock Profit Calculator — RayVes Capital',
-     roi: 'CAGR Calculator (ROI) — RayVes Capital',
-     investment: 'Сложна Лихва — Инвестиционен Калкулатор — RayVes Capital',
-     dividend: 'Dividend Calculator — RayVes Capital',
-     inflation: 'Inflation Calculator — Калкулатор за Инфлация — RayVes Capital',
-   };
-   const prev = document.title;
-   document.title = titles[standaloneTool];
-   return () => { document.title = prev; };
- }, [standaloneTool]);
+   if (standaloneTool) {
+     const titles: Record<StandaloneToolId, string> = {
+       percent: 'Percent Calculator — RayVes Capital',
+       profit: 'Stock Profit Calculator — RayVes Capital',
+       roi: 'CAGR Calculator (ROI) — RayVes Capital',
+       investment: lang === 'en' ? 'Compound Interest Calculator — RayVes Capital' : 'Сложна Лихва — Инвестиционен Калкулатор — RayVes Capital',
+       dividend: 'Dividend Calculator — RayVes Capital',
+       inflation: lang === 'en' ? 'Inflation Calculator — RayVes Capital' : 'Inflation Calculator — Калкулатор за Инфлация — RayVes Capital',
+     };
+     document.title = titles[standaloneTool];
+     return;
+   }
+   document.title = lang === 'en'
+     ? 'RayVes Capital — Investment & Equity Research Platform'
+     : 'RayVes Capital — Инвестиционна Платформа';
+ }, [standaloneTool, lang]);
 
  const [showPercentCalculatorModal, setShowPercentCalculatorModal] = useState(false);
  const [showDividendCalculatorModal, setShowDividendCalculatorModal] = useState(false);
@@ -233,7 +239,12 @@ export default function App() {
   const [authFeatureNotice, setAuthFeatureNotice] = useState<string>('');
 
   const handleRequireAuth = (featureName: string) => {
-    setAuthFeatureNotice(`Достъпът до "${featureName}" е само за регистрирани потребители. Моля, влезте в профила си или се регистрирайте.`);
+    setAuthFeatureNotice(
+      tx(
+        `Достъпът до "${featureName}" е само за регистрирани потребители. Моля, влезте в профила си или се регистрирайте.`,
+        `Access to "${featureName}" is available for registered users only. Please sign in or create an account.`
+      )
+    );
     setAuthModalInitialTab('register');
     setIsAuthModalOpen(true);
   };
@@ -1986,7 +1997,7 @@ export default function App() {
       { id: 'percent', hash: '#percent-calculator', label: 'Percent' },
       { id: 'profit', hash: '#stock-profit-calculator', label: 'Profit' },
       { id: 'roi', hash: '#cagr-calculator', label: 'CAGR' },
-      { id: 'investment', hash: '#investment-calculator', label: 'Сложна Лихва' },
+      { id: 'investment', hash: '#investment-calculator', label: tx('Сложна Лихва', 'Compound Interest') },
       { id: 'dividend', hash: '#dividend-calculator', label: 'Dividend' },
       { id: 'inflation', hash: '#inflation-calculator', label: 'Inflation' },
     ];
@@ -2039,15 +2050,16 @@ export default function App() {
             </nav>
 
             <div className="flex items-center gap-2 shrink-0">
+              <LanguageToggle compact />
               <ThemeToggle />
               <button
                 type="button"
                 onClick={exitStandaloneToPlatform}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink transition-colors cursor-pointer"
-                title="Отвори основната платформа"
+                title={tx('Отвори основната платформа', 'Back to main platform')}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Към платформата</span>
+                <span className="hidden sm:inline">{tx('Към платформата', 'Back to Platform')}</span>
               </button>
             </div>
           </div>
@@ -2116,7 +2128,7 @@ export default function App() {
       <div className={`min-h-screen bg-bg text-ink flex items-center justify-center ${isDark ? 'dark' : ''}`}>
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
-          <span className="text-xs font-bold text-ink-muted uppercase tracking-widest">Проверка на достъпа...</span>
+          <span className="text-xs font-bold text-ink-muted uppercase tracking-widest">{tx('Проверка на достъпа...', 'Checking session...')}</span>
         </div>
       </div>
     );
@@ -2168,23 +2180,27 @@ export default function App() {
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="bg-bg border border-red-500/50 rounded-2xl shadow-2xl p-6 max-w-md w-full">
         <h2 className="text-lg font-sans tabular-nums font-extrabold text-red-500 uppercase tracking-tight mb-2">
-          Изчистване на всички данни?
+          {tx('Изчистване на всички данни?', 'Clear all data?')}
         </h2>
         <p className="text-xs font-sans text-ink-muted mb-6">
-          Сигурни ли сте, че искате да изтриете всички ваши акции, графики и известия? Това ще нулира платформата за <strong>нов потребител</strong>. Действието е <strong>необратимо</strong>.
+          {lang === 'en' ? (
+            <>Are you sure you want to delete all your stocks, charts, and alerts? This will reset the platform for a <strong>new user</strong>. This action is <strong>irreversible</strong>.</>
+          ) : (
+            <>Сигурни ли сте, че искате да изтриете всички ваши акции, графики и известия? Това ще нулира платформата за <strong>нов потребител</strong>. Действието е <strong>необратимо</strong>.</>
+          )}
         </p>
         <div className="flex justify-end gap-3">
           <button
             onClick={() => setShowNewUserModal(false)}
             className="px-4 py-2 text-xs font-sans tabular-nums font-extrabold text-ink-faint border border-border hover:bg-card-hover transition-colors uppercase"
           >
-            Отказ
+            {tx('Отказ', 'Cancel')}
           </button>
           <button
             onClick={handleNewUser}
             className="px-4 py-2 text-xs font-sans tabular-nums font-extrabold text-white bg-red-600 hover:bg-red-700 border border-red-700 transition-colors uppercase shadow-lg shadow-red-900/20"
           >
-            Изчисти данните
+            {tx('Изчисти данните', 'Clear Data')}
           </button>
         </div>
       </div>
@@ -2198,7 +2214,7 @@ export default function App() {
         <Bell className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5 animate-pulse" />
         <div>
           <span className="font-extrabold text-emerald-300 block mb-0.5 uppercase tracking-wide">
-            🚨 ИЗВЕСТИЕ ЗА ЦЕНА!
+            🚨 {tx('ИЗВЕСТИЕ ЗА ЦЕНА!', 'PRICE ALERT!')}
           </span>
           <p className="leading-snug">{activeAlertToast}</p>
         </div>
@@ -2206,7 +2222,7 @@ export default function App() {
       <button
         onClick={() => setActiveAlertToast(null)}
         className="text-emerald-400 hover:text-white transition-colors p-1 cursor-pointer"
-        title="Затвори"
+        title={tx('Затвори', 'Close')}
       >
         <X className="w-4 h-4" />
       </button>
@@ -2242,8 +2258,9 @@ export default function App() {
           </div>
         </a>
 
-        {/* Top-Right Controls: Theme Toggle & User Account Status Indicator */}
+        {/* Top-Right Controls: Language Toggle, Theme Toggle & User Account Status Indicator */}
         <div className="flex items-center gap-2 shrink-0">
+          <LanguageToggle />
           <ThemeToggle />
           <button
             onClick={() => {
@@ -2255,13 +2272,13 @@ export default function App() {
                 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25'
                 : 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/25 uppercase'
             }`}
-            title={currentUser ? `Влезли сте като ${currentUser.email || currentUser.displayName} • Профил / Изход` : 'Вход / Синхронизация'}
+            title={currentUser ? tx(`Влезли сте като ${currentUser.email || currentUser.displayName} • Профил / Изход`, `Signed in as ${currentUser.email || currentUser.displayName} • Profile / Sign Out`) : tx('Вход / Синхронизация', 'Sign In / Cloud Sync')}
           >
             <Cloud className={`w-3.5 h-3.5 shrink-0 ${currentUser ? 'text-emerald-400 animate-pulse' : 'text-indigo-400'}`} />
             <span>
               {currentUser 
-                ? `👤 ${currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Профил')} (🟢 ON)`
-                : '🔑 Вход / Синхронизация'}
+                ? `👤 ${currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : tx('Профил', 'Profile'))} (🟢 ON)`
+                : tx('🔑 Вход / Синхронизация', '🔑 Sign In / Sync')}
             </span>
           </button>
         </div>
@@ -2278,11 +2295,11 @@ export default function App() {
           type="button"
           onClick={() => setIsCommandPaletteOpen(true)}
           className="hidden lg:flex w-full items-center justify-between gap-2 px-3 py-2 rounded-xl border border-border/80 bg-card/60 hover:bg-card-hover text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer shadow-2xs"
-          title="Бързо търсене и навигация (Cmd+K / Ctrl+K)"
+          title={tx('Бързо търсене и навигация (Cmd+K / Ctrl+K)', 'Quick search & navigation (Cmd+K / Ctrl+K)')}
         >
           <span className="flex items-center gap-2 min-w-0">
             <Search className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-            <span className="truncate font-semibold">Бързо търсене...</span>
+            <span className="truncate font-semibold">{tx('Бързо търсене...', 'Quick search...')}</span>
           </span>
           <kbd className="px-1.5 py-0.5 rounded bg-bg border border-border text-[10px] font-mono font-bold text-ink-faint shrink-0">
             ⌘K
@@ -2295,14 +2312,14 @@ export default function App() {
           <div className="px-1.5 lg:px-2 py-1 lg:py-1.5 flex items-center justify-between border-b border-border/50 text-[11px] font-black uppercase tracking-wider text-ink-muted">
             <span className="flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Навигация</span>
+              <span>{tx('Навигация', 'Navigation')}</span>
               <span
                 className={`lg:hidden inline-flex h-1.5 w-1.5 rounded-full ${isAutoLiveRefresh ? 'bg-emerald-400' : 'bg-stone-500'}`}
-                title={isAutoLiveRefresh ? 'Живи данни: ВКЛ' : 'Живи данни: ИЗКЛ'}
+                title={isAutoLiveRefresh ? tx('Живи данни: ВКЛ', 'Live Data: ON') : tx('Живи данни: ИЗКЛ', 'Live Data: OFF')}
               />
             </span>
             <span className="hidden lg:inline-flex text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-mono font-bold">
-              Меню
+              {tx('Меню', 'Menu')}
             </span>
             <div className="flex lg:hidden items-center gap-1.5">
               <button
@@ -2310,7 +2327,7 @@ export default function App() {
                 onClick={triggerManualRefresh}
                 disabled={isFetchingLivePrices}
                 className="p-1 rounded-md border border-border/70 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer disabled:opacity-50"
-                title="Опресни живите котировки"
+                title={tx('Опресни живите котировки', 'Refresh live quotes')}
               >
                 <RefreshCw className={`w-3 h-3 ${isFetchingLivePrices ? 'animate-spin text-emerald-400' : 'text-indigo-400'}`} />
               </button>
@@ -2573,11 +2590,11 @@ export default function App() {
                   ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
                   : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
               }`}
-              title="Отвори AI Анализ"
+              title={tx('Отвори AI Анализ', 'Open AI Research')}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <Sparkles className={`w-4 h-4 shrink-0 ${activeMainTab === 'ai' ? 'text-white' : 'text-amber-400 group-hover:scale-110 transition-transform'}`} />
-                <span className="truncate">AI Анализ</span>
+                <span className="truncate">{tx('AI Анализ', 'AI Analysis')}</span>
               </div>
             </a>
 
@@ -2730,7 +2747,7 @@ export default function App() {
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span className="truncate">Сложна Лихва</span>
+                      <span className="truncate">{tx('Сложна Лихва', 'Compound Interest')}</span>
                     </span>
                     <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-purple-400 transition-colors shrink-0" />
                   </a>
@@ -2787,7 +2804,7 @@ export default function App() {
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Settings2 className="w-4 h-4 text-indigo-400 group-hover:rotate-90 transition-transform duration-300 shrink-0" />
-                  <span className="truncate">Настройки</span>
+                  <span className="truncate">{tx('Настройки', 'Settings')}</span>
                 </div>
                 <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSettingsMenuOpen ? 'rotate-180 text-indigo-400' : ''}`} />
               </button>
@@ -2800,26 +2817,26 @@ export default function App() {
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                    <span className="truncate">Експорт CSV</span>
+                    <span className="truncate">{tx('Експорт CSV', 'Export CSV')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { handleRestoreDefaults(); setIsSettingsMenuOpen(false); }}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                    title="Върнете началните фабрични данни"
+                    title={tx('Върнете началните фабрични данни', 'Restore default factory data')}
                   >
                     <ArchiveRestore className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">Фабрични данни</span>
+                    <span className="truncate">{tx('Фабрични данни', 'Restore Defaults')}</span>
                   </button>
                   <div className="h-px bg-border/40 my-1 mx-2" />
                   <button
                     type="button"
                     onClick={() => { setShowNewUserModal(true); setIsSettingsMenuOpen(false); }}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                    title="Изтрийте всичко и започнете начисто"
+                    title={tx('Изтрийте всичко и започнете начисто', 'Clear all data and start fresh')}
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span className="truncate">Нов потребител (Изчисти)</span>
+                    <span className="truncate">{tx('Нов потребител (Изчисти)', 'New User (Reset)')}</span>
                   </button>
                 </div>
               )}
@@ -2873,7 +2890,7 @@ export default function App() {
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
                     <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">Лог на известията</span>
+                    <span className="truncate">{tx('Лог на известията', 'Activity & Alert Log')}</span>
                   </button>
                   <button
                     type="button"
@@ -2892,7 +2909,7 @@ export default function App() {
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">Цитат на Деня</span>
+                    <span className="truncate">{tx('Цитат на Деня', 'Quote of the Day')}</span>
                   </button>
                   <button
                     type="button"
@@ -2911,7 +2928,7 @@ export default function App() {
           {isStocksMenuOpen && (
             <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
               {([
-                { id: 'explorer', label: 'Анализ на акция' },
+                { id: 'explorer', label: tx('Анализ на акция', 'Stock Analysis') },
                 { id: 'screener', label: 'Stock Screener' },
                 { id: 'exchanges', label: 'Stock Exchanges' },
                 { id: 'countries', label: 'By Country' },
@@ -3031,7 +3048,7 @@ export default function App() {
               >
                 <span className="flex items-center gap-1.5 min-w-0">
                   <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                  <span className="truncate">Сложна Лихва</span>
+                  <span className="truncate">{tx('Сложна Лихва', 'Compound Interest')}</span>
                 </span>
                 <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
               </a>
@@ -3073,7 +3090,7 @@ export default function App() {
                 className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                <span className="truncate">Експорт CSV</span>
+                <span className="truncate">{tx('Експорт CSV', 'Export CSV')}</span>
               </button>
               <button
                 type="button"
@@ -3081,7 +3098,7 @@ export default function App() {
                 className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
               >
                 <ArchiveRestore className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">Фабрични данни</span>
+                <span className="truncate">{tx('Фабрични данни', 'Restore Defaults')}</span>
               </button>
               <button
                 type="button"
@@ -3089,7 +3106,7 @@ export default function App() {
                 className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                <span className="truncate">Нов потребител (Изчисти)</span>
+                <span className="truncate">{tx('Нов потребител (Изчисти)', 'New User (Reset)')}</span>
               </button>
             </div>
           )}
@@ -3103,7 +3120,7 @@ export default function App() {
                 className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
               >
                 <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">Лог на известията</span>
+                <span className="truncate">{tx('Лог на известията', 'Activity & Alert Log')}</span>
               </button>
               <button
                 type="button"
@@ -3119,7 +3136,7 @@ export default function App() {
                 className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">Цитат на Деня</span>
+                <span className="truncate">{tx('Цитат на Деня', 'Quote of the Day')}</span>
               </button>
               <button
                 type="button"
@@ -3141,21 +3158,21 @@ export default function App() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
               </span>
-              <span>Статус Пазар</span>
+              <span>{tx('Статус Пазар', 'Market Status')}</span>
             </span>
             <span className="text-emerald-400 font-mono font-bold">LIVE 24/7</span>
           </div>
           <div className="space-y-1 pt-1.5 border-t border-border/40 text-[11px]">
             <div className="text-ink-faint flex justify-between">
-              <span>Активи в таблицата:</span>
+              <span>{tx('Активи в таблицата:', 'Table Assets:')}</span>
               <span className="font-bold text-ink">{stocks.length}</span>
             </div>
             <div className="text-ink-faint flex justify-between">
-              <span>Ценови известия:</span>
+              <span>{tx('Ценови известия:', 'Price Alerts:')}</span>
               <span className="font-bold text-amber-400">{alerts.length}</span>
             </div>
             <div className="text-ink-faint flex justify-between">
-              <span>Портфолио активи:</span>
+              <span>{tx('Портфолио активи:', 'Portfolio Holdings:')}</span>
               <span className="font-bold text-indigo-400">{positions.length}</span>
             </div>
           </div>
@@ -3262,7 +3279,7 @@ export default function App() {
               className="px-3.5 py-2 rounded-xl border border-border bg-card/70 hover:bg-card-hover text-xs font-bold text-ink inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
               <PieChart className="w-4 h-4 text-indigo-400" />
-              <span>Аналитични графики (Over/Under · Deal Finder · Сигнали)</span>
+              <span>{tx('Аналитични графики (Over/Under · Deal Finder · Сигнали)', 'Analytics Charts (Over/Under · Deal Finder · Signals)')}</span>
               <ChevronDown className={`w-3.5 h-3.5 text-ink-muted transition-transform ${showBentoAnalytics ? 'rotate-180' : ''}`} />
             </button>
           </div>
@@ -3569,14 +3586,17 @@ export default function App() {
             PRICE ALERTS SCHEDULE
           </h3>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Планирането и управлението на персонализирани ценови известия е достъпно само за регистрирани потребители. Моля, влезте в профила си или се регистрирайте.
+            {tx(
+              'Планирането и управлението на персонализирани ценови известия е достъпно само за регистрирани потребители. Моля, влезте в профила си или се регистрирайте.',
+              'Custom price alert planning is available for registered users only. Please sign in or create an account.'
+            )}
           </p>
           <button
             onClick={() => handleRequireAuth('PRICE ALERTS SCHEDULE')}
             className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase shadow-md shadow-indigo-600/20 transition-all cursor-pointer inline-flex items-center gap-2"
           >
             <Lock className="w-3.5 h-3.5" />
-            Вход / Регистрация
+            {tx('Вход / Регистрация', 'Sign In / Sign Up')}
           </button>
         </div>
       )
@@ -3642,14 +3662,14 @@ export default function App() {
           <div>
             <h2 className="text-base font-black uppercase text-ink flex items-center gap-2">
               <Layers className="w-5 h-5 text-purple-400" />
-              <span>Категория Other</span>
+              <span>{tx('Категория Other', 'Other Tools & Logs')}</span>
             </h2>
             <p className="text-xs text-ink-muted mt-1">
-              Допълнителни модули, синхронизация на данни, хроника на известията и финансови матрици.
+              {tx('Допълнителни модули, синхронизация на данни, хроника на известията и финансови матрици.', 'Additional modules, data sync, alert history, and financial flag matrices.')}
             </p>
           </div>
           <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20">
-            4 модула
+            {tx('4 модула', '4 modules')}
           </span>
         </div>
 
@@ -3658,10 +3678,10 @@ export default function App() {
           <div>
             <h3 className="text-xs uppercase font-extrabold text-ink font-sans tabular-nums flex items-center gap-1.5">
               <Bell className="w-3.5 h-3.5 text-amber-500" />
-              Лог на известията & задействания
+              {tx('Лог на известията & задействания', 'Notification & Trigger Log')}
             </h3>
             <p className="text-xs text-ink-faint font-sans tabular-nums mt-0.5">
-              Хроника на пазарните промени и филтри на заложени аларми.
+              {tx('Хроника на пазарните промени и филтри на заложени аларми.', 'History of market updates and triggered price alerts.')}
             </p>
           </div>
 
@@ -3695,7 +3715,7 @@ export default function App() {
             className="px-5 py-2.5 rounded-2xl bg-bg hover:bg-card-hover border border-border/80 text-ink-muted hover:text-ink text-xs font-extrabold transition-all flex items-center gap-2.5 cursor-pointer shadow-xs"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-            <span>📊 Синхронизиране с Google Sheets & CSV данни</span>
+            <span>📊 {tx('Синхронизиране с Google Sheets & CSV данни', 'Sync Google Sheets & CSV Data')}</span>
             <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isCsvUploaderOpen ? 'rotate-180 text-emerald-400' : ''}`} />
           </button>
 
@@ -3717,13 +3737,13 @@ export default function App() {
           >
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-black uppercase tracking-wider mb-2">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Цитат на Деня • Уорън Бъфет</span>
+              <span>{tx('Цитат на Деня • Уорън Бъфет', 'Quote of the Day • Warren Buffett')}</span>
             </div>
             <p className="text-xs sm:text-sm text-ink-muted font-serif italic leading-relaxed group-hover:text-ink transition-colors px-2 mb-3">
-              „Цената е това, което плащаш; стойността е това, което получаваш.“
+              {tx('„Цената е това, което плащаш; стойността е това, което получаваш.“', '“Price is what you pay; value is what you get.”')}
             </p>
             <span className="text-[10px] text-ink-faint font-sans font-extrabold uppercase tracking-wide flex items-center gap-1 group-hover:text-amber-400 transition-colors mt-auto">
-              Виж пълен цитат (BG / EN) →
+              {tx('Виж пълен цитат (BG / EN) →', 'View full quote (EN / BG) →')}
             </span>
           </button>
 
@@ -3732,17 +3752,17 @@ export default function App() {
             type="button"
             onClick={() => setShowFinancialFlagsModal(true)}
             className="group flex flex-col items-center justify-between text-center p-5 rounded-2xl bg-card hover:bg-card-hover border border-border hover:border-emerald-500/40 transition-all cursor-pointer shadow-xs"
-            title="Отвори пълен одит и критерии за финансови флагове (Green, Yellow, Red Flags)"
+            title={tx('Отвори пълен одит и критерии за финансови флагове (Green, Yellow, Red Flags)', 'Open full financial flags audit criteria (Green, Yellow, Red Flags)')}
           >
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] font-black uppercase tracking-wider mb-2">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Financial Statements Flags • 🟢🟡🔴</span>
             </div>
             <p className="text-xs sm:text-sm text-ink-muted font-sans leading-relaxed group-hover:text-ink transition-colors px-2 mb-3">
-              Пълен одит на Income Statement, Balance Sheet и Cash Flow.
+              {tx('Пълен одит на Income Statement, Balance Sheet и Cash Flow.', 'Full audit across Income Statement, Balance Sheet, and Cash Flow.')}
             </p>
             <span className="text-[10px] text-ink-faint font-sans font-extrabold uppercase tracking-wide flex items-center gap-1 group-hover:text-emerald-400 transition-colors mt-auto">
-              Отвори Financial Flags матрица →
+              {tx('Отвори Financial Flags матрица →', 'Open Financial Flags Matrix →')}
             </span>
           </button>
         </div>
@@ -4016,7 +4036,7 @@ export default function App() {
             onClick={() => fetchRealStockPricesDirect()}
             className="underline hover:text-amber-300 cursor-pointer ml-1"
           >
-            Опресни
+            {tx('Опресни', 'Refresh')}
           </button>
         </span>
       ) : (
@@ -4024,16 +4044,16 @@ export default function App() {
           <span className={`w-2 h-2 rounded-full ${isFetchingLivePrices ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500'}`} />
           <span>
             {isFetchingLivePrices
-              ? 'Обновяване на котировките...'
+              ? tx('Обновяване на котировките...', 'Updating live quotes...')
               : lastQuotesUpdatedAt
-                ? `Последно обновяване: ${lastQuotesUpdatedAt.toLocaleTimeString('bg-BG')}`
-                : 'Свързване с борсови данни...'}
+                ? `${tx('Последно обновяване:', 'Last updated:')} ${lastQuotesUpdatedAt.toLocaleTimeString(locale)}`
+                : tx('Свързване с борсови данни...', 'Connecting to market feeds...')}
           </span>
         </span>
       )}
     </div>
     <div className="text-[11px] text-ink-faint/80">
-      Само с информативна цел, не е инвестиционен съвет.
+      {tx('Само с информативна цел, не е инвестиционен съвет.', 'For informational purposes only, not financial advice.')}
     </div>
   </footer>
  </main>

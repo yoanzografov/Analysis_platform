@@ -15,6 +15,8 @@ import {
   X,
   Compass
 } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
+import LanguageToggle from './LanguageToggle';
 
 interface LandingAuthGateProps {
   onOpenAuth: (mode?: 'login' | 'signup') => void;
@@ -24,6 +26,7 @@ interface LandingAuthGateProps {
 }
 
 export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggleTheme }: LandingAuthGateProps) {
+  const { tx } = useLanguage();
   const [showLogoModal, setShowLogoModal] = React.useState(false);
 
   return (
@@ -35,7 +38,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
 
       {/* Navigation Header Bar */}
       <header className="w-full border-b border-border/80 bg-bg-card/80 backdrop-blur-md sticky top-0 z-50 px-6 py-3 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-3 cursor-pointer group" onClick={() => setShowLogoModal(true)} title="Виж логото в пълен размер">
+        <div className="flex items-center gap-3 cursor-pointer group" onClick={() => setShowLogoModal(true)} title={tx('Виж логото в пълен размер', 'View logo full size')}>
           <img 
             src="/rayves-logo.jpg" 
             alt="RayVes Capital" 
@@ -50,10 +53,12 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <LanguageToggle compact />
+
           <button
             onClick={onToggleTheme}
             className="p-2 rounded-xl border border-border bg-bg text-ink-muted hover:text-ink hover:border-indigo-500/30 transition-all cursor-pointer"
-            title={isDark ? "Светла тема" : "Тъмна тема"}
+            title={isDark ? tx('Светла тема', 'Light theme') : tx('Тъмна тема', 'Dark theme')}
           >
             {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />}
           </button>
@@ -62,10 +67,10 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             <button
               onClick={onContinueAsGuest}
               className="px-3 py-2 rounded-xl bg-card hover:bg-card-hover border border-border text-ink-muted hover:text-ink text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5"
-              title="Разгледай платформата като гост"
+              title={tx('Разгледай платформата като гост', 'Explore the platform as a guest')}
             >
               <Compass className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden xs:inline">Гост</span>
+              <span className="hidden xs:inline">{tx('Гост', 'Guest')}</span>
             </button>
           )}
 
@@ -74,7 +79,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             className="px-3 sm:px-4 py-2 rounded-xl bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5"
           >
             <LogIn className="w-3.5 h-3.5" />
-            <span>Вход</span>
+            <span>{tx('Вход', 'Sign In')}</span>
           </button>
 
           <button
@@ -82,7 +87,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             className="px-3 sm:px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-md shadow-indigo-600/30 transition-all cursor-pointer flex items-center gap-1.5"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Регистрация</span>
+            <span>{tx('Регистрация', 'Sign Up')}</span>
           </button>
         </div>
       </header>
@@ -94,7 +99,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
         <div 
           onClick={() => setShowLogoModal(true)}
           className="p-3 bg-white rounded-3xl border border-amber-500/40 shadow-2xl transition-transform hover:scale-[1.03] cursor-pointer group"
-          title="Кликнете за преглед в пълен размер"
+          title={tx('Кликнете за преглед в пълен размер', 'Click to view full size')}
         >
           <img 
             src="/rayves-logo.jpg" 
@@ -106,16 +111,22 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
         {/* Floating Protected Badge */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-extrabold tracking-wide uppercase animate-pulse">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>🔒 Защитена Платформа за Членове</span>
+          <span>🔒 {tx('Защитена Платформа за Членове', 'Protected Members Platform')}</span>
         </div>
 
         {/* Hero Title & Description */}
         <div className="space-y-4 max-w-3xl">
           <h2 className="text-3xl sm:text-5xl font-black text-ink tracking-tight leading-tight uppercase">
-            Инвестирайте Интелигентно с <span className="text-indigo-400 underline decoration-indigo-500/40 decoration-4">Фундаментални Данни</span>
+            {tx('Инвестирайте Интелигентно с', 'Invest Smarter with')}{' '}
+            <span className="text-indigo-400 underline decoration-indigo-500/40 decoration-4">
+              {tx('Фундаментални Данни', 'Fundamental Data')}
+            </span>
           </h2>
           <p className="text-sm sm:text-base text-ink-muted leading-relaxed max-w-2xl mx-auto">
-            Влезте във вашия акаунт или се регистрирайте безплатно, за да отключите пълния достъп до интерактивните финансови коефициенти, личния си портфейл и автоматичните сигнали за оценка.
+            {tx(
+              'Влезте във вашия акаунт или се регистрирайте безплатно, за да отключите пълния достъп до интерактивните финансови коефициенти, личния си портфейл и автоматичните сигнали за оценка.',
+              'Sign in to your account or register for free to unlock full access to interactive financial ratios, your personal portfolio tracker, valuation charts, and fair value signals.'
+            )}
           </p>
         </div>
 
@@ -126,7 +137,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm uppercase tracking-wider shadow-xl shadow-indigo-600/40 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer flex items-center justify-center gap-2.5"
           >
             <Sparkles className="w-4 h-4 text-amber-300" />
-            <span>Безплатна Регистрация</span>
+            <span>{tx('Безплатна Регистрация', 'Free Registration')}</span>
           </button>
 
           <button
@@ -134,7 +145,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-bg-card hover:bg-bg-card-hover border border-border text-ink font-extrabold text-sm uppercase tracking-wider shadow-md transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer flex items-center justify-center gap-2.5"
           >
             <LogIn className="w-4 h-4 text-indigo-400" />
-            <span>Влез в Акаунта</span>
+            <span>{tx('Влез в Акаунта', 'Sign In')}</span>
           </button>
         </div>
 
@@ -145,7 +156,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
               className="text-xs sm:text-sm font-extrabold text-ink-muted hover:text-indigo-400 transition-colors flex items-center gap-2 cursor-pointer group py-1 px-3 rounded-xl hover:bg-card border border-transparent hover:border-border"
             >
               <Compass className="w-4 h-4 text-amber-400 group-hover:rotate-45 transition-transform" />
-              <span>Продължи като Гост (Демо преглед на платформата)</span>
+              <span>{tx('Продължи като Гост (Демо преглед на платформата)', 'Continue as Guest (Platform Preview)')}</span>
               <span className="text-indigo-400 group-hover:translate-x-1 transition-transform">→</span>
             </button>
           </div>
@@ -160,7 +171,10 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             </div>
             <h3 className="font-extrabold text-sm text-ink uppercase tracking-wide">Stock Checklist Table</h3>
             <p className="text-xs text-ink-muted leading-relaxed">
-              54 финансови показателя с автоматично изчисляване на значки (🟢 Зелен, 🟡 Жълт, 🔴 Червен).
+              {tx(
+                '54 финансови показателя с автоматично изчисляване на значки (🟢 Зелен, 🟡 Жълт, 🔴 Червен).',
+                '54 financial indicators with automatic signal badges (🟢 Green, 🟡 Yellow, 🔴 Red).'
+              )}
             </p>
           </div>
 
@@ -168,9 +182,12 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
               <PieChart className="w-5 h-5" />
             </div>
-            <h3 className="font-extrabold text-sm text-ink uppercase tracking-wide">Персонален Портфейл</h3>
+            <h3 className="font-extrabold text-sm text-ink uppercase tracking-wide">{tx('Персонален Портфейл', 'Personal Portfolio')}</h3>
             <p className="text-xs text-ink-muted leading-relaxed">
-              Автоматично синхронизиране на транзакции, позиции и дивиденти в реално време през Firebase Cloud.
+              {tx(
+                'Автоматично синхронизиране на транзакции, позиции и дивиденти в реално време през Firebase Cloud.',
+                'Real-time cloud sync for transactions, positions, and dividends via Firebase Cloud.'
+              )}
             </p>
           </div>
 
@@ -178,9 +195,12 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
               <Zap className="w-5 h-5" />
             </div>
-            <h3 className="font-extrabold text-sm text-ink uppercase tracking-wide">Живи Пазарни Котировки</h3>
+            <h3 className="font-extrabold text-sm text-ink uppercase tracking-wide">{tx('Живи Пазарни Котировки', 'Live Market Quotes')}</h3>
             <p className="text-xs text-ink-muted leading-relaxed">
-              Интеграция с Yahoo Finance и TradingView за акции, индекси и валутни курсове.
+              {tx(
+                'Интеграция с Yahoo Finance и TradingView за акции, индекси и валутни курсове.',
+                'Cross-verified Yahoo Finance, SEC EDGAR, and TradingView data for stocks, indices, and FX.'
+              )}
             </p>
           </div>
 
@@ -188,9 +208,12 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
               <Database className="w-5 h-5" />
             </div>
-            <h3 className="font-extrabold text-sm text-ink uppercase tracking-wide">Защитена Сигурност</h3>
+            <h3 className="font-extrabold text-sm text-ink uppercase tracking-wide">{tx('Защитена Сигурност', 'Isolated Security')}</h3>
             <p className="text-xs text-ink-muted leading-relaxed">
-              Всеки потребител има самостоятелно криптирано пространството за личните си инвестиции.
+              {tx(
+                'Всеки потребител има самостоятелно криптирано пространство за личните си инвестиции.',
+                'Every user has a private isolated workspace for their personal portfolio and saved views.'
+              )}
             </p>
           </div>
 
@@ -202,7 +225,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
       <footer className="w-full border-t border-border/60 py-4 text-center text-xs text-ink-faint bg-bg-card/40">
         <div className="flex items-center justify-center gap-2">
           <Lock className="w-3.5 h-3.5 text-indigo-400" />
-          <span>Данните в платформата са достъпни единствено за регистрирани потребители.</span>
+          <span>{tx('Данните в платформата са достъпни единствено за регистрирани потребители.', 'Personal portfolio data is strictly private to registered users.')}</span>
         </div>
       </footer>
 
@@ -219,7 +242,7 @@ export function LandingAuthGate({ onOpenAuth, onContinueAsGuest, isDark, onToggl
             <button
               onClick={() => setShowLogoModal(false)}
               className="absolute top-4 right-4 p-2 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 transition-colors cursor-pointer"
-              title="Затвори"
+              title={tx('Затвори', 'Close')}
             >
               <X className="w-5 h-5" />
             </button>

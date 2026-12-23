@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Stock } from '../types';
 import { GLOBAL_TICKERS_CATALOG } from '../utils/globalTickersCatalog';
+import { useLanguage } from '../contexts/LanguageContext';
 
 type MainTab = 'home' | 'table' | 'stocks' | 'etf' | 'alerts' | 'portfolio' | 'news' | 'ai';
 
@@ -37,17 +38,17 @@ interface Props {
   onOpenDcf: () => void;
 }
 
-const NAV_ACTIONS: Array<{ id: string; label: string; hint: string; icon: React.ReactNode; action: 'tab' | 'calendar' | 'dcf'; tab?: MainTab }> = [
-  { id: 'home', label: 'Home (Начало)', hint: 'Табло и пазарен преглед', icon: <Home className="w-4 h-4 text-indigo-400" />, action: 'tab', tab: 'home' },
-  { id: 'stocks', label: 'Stocks Deep Analysis', hint: '9-табов фундаментален анализ', icon: <BarChart2 className="w-4 h-4 text-blue-400" />, action: 'tab', tab: 'stocks' },
-  { id: 'etf', label: 'ETF Screener & Explorer', hint: 'US & UCITS ETF фондове', icon: <PieChart className="w-4 h-4 text-purple-400" />, action: 'tab', tab: 'etf' },
-  { id: 'table', label: 'Interactive Table', hint: 'Таблица с всички активи', icon: <Table className="w-4 h-4 text-indigo-400" />, action: 'tab', tab: 'table' },
-  { id: 'portfolio', label: 'Portfolio Tracker', hint: 'Проследяване на портфейл', icon: <Briefcase className="w-4 h-4 text-emerald-400" />, action: 'tab', tab: 'portfolio' },
-  { id: 'alerts', label: 'Price Alerts', hint: 'Ценови известия', icon: <Bell className="w-4 h-4 text-amber-400" />, action: 'tab', tab: 'alerts' },
-  { id: 'calendar', label: 'Economic Calendar', hint: 'Макроикономически събития', icon: <Calendar className="w-4 h-4 text-indigo-400" />, action: 'calendar' },
-  { id: 'news', label: 'News', hint: 'Пазарни новини', icon: <Newspaper className="w-4 h-4 text-sky-400" />, action: 'tab', tab: 'news' },
-  { id: 'ai', label: 'AI Анализ (MASTER PROMPT 5.0)', hint: 'Институционален AI анализ', icon: <Sparkles className="w-4 h-4 text-amber-400" />, action: 'tab', tab: 'ai' },
-  { id: 'dcf', label: 'DCF Калкулатор', hint: 'Справедлива стойност', icon: <Scale className="w-4 h-4 text-blue-400" />, action: 'dcf' },
+const NAV_ACTIONS: Array<{ id: string; labelBg: string; labelEn: string; hintBg: string; hintEn: string; icon: React.ReactNode; action: 'tab' | 'calendar' | 'dcf'; tab?: MainTab }> = [
+  { id: 'home', labelBg: 'Home (Начало)', labelEn: 'Home', hintBg: 'Табло и пазарен преглед', hintEn: 'Dashboard & market overview', icon: <Home className="w-4 h-4 text-indigo-400" />, action: 'tab', tab: 'home' },
+  { id: 'stocks', labelBg: 'Stocks Deep Analysis', labelEn: 'Stocks Deep Analysis', hintBg: '9-табов фундаментален анализ', hintEn: '9-tab fundamental analysis', icon: <BarChart2 className="w-4 h-4 text-blue-400" />, action: 'tab', tab: 'stocks' },
+  { id: 'etf', labelBg: 'ETF Screener & Explorer', labelEn: 'ETF Screener & Explorer', hintBg: 'US & UCITS ETF фондове', hintEn: 'US & UCITS ETF funds', icon: <PieChart className="w-4 h-4 text-purple-400" />, action: 'tab', tab: 'etf' },
+  { id: 'table', labelBg: 'Interactive Table', labelEn: 'Interactive Table', hintBg: 'Таблица с всички активи', hintEn: 'Full stock screening table', icon: <Table className="w-4 h-4 text-indigo-400" />, action: 'tab', tab: 'table' },
+  { id: 'portfolio', labelBg: 'Portfolio Tracker', labelEn: 'Portfolio Tracker', hintBg: 'Проследяване на портфейл', hintEn: 'Track holdings & dividends', icon: <Briefcase className="w-4 h-4 text-emerald-400" />, action: 'tab', tab: 'portfolio' },
+  { id: 'alerts', labelBg: 'Price Alerts', labelEn: 'Price Alerts', hintBg: 'Ценови известия', hintEn: 'Custom price triggers', icon: <Bell className="w-4 h-4 text-amber-400" />, action: 'tab', tab: 'alerts' },
+  { id: 'calendar', labelBg: 'Economic Calendar', labelEn: 'Economic Calendar', hintBg: 'Макроикономически събития', hintEn: 'Macroeconomic events', icon: <Calendar className="w-4 h-4 text-indigo-400" />, action: 'calendar' },
+  { id: 'news', labelBg: 'News', labelEn: 'News', hintBg: 'Пазарни новини', hintEn: 'Market & company news', icon: <Newspaper className="w-4 h-4 text-sky-400" />, action: 'tab', tab: 'news' },
+  { id: 'ai', labelBg: 'AI Анализ (MASTER PROMPT 5.0)', labelEn: 'AI Analysis (MASTER PROMPT 5.0)', hintBg: 'Институционален AI анализ', hintEn: 'Institutional AI research', icon: <Sparkles className="w-4 h-4 text-amber-400" />, action: 'tab', tab: 'ai' },
+  { id: 'dcf', labelBg: 'DCF Калкулатор', labelEn: 'DCF Calculator', hintBg: 'Справедлива стойност', hintEn: 'Intrinsic fair value', icon: <Scale className="w-4 h-4 text-blue-400" />, action: 'dcf' },
 ];
 
 export default function CommandPaletteModal({
@@ -59,6 +60,7 @@ export default function CommandPaletteModal({
   onOpenCalendar,
   onOpenDcf,
 }: Props) {
+  const { tx } = useLanguage();
   const [query, setQuery] = useState('');
   const [remoteHits, setRemoteHits] = useState<RemoteHit[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
@@ -148,7 +150,11 @@ export default function CommandPaletteModal({
   const filteredNav = useMemo(() => {
     if (!cleanQ) return NAV_ACTIONS;
     return NAV_ACTIONS.filter(
-      a => a.label.toUpperCase().includes(cleanQ) || a.hint.toUpperCase().includes(cleanQ)
+      a =>
+        a.labelBg.toUpperCase().includes(cleanQ) ||
+        a.labelEn.toUpperCase().includes(cleanQ) ||
+        a.hintBg.toUpperCase().includes(cleanQ) ||
+        a.hintEn.toUpperCase().includes(cleanQ)
     );
   }, [cleanQ]);
 
@@ -201,7 +207,7 @@ export default function CommandPaletteModal({
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Търси акция, ETF, или секция (напр. NVDA, SXR8.DE, 6638.T, Calendar)..."
+            placeholder={tx('Търси акция, ETF, или секция (напр. NVDA, SXR8.DE, 6638.T, Calendar)...', 'Search stock, ETF, or section (e.g. NVDA, SXR8.DE, Calendar)...')}
             className="flex-1 bg-transparent text-sm font-medium text-ink placeholder:text-ink-faint focus:outline-none"
           />
           {remoteLoading && <Loader2 className="w-4 h-4 animate-spin text-indigo-400 shrink-0" />}
@@ -219,7 +225,7 @@ export default function CommandPaletteModal({
           {localStocks.length > 0 && (
             <div className="space-y-1">
               <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-ink-faint">
-                Активи и каталог
+                {tx('Активи и каталог', 'Stocks & Catalog')}
               </div>
               {localStocks.map(s => (
                 <button
@@ -243,7 +249,7 @@ export default function CommandPaletteModal({
           {remoteHits.length > 0 && (
             <div className="space-y-1 pt-1 border-t border-border/50">
               <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-ink-faint">
-                Глобални борси (Yahoo Finance)
+                {tx('Глобални борси (Yahoo Finance)', 'Global Exchanges (Yahoo Finance)')}
               </div>
               {remoteHits.map(r => (
                 <button
@@ -276,7 +282,7 @@ export default function CommandPaletteModal({
           {filteredNav.length > 0 && (
             <div className="space-y-1 pt-1 border-t border-border/50">
               <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-ink-faint">
-                Бърза навигация
+                {tx('Бърза навигация', 'Quick Navigation')}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
                 {filteredNav.map(item => (
@@ -293,8 +299,8 @@ export default function CommandPaletteModal({
                   >
                     <span className="shrink-0">{item.icon}</span>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-ink truncate">{item.label}</div>
-                      <div className="text-[10px] text-ink-faint truncate">{item.hint}</div>
+                      <div className="text-xs font-bold text-ink truncate">{tx(item.labelBg, item.labelEn)}</div>
+                      <div className="text-[10px] text-ink-faint truncate">{tx(item.hintBg, item.hintEn)}</div>
                     </div>
                   </button>
                 ))}
@@ -305,8 +311,8 @@ export default function CommandPaletteModal({
 
         {/* Footer Hint */}
         <div className="px-4 py-2 border-t border-border/60 bg-bg/40 flex items-center justify-between text-[10px] text-ink-faint">
-          <span>Бърз достъп до активи, ETF-и и инструменти</span>
-          <span className="font-mono">ESC за затваряне</span>
+          <span>{tx('Бърз достъп до активи, ETF-и и инструменти', 'Quick access to stocks, ETFs, and tools')}</span>
+          <span className="font-mono">{tx('ESC за затваряне', 'ESC to close')}</span>
         </div>
       </div>
     </div>

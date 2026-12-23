@@ -26,6 +26,7 @@ import {
   User as FirebaseUser
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   isOpen: boolean;
@@ -44,6 +45,7 @@ export const AuthModal: React.FC<Props> = ({
   onContinueAsGuest,
   featureNotice
 }) => {
+  const { tx } = useLanguage();
   const [activeTab, setActiveTab] = useState<'login' | 'register' | 'forgot'>(initialTab || (currentUser ? 'login' : 'login'));
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -102,31 +104,31 @@ export const AuthModal: React.FC<Props> = ({
 
     const formattedEmail = formatEmail(emailOrUsername);
     if (!formattedEmail || !password) {
-      setError('Моля попълнете имейл/потребителско име и парола!');
+      setError(tx('Моля попълнете имейл/потребителско име и парола!', 'Please enter your email/username and password.'));
       return;
     }
 
     try {
       setLoading(true);
       await signInWithEmailAndPassword(auth, formattedEmail, password);
-      setSuccess('Успешен вход! Данните се синхронизират...');
+      setSuccess(tx('Успешен вход! Данните се синхронизират...', 'Signed in! Syncing your data...'));
       onClose();
     } catch (err: any) {
       console.error("Login error:", err);
       if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-        setError('Грешно потребителско име/имейл или парола! Проверете главни/малки букви или кликнете на "Нова Регистрация" горе.');
+        setError(tx('Грешно потребителско име/имейл или парола! Проверете главни/малки букви или кликнете на "Нова Регистрация" горе.', 'Invalid username/email or password. Check capitalization or click "Create Account" above.'));
       } else if (err.code === 'auth/invalid-email') {
-        setError('Невалиден формат на имейл или потребителско име!');
+        setError(tx('Невалиден формат на имейл или потребителско име!', 'Invalid email or username format.'));
       } else if (err.code === 'auth/too-many-requests') {
-        setError('Твърде много неуспешни опити! Достъпът е временно ограничен от съображения за сигурност. Моля изчакайте малко или използвайте "Забравена парола".');
+        setError(tx('Твърде много неуспешни опити! Достъпът е временно ограничен от съображения за сигурност. Моля изчакайте малко или използвайте "Забравена парола".', 'Too many failed attempts. Please wait a moment or use "Forgot password".'));
       } else if (err.code === 'auth/network-request-failed') {
-        setError('Проблем с мрежата или интернет връзката на устройството. Моля опитайте отново или влезте като Гост.');
+        setError(tx('Проблем с мрежата или интернет връзката на устройството. Моля опитайте отново или влезте като Гост.', 'Network error. Please try again or continue as Guest.'));
       } else if (err.code === 'auth/user-disabled') {
-        setError('Този профил е временно деактивиран.');
+        setError(tx('Този профил е временно деактивиран.', 'This account has been temporarily disabled.'));
       } else if (err.code === 'auth/configuration-not-found') {
-        setError('Моля активирайте "Email/Password" във Firebase Console или използвайте Гост достъп.');
+        setError(tx('Моля активирайте "Email/Password" във Firebase Console или използвайте Гост достъп.', 'Please enable "Email/Password" in Firebase Console or continue as Guest.'));
       } else {
-        setError(err.message || 'Грешка при вход. Опитайте отново!');
+        setError(err.message || tx('Грешка при вход. Опитайте отново!', 'Sign-in error. Please try again.'));
       }
     } finally {
       setLoading(false);
@@ -140,17 +142,17 @@ export const AuthModal: React.FC<Props> = ({
 
     const formattedEmail = formatEmail(emailOrUsername);
     if (!formattedEmail || !password) {
-      setError('Моля попълнете всички задължителни полета!');
+      setError(tx('Моля попълнете всички задължителни полета!', 'Please fill in all required fields.'));
       return;
     }
 
     if (password.length < 6) {
-      setError('Паролата трябва да е поне 6 символа!');
+      setError(tx('Паролата трябва да е поне 6 символа!', 'Password must be at least 6 characters.'));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Паролите не съвпадат!');
+      setError(tx('Паролите не съвпадат!', 'Passwords do not match.'));
       return;
     }
 
@@ -166,13 +168,13 @@ export const AuthModal: React.FC<Props> = ({
       if (isRealEmail(emailOrUsername)) {
         try {
           await sendEmailVerification(userCred.user);
-          setSuccess('Акаунтът е създаден! Изпратихме имейл за потвърждение.');
+          setSuccess(tx('Акаунтът е създаден! Изпратихме имейл за потвърждение.', 'Account created! Verification email sent.'));
         } catch (emailErr) {
           console.warn("Could not send email verification:", emailErr);
-          setSuccess('Акаунтът е създаден успешно!');
+          setSuccess(tx('Акаунтът е създаден успешно!', 'Account created successfully!'));
         }
       } else {
-        setSuccess('Акаунтът е създаден успешно! Влязохте в профила си.');
+        setSuccess(tx('Акаунтът е създаден успешно! Влязохте в профила си.', 'Account created! You are now signed in.'));
       }
 
       setTimeout(() => {
@@ -181,15 +183,15 @@ export const AuthModal: React.FC<Props> = ({
     } catch (err: any) {
       console.error("Register error:", err);
       if (err.code === 'auth/email-already-in-use') {
-        setError('Този имейл/потребителско име вече е регистриран! Моля преминете на таб "Вход с Имейл".');
+        setError(tx('Този имейл/потребителско име вече е регистриран! Моля преминете на таб "Вход с Имейл".', 'This email/username is already registered. Please switch to the "Sign In" tab.'));
       } else if (err.code === 'auth/weak-password') {
-        setError('Паролата е прекалено слаба (поне 6 символа).');
+        setError(tx('Паролата е прекалено слаба (поне 6 символа).', 'Password is too weak (at least 6 characters).'));
       } else if (err.code === 'auth/network-request-failed') {
-        setError('Проблем с интернет връзката на устройството. Опитайте отново.');
+        setError(tx('Проблем с интернет връзката на устройството. Опитайте отново.', 'Network connection error. Please try again.'));
       } else if (err.code === 'auth/configuration-not-found') {
-        setError('Моля активирайте "Email/Password" във Firebase Console (Authentication -> Sign-in method -> Enable).');
+        setError(tx('Моля активирайте "Email/Password" във Firebase Console (Authentication -> Sign-in method -> Enable).', 'Please enable "Email/Password" in Firebase Console.'));
       } else {
-        setError(err.message || 'Грешка при регистрация.');
+        setError(err.message || tx('Грешка при регистрация.', 'Registration error.'));
       }
     } finally {
       setLoading(false);
@@ -203,29 +205,29 @@ export const AuthModal: React.FC<Props> = ({
 
     const formattedEmail = formatEmail(emailOrUsername);
     if (!formattedEmail) {
-      setError('Моля въведете Вашия имейл!');
+      setError(tx('Моля въведете Вашия имейл!', 'Please enter your email address.'));
       return;
     }
 
     if (formattedEmail.endsWith('@stocktracker.app')) {
-      setError('За акаунти, регистрирани само с потребителско име, възстановяването по имейл не е налично. Въведете Вашия реален имейл или регистрирайте нов акаунт.');
+      setError(tx('За акаунти, регистрирани само с потребителско име, възстановяването по имейл не е налично. Въведете Вашия реален имейл или регистрирайте нов акаунт.', 'Email password reset is not available for username-only accounts. Enter your real email or create a new account.'));
       return;
     }
 
     try {
       setLoading(true);
       await sendPasswordResetEmail(auth, formattedEmail);
-      setSuccess('Изпратихме ви имейл с инструкции за възстановяване на паролата! Проверете входящата поща и спам папката.');
+      setSuccess(tx('Изпратихме ви имейл с инструкции за възстановяване на паролата! Проверете входящата поща и спам папката.', 'Password reset instructions sent! Check your inbox and spam folder.'));
     } catch (err: any) {
       console.error("Password reset error:", err);
       if (err.code === 'auth/user-not-found') {
-        setError('Не открихме акаунт с този имейл адрес.');
+        setError(tx('Не открихме акаунт с този имейл адрес.', 'No account found with this email address.'));
       } else if (err.code === 'auth/invalid-email') {
-        setError('Невалиден формат на имейл адреса.');
+        setError(tx('Невалиден формат на имейл адреса.', 'Invalid email address format.'));
       } else if (err.code === 'auth/network-request-failed') {
-        setError('Проблем с интернет връзката. Опитайте отново.');
+        setError(tx('Проблем с интернет връзката. Опитайте отново.', 'Network error. Please try again.'));
       } else {
-        setError('Грешка при изпращане на имейла. Моля опитайте отново.');
+        setError(tx('Грешка при изпращане на имейла. Моля опитайте отново.', 'Error sending reset email. Please try again.'));
       }
     } finally {
       setLoading(false);
@@ -238,10 +240,10 @@ export const AuthModal: React.FC<Props> = ({
       setLoading(true);
       setError('');
       await sendEmailVerification(currentUser);
-      setSuccess('Потвърдителният имейл е изпратен отново! Проверете пощата си.');
+      setSuccess(tx('Потвърдителният имейл е изпратен отново! Проверете пощата си.', 'Verification email resent! Check your inbox.'));
     } catch (err: any) {
       console.error("Resend verification error:", err);
-      setError('Грешка при изпращане на писмото.');
+      setError(tx('Грешка при изпращане на писмото.', 'Error sending verification email.'));
     } finally {
       setLoading(false);
     }
@@ -262,12 +264,12 @@ export const AuthModal: React.FC<Props> = ({
         localStorage.removeItem('user_portfolio_base_currency');
       } catch {}
       await signOut(auth);
-      setSuccess('Излязохте от акаунта си.');
+      setSuccess(tx('Излязохте от акаунта си.', 'Signed out successfully.'));
       setTimeout(() => {
         onClose();
       }, 800);
     } catch (err: any) {
-      setError('Грешка при изход.');
+      setError(tx('Грешка при изход.', 'Sign-out error.'));
     } finally {
       setLoading(false);
     }
@@ -289,17 +291,17 @@ export const AuthModal: React.FC<Props> = ({
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-black text-ink tracking-tight">
-                {currentUser ? 'Моят Акаунт & Синхронизация' : 'Вход / Регистрация в Профила'}
+                {currentUser ? tx('Моят Акаунт & Синхронизация', 'My Account & Cloud Sync') : tx('Вход / Регистрация в Профила', 'Sign In / Create Account')}
               </h2>
               <p className="text-[11px] font-semibold text-ink-muted leading-tight">
-                Защитено портфолио и синхронизация на всички устройства
+                {tx('Защитено портфолио и синхронизация на всички устройства', 'Private portfolio and cloud sync across all devices')}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl text-ink-muted hover:text-ink hover:bg-card transition-colors cursor-pointer shrink-0"
-            title="Затвори"
+            title={tx('Затвори', 'Close')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -312,24 +314,24 @@ export const AuthModal: React.FC<Props> = ({
               <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-xs font-black text-emerald-300 uppercase tracking-wider">
-                  Акаунтът е влязъл успешно!
+                  {tx('Акаунтът е влязъл успешно!', 'Signed in successfully')}
                 </h3>
                 <p className="text-sm font-extrabold text-ink mt-1">
                   {currentUser.displayName || currentUser.email}
                 </p>
                 <p className="text-[11px] text-emerald-400/90 font-medium mt-0.5">
-                  🟢 Автоматичната синхронизация работи в реално време на всички ваши устройства.
+                  🟢 {tx('Автоматичната синхронизация работи в реално време на всички ваши устройства.', 'Automatic real-time cloud sync is active across all your devices.')}
                 </p>
                 {currentUser.email && !currentUser.email.endsWith('@stocktracker.app') && (
                   <div className="mt-2.5 pt-2 border-t border-emerald-500/20 text-[11px]">
                     {currentUser.emailVerified ? (
                       <span className="text-emerald-300 font-bold flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        Имейлът е потвърден
+                        {tx('Имейлът е потвърден', 'Email verified')}
                       </span>
                     ) : (
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <span className="text-amber-300 font-medium">Очаква потвърждение</span>
+                        <span className="text-amber-300 font-medium">{tx('Очаква потвърждение', 'Pending verification')}</span>
                         <button
                           type="button"
                           onClick={handleResendVerificationEmail}
@@ -337,7 +339,7 @@ export const AuthModal: React.FC<Props> = ({
                           className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-lg font-bold border border-amber-500/30 transition-all text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                         >
                           <Send className="w-3 h-3" />
-                          Изпрати имейл отново
+                          {tx('Изпрати имейл отново', 'Resend verification email')}
                         </button>
                       </div>
                     )}
@@ -366,7 +368,7 @@ export const AuthModal: React.FC<Props> = ({
                 className="w-full py-3 px-4 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-extrabold text-xs rounded-xl border border-rose-500/40 transition-all flex items-center justify-center gap-2 cursor-pointer uppercase"
               >
                 <LogOut className="w-4 h-4" />
-                {loading ? 'Излизане...' : 'Изход от Акаунта'}
+                {loading ? tx('Излизане...', 'Signing out...') : tx('Изход от Акаунта', 'Sign Out')}
               </button>
             </div>
           </div>
@@ -392,7 +394,7 @@ export const AuthModal: React.FC<Props> = ({
                 }`}
               >
                 <LogIn className="w-4 h-4" />
-                <span>Вход с Имейл</span>
+                <span>{tx('Вход с Имейл', 'Sign In')}</span>
               </button>
               <button
                 type="button"
@@ -404,7 +406,7 @@ export const AuthModal: React.FC<Props> = ({
                 }`}
               >
                 <UserPlus className="w-4 h-4" />
-                <span>Нова Регистрация</span>
+                <span>{tx('Нова Регистрация', 'Create Account')}</span>
               </button>
             </div>
 
@@ -427,13 +429,13 @@ export const AuthModal: React.FC<Props> = ({
               <form onSubmit={handleLogin} className="space-y-3.5 py-1">
                 <div>
                   <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1">
-                    Имейл или Потребителско име
+                    {tx('Имейл или Потребителско име', 'Email or Username')}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 absolute left-3 top-3 text-ink-muted" />
                     <input
                       type="text"
-                      placeholder="напр. yoan@gmail.com или yoan"
+                      placeholder={tx('напр. yoan@gmail.com или yoan', 'e.g. name@email.com or username')}
                       value={emailOrUsername}
                       onChange={(e) => setEmailOrUsername(e.target.value)}
                       autoCapitalize="none"
@@ -449,14 +451,14 @@ export const AuthModal: React.FC<Props> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-bold text-ink uppercase tracking-wider">
-                      Парола
+                      {tx('Парола', 'Password')}
                     </label>
                     <button
                       type="button"
                       onClick={() => { setActiveTab('forgot'); setError(''); setSuccess(''); }}
                       className="text-xs font-bold text-indigo-400 hover:underline cursor-pointer"
                     >
-                      Забравена парола?
+                      {tx('Забравена парола?', 'Forgot password?')}
                     </button>
                   </div>
                   <div className="relative">
@@ -477,7 +479,7 @@ export const AuthModal: React.FC<Props> = ({
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-2 top-2 p-1.5 text-ink-muted hover:text-ink cursor-pointer"
-                      title={showPassword ? "Скрий паролата" : "Покажи паролата"}
+                      title={showPassword ? tx('Скрий паролата', 'Hide password') : tx('Покажи паролата', 'Show password')}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -490,7 +492,7 @@ export const AuthModal: React.FC<Props> = ({
                   className="w-full mt-3 py-3 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase rounded-xl shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <LogIn className="w-4 h-4" />
-                  {loading ? 'Влизане...' : 'Влез в Акаунта'}
+                  {loading ? tx('Влизане...', 'Signing in...') : tx('Влез в Акаунта', 'Sign In')}
                 </button>
               </form>
             )}
@@ -500,13 +502,13 @@ export const AuthModal: React.FC<Props> = ({
               <form onSubmit={handleForgotPassword} className="space-y-3.5 py-1">
                 <div>
                   <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1">
-                    Вашият Имейл адрес
+                    {tx('Вашият Имейл адрес', 'Your Email Address')}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 absolute left-3 top-3 text-ink-muted" />
                     <input
                       type="email"
-                      placeholder="напр. yoan@gmail.com"
+                      placeholder={tx('напр. yoan@gmail.com', 'e.g. name@email.com')}
                       value={emailOrUsername}
                       onChange={(e) => setEmailOrUsername(e.target.value)}
                       autoCapitalize="none"
@@ -518,7 +520,7 @@ export const AuthModal: React.FC<Props> = ({
                     />
                   </div>
                   <p className="text-xs text-ink-muted mt-1.5">
-                    Ще ви изпратим линк за смяна на паролата в пощата.
+                    {tx('Ще ви изпратим линк за смяна на паролата в пощата.', 'We will send a password reset link to your email.')}
                   </p>
                 </div>
 
@@ -528,7 +530,7 @@ export const AuthModal: React.FC<Props> = ({
                     onClick={() => setActiveTab('login')}
                     className="py-3 px-4 bg-card border border-border text-ink font-bold text-xs rounded-xl hover:bg-card-hover transition-colors cursor-pointer"
                   >
-                    Назад
+                    {tx('Назад', 'Back')}
                   </button>
                   <button
                     type="submit"
@@ -536,7 +538,7 @@ export const AuthModal: React.FC<Props> = ({
                     className="flex-1 py-3 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase rounded-xl shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Send className="w-4 h-4" />
-                    {loading ? 'Изпращане...' : 'Изпрати линк'}
+                    {loading ? tx('Изпращане...', 'Sending...') : tx('Изпрати линк', 'Send Reset Link')}
                   </button>
                 </div>
               </form>
@@ -547,13 +549,13 @@ export const AuthModal: React.FC<Props> = ({
               <form onSubmit={handleRegister} className="space-y-3.5 py-1">
                 <div>
                   <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1">
-                    Вашето Име (опционално)
+                    {tx('Вашето Име (опционално)', 'Your Name (optional)')}
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 absolute left-3 top-3 text-ink-muted" />
                     <input
                       type="text"
-                      placeholder="напр. Йоан Зографов"
+                      placeholder={tx('напр. Йоан Зографов', 'e.g. John Doe')}
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       autoCapitalize="words"
@@ -566,13 +568,13 @@ export const AuthModal: React.FC<Props> = ({
 
                 <div>
                   <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1">
-                    Имейл адрес или Потребителско име *
+                    {tx('Имейл адрес или Потребителско име *', 'Email Address or Username *')}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 absolute left-3 top-3 text-ink-muted" />
                     <input
                       type="text"
-                      placeholder="напр. yoan@gmail.com или yoan"
+                      placeholder={tx('напр. yoan@gmail.com или yoan', 'e.g. name@email.com or username')}
                       value={emailOrUsername}
                       onChange={(e) => setEmailOrUsername(e.target.value)}
                       autoCapitalize="none"
@@ -587,7 +589,7 @@ export const AuthModal: React.FC<Props> = ({
 
                 <div>
                   <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1">
-                    Парола (поне 6 символа) *
+                    {tx('Парола (поне 6 символа) *', 'Password (min. 6 characters) *')}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 absolute left-3 top-3 text-ink-muted" />
@@ -607,7 +609,7 @@ export const AuthModal: React.FC<Props> = ({
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-2 top-2 p-1.5 text-ink-muted hover:text-ink cursor-pointer"
-                      title={showPassword ? "Скрий паролата" : "Покажи паролата"}
+                      title={showPassword ? tx('Скрий паролата', 'Hide password') : tx('Покажи паролата', 'Show password')}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -616,7 +618,7 @@ export const AuthModal: React.FC<Props> = ({
 
                 <div>
                   <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1">
-                    Повтори Паролата *
+                    {tx('Повтори Паролата *', 'Confirm Password *')}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 absolute left-3 top-3 text-ink-muted" />
@@ -641,7 +643,7 @@ export const AuthModal: React.FC<Props> = ({
                   className="w-full mt-3 py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase rounded-xl shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
-                  {loading ? 'Създаване...' : 'Създай Нов Акаунт'}
+                  {loading ? tx('Създаване...', 'Creating...') : tx('Създай Нов Акаунт', 'Create Account')}
                 </button>
               </form>
             )}
@@ -655,7 +657,7 @@ export const AuthModal: React.FC<Props> = ({
                   className="text-xs font-extrabold text-ink-muted hover:text-indigo-400 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer py-1 px-3 rounded-lg hover:bg-card"
                 >
                   <Compass className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Или продължи като Гост (без профил) →</span>
+                  <span>{tx('Или продължи като Гост (без профил) →', 'Or continue as Guest (no account) →')}</span>
                 </button>
               </div>
             )}

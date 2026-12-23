@@ -25,6 +25,7 @@ import TopStocksView from './TopStocksView';
 import EarningsCalendarView from './EarningsCalendarView';
 import CorporateActionsView from './CorporateActionsView';
 import EarningsReleasesView from './EarningsReleasesView';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export const STOCKS_HUB_NAV_ITEMS: Array<{
   id: StocksHubSubView;
@@ -56,6 +57,7 @@ export default function StocksHubContainer({
   onChangeSubView,
   onSelectSymbol,
 }: StocksHubContainerProps) {
+  const { tx } = useLanguage();
   return (
     <div className="space-y-4">
       {/* Compact horizontal quick-switcher for mobile & fast switching */}
@@ -63,6 +65,7 @@ export default function StocksHubContainer({
         {STOCKS_HUB_NAV_ITEMS.map(item => {
           const Icon = item.icon;
           const active = item.id === subView;
+          const label = item.id === 'explorer' ? tx('Анализ на акция', 'Stock Analysis') : item.label;
           return (
             <button
               key={item.id}
@@ -75,7 +78,7 @@ export default function StocksHubContainer({
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
-              <span>{item.label}</span>
+              <span>{label}</span>
             </button>
           );
         })}

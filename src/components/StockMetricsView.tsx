@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ResponsiveContainer,
   BarChart,
@@ -168,6 +169,7 @@ function downloadDelimitedFile(filename: string, headers: string[], rows: string
 }
 
 export default function StockMetricsView({ ticker, companyName, exchange }: Props) {
+  const { locale, tx } = useLanguage();
   const [data, setData] = useState<StockMetricsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -656,14 +658,14 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
         <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs text-rose-300">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>Неуспешно зареждане на оперативните метрики за {ticker}: {error}</span>
+            <span>{tx(`Неуспешно зареждане на оперативните метрики за ${ticker}:`, `Failed to load operating metrics for ${ticker}:`)} {error}</span>
           </div>
           <button
             type="button"
             onClick={() => setReloadNonce((n) => n + 1)}
             className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
           >
-            Опитай отново
+            {tx('Опитай отново', 'Retry')}
           </button>
         </div>
       )}
@@ -672,9 +674,9 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
       {!loading && !error && data && data.groups.length === 0 && (
         <div className="rounded-2xl border border-border bg-card p-8 text-center space-y-2">
           <BarChart2 className="w-8 h-8 text-ink-faint mx-auto" />
-          <div className="text-sm font-bold text-ink">Няма публикувани оперативни метрики за {data.ticker}</div>
+          <div className="text-sm font-bold text-ink">{tx(`Няма публикувани оперативни метрики за ${data.ticker}`, `No operating metrics published for ${data.ticker}`)}</div>
           <p className="text-xs text-ink-faint max-w-md mx-auto">
-            За тази компания не са налични сегментни или оперативни разбивки от TipRanks / Yahoo Finance.
+            {tx('За тази компания не са налични сегментни или оперативни разбивки от TipRanks / Yahoo Finance.', 'Segment or operating breakdowns are not available for this company.')}
           </p>
         </div>
       )}
@@ -699,7 +701,10 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                 </span>
               </div>
               <p className="text-[11px] text-ink-faint mt-0.5">
-                Реални оперативни KPI показатели, приходи по сегменти, география и разходи — без измислени стойности и без платени ограничения
+                {tx(
+                  'Реални оперативни KPI показатели, приходи по сегменти, география и разходи — без измислени стойности и без платени ограничения',
+                  'Real operating KPIs, revenue by segment, geography, and expenses — live verified data'
+                )}
               </p>
             </div>
 
@@ -711,7 +716,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Търси метрика..."
+                  placeholder={tx('Търси метрика...', 'Search metric...')}
                   className="pl-8 pr-3 py-1.5 w-44 sm:w-52 rounded-xl bg-bg border border-border text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -846,7 +851,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                       <h3 className="text-base font-black text-ink">{group.title}</h3>
                     )}
                     <span className="text-[10px] font-mono text-ink-faint">
-                      {dates.length} {group.hasAnnualOnly ? 'год.' : 'тримесечия'}
+                      {dates.length} {group.hasAnnualOnly ? tx('год.', 'yrs') : tx('тримесечия', 'quarters')}
                     </span>
                   </div>
                 ) : (
@@ -855,7 +860,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                       {group.title}
                     </h3>
                     <span className="text-[10px] font-mono text-ink-faint">
-                      {dates.length} {group.hasAnnualOnly ? 'год.' : 'тримесечия'}
+                      {dates.length} {group.hasAnnualOnly ? tx('год.', 'yrs') : tx('тримесечия', 'quarters')}
                     </span>
                   </div>
                 )}
@@ -965,7 +970,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                 type="button"
                 onClick={() => setActiveView('overview')}
                 className="p-1.5 rounded-lg border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink transition-colors cursor-pointer shrink-0"
-                title="Обратно към всички метрики"
+                title={tx('Обратно към всички метрики', 'Back to all metrics')}
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -974,7 +979,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                   {data.companyName} ({data.ticker}) {activeGroup.title}
                 </h2>
                 <p className="text-[11px] text-ink-faint">
-                  {activeGroup.hasAnnualOnly ? 'Годишни данни' : freq === 'ttm' ? 'Trailing Twelve Months (TTM)' : 'Тримесечни данни (Quarterly)'} • Валута: {data.currency}
+                  {activeGroup.hasAnnualOnly ? tx('Годишни данни', 'Annual') : freq === 'ttm' ? 'Trailing Twelve Months (TTM)' : tx('Тримесечни данни (Quarterly)', 'Quarterly')} • {tx('Валута:', 'Currency:')} {data.currency}
                 </p>
               </div>
             </div>
@@ -1689,11 +1694,11 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
       {!loading && data && (
         <div className="pt-2 border-t border-border/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-faint">
           <span>
-            Източник: <strong className="text-ink-muted">{data.sourceLabel}</strong>
-            {data.lastUpdated ? ` • Последна актуализация: ${data.lastUpdated}` : ''}
+            {tx('Източник:', 'Source:')} <strong className="text-ink-muted">{data.sourceLabel}</strong>
+            {data.lastUpdated ? ` • ${tx('Последна актуализация:', 'Last updated:')} ${data.lastUpdated}` : ''}
           </span>
           <span className="font-mono">
-            Заредено: {new Date(data.fetchedAt).toLocaleString('bg-BG')}
+            {tx('Заредено:', 'Fetched:')} {new Date(data.fetchedAt).toLocaleString(locale)}
           </span>
         </div>
       )}
@@ -1792,7 +1797,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                     }}
                     className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
                   >
-                    Отвори пълна история →
+                    {tx('Отвори пълна история →', 'View Full History →')}
                   </button>
                 ) : modalSeries.group.slug ? (
                   <button
@@ -1804,7 +1809,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                     }}
                     className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
                   >
-                    Отвори {modalSeries.group.title} →
+                    {tx(`Отвори ${modalSeries.group.title} →`, `Open ${modalSeries.group.title} →`)}
                   </button>
                 ) : (
                   <span />
@@ -1814,7 +1819,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                   onClick={() => setModalSeries(null)}
                   className="px-3 py-1.5 rounded-lg bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted cursor-pointer"
                 >
-                  Затвори
+                  {tx('Затвори', 'Close')}
                 </button>
               </div>
             </div>

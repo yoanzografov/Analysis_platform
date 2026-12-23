@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface SeriesConfig {
   symbol: string;
@@ -35,6 +36,7 @@ export default function ComparisonInteractiveChart({
   loading,
   error,
 }: ComparisonInteractiveChartProps) {
+  const { tx } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 760, height: 370 });
 
@@ -361,9 +363,9 @@ export default function ComparisonInteractiveChart({
               setDragEndIndex(null);
             }}
             className="text-[11px] font-bold text-ink-muted hover:text-ink cursor-pointer px-1.5"
-            title="Изчисти измерването"
+            title={tx('Изчисти измерването', 'Clear measurement')}
           >
-            ✕ Изчисти
+            ✕ {tx('Изчисти', 'Clear')}
           </button>
         </div>
       )}
@@ -372,7 +374,7 @@ export default function ComparisonInteractiveChart({
         {loading && (
           <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 text-xs font-semibold text-ink-faint bg-card/70 backdrop-blur-2xs rounded-lg">
             <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
-            <span>Зареждане на {metricLabel}...</span>
+            <span>{tx(`Зареждане на ${metricLabel}...`, `Loading ${metricLabel}...`)}</span>
           </div>
         )}
 
@@ -380,7 +382,7 @@ export default function ComparisonInteractiveChart({
           <div className="h-full flex items-center justify-center text-xs text-amber-400">{error}</div>
         ) : !loading && data.length === 0 ? (
           <div className="h-full flex items-center justify-center text-xs text-ink-muted text-center px-6">
-            Няма налични исторически данни за „{metricLabel}“ за избраните активи.
+            {tx(`Няма налични исторически данни за „${metricLabel}“ за избраните активи.`, `No historical data available for "${metricLabel}" for the selected assets.`)}
           </div>
         ) : (
           <>
@@ -610,7 +612,7 @@ export default function ComparisonInteractiveChart({
       {/* Subtle Drag Hint Footer */}
       {!dragStats && data.length > 2 && (
         <div className="px-4 pb-2.5 text-[10px] text-ink-faint text-right">
-          💡 Кликни и влачи върху графиката, за да измериш точната промяна между две дати
+          💡 {tx('Кликни и влачи върху графиката, за да измериш точната промяна между две дати', 'Click and drag across the chart to measure exact change between two dates')}
         </div>
       )}
     </div>

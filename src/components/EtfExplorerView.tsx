@@ -3,6 +3,7 @@ import { ArrowUpRight, TrendingUp, TrendingDown, RefreshCw, Layers } from 'lucid
 import { Stock } from '../types';
 import StockAnalysisSearchCombobox from './StockAnalysisSearchCombobox';
 import EtfProfileView, { EtfListing } from './EtfProfileView';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface EtfItem {
   ticker: string;
@@ -38,6 +39,7 @@ interface Props {
 const CATEGORIES = ['Всички', 'US Index', 'Tech & Growth', 'Dividend', 'Europe UCITS', 'Commodities & Bonds'];
 
 export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
+  const { tx } = useLanguage();
   const [etfs, setEtfs] = useState<EtfItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -210,7 +212,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                 onQueryChange={setQuery}
                 size="hero"
                 hideGlobalStocks
-                placeholder="Търсене на ETF по тикер, борса или ISIN (напр. SXR8.DE, CSPX.L, VWRA.L, IE00B5BMR087)..."
+                placeholder={tx('Търсене на ETF по тикер, борса или ISIN (напр. SXR8.DE, CSPX.L, VWRA.L, IE00B5BMR087)...', 'Search ETF by ticker, exchange, or ISIN (e.g. SXR8.DE, CSPX.L, VWRA.L, IE00B5BMR087)...')}
               />
             </div>
             <button
@@ -218,7 +220,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
               onClick={fetchEtfs}
               disabled={loading}
               className="p-2 rounded-2xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer disabled:opacity-50 shrink-0 shadow-sm"
-              title="Опресни ETF котировките"
+              title={tx('Опресни ETF котировките', 'Refresh ETF quotes')}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
             </button>
@@ -238,7 +240,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                   : 'bg-bg/60 text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
               }`}
             >
-              {cat}
+              {cat === 'Всички' ? tx('Всички', 'All') : cat}
             </button>
           ))}
         </div>
@@ -251,12 +253,12 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
             <thead>
               <tr className="border-b border-border bg-card/80 text-[11px] font-black uppercase tracking-wider text-ink-muted">
                 <th className="py-3 px-4">Ticker / ISIN</th>
-                <th className="py-3 px-4">Име на фонда</th>
-                <th className="py-3 px-4">Категория / Детайли</th>
-                <th className="py-3 px-4 text-right">Размер (AUM)</th>
-                <th className="py-3 px-4 text-right">Цена</th>
-                <th className="py-3 px-4 text-right">Дневна %</th>
-                <th className="py-3 px-4 text-right">52W Диапазон</th>
+                <th className="py-3 px-4">{tx('Име на фонда', 'Fund Name')}</th>
+                <th className="py-3 px-4">{tx('Категория / Детайли', 'Category / Details')}</th>
+                <th className="py-3 px-4 text-right">{tx('Размер (AUM)', 'Fund Size (AUM)')}</th>
+                <th className="py-3 px-4 text-right">{tx('Цена', 'Price')}</th>
+                <th className="py-3 px-4 text-right">{tx('Дневна %', '1D Change')}</th>
+                <th className="py-3 px-4 text-right">{tx('52W Диапазон', '52W Range')}</th>
                 <th className="py-3 px-4 text-right">Div Yield</th>
                 <th className="py-3 px-4 text-right">TER / Expense</th>
                 <th className="py-3 px-4 text-right"></th>
@@ -319,7 +321,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                         </span>
                       </td>
                       <td colSpan={6} className="py-3 px-4 text-right text-[11px] text-ink-muted">
-                        Кликни за пълен преглед и графика →
+                        {tx('Кликни за пълен преглед и графика →', 'Click for full profile & chart →')}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <ArrowUpRight className="w-4 h-4 text-ink-faint group-hover:text-indigo-400 inline-block transition-colors" />
@@ -330,7 +332,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-10 text-center text-ink-muted">
-                    Няма намерени ETF фондове по зададените критерии.
+                    {tx('Няма намерени ETF фондове по зададените критерии.', 'No ETFs found matching your criteria.')}
                   </td>
                 </tr>
               ) : (

@@ -16,6 +16,7 @@ import { Stock, MarketIndex } from '../types';
 import StockAnalysisSearchCombobox from './StockAnalysisSearchCombobox';
 import EtfProfileView, { SelectedEtfInput } from './EtfProfileView';
 import { getCurrencySymbol, getStockNativeCurrency } from '../utils/currencyConverter';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   stocks: Stock[];
@@ -132,6 +133,7 @@ export default function HomeLandingView({
   onSwitchTab,
   onOpenDcfModal,
 }: Props) {
+  const { lang, tx } = useLanguage();
   const [headlines, setHeadlines] = useState<BriefHeadline[]>([]);
   const [loadingNews, setLoadingNews] = useState(false);
   const [fairValueMode, setFairValueMode] = useState<'undervalued' | 'overvalued'>('undervalued');
@@ -170,10 +172,10 @@ export default function HomeLandingView({
           ? data
           : (Array.isArray(data.news) ? data.news : []);
         const mapped: BriefHeadline[] = rawNews.slice(0, 6).map((item: any) => ({
-          title: item.titleBg || item.title || 'Financial News',
+          title: lang === 'en' ? (item.title || item.titleBg || 'Financial News') : (item.titleBg || item.title || 'Financial News'),
           url: (item.url && String(item.url).startsWith('http')) ? item.url : 'https://stockanalysis.com/news/',
           source: item.source || 'Market News',
-          publishedAt: item.time || item.timeEn || item.timeAgo || item.publishedAt || '',
+          publishedAt: lang === 'en' ? (item.timeEn || item.timeAgo || item.time || item.publishedAt || '') : (item.time || item.timeEn || item.timeAgo || item.publishedAt || ''),
         }));
         setHeadlines(mapped);
       })
@@ -184,7 +186,7 @@ export default function HomeLandingView({
     return () => {
       active = false;
     };
-  }, []);
+  }, [lang]);
 
   const topGainers = useMemo<Sp500Mover[]>(() => {
     if (sp500Gainers.length > 0) return sp500Gainers;
@@ -306,7 +308,7 @@ export default function HomeLandingView({
       <section className="relative rounded-2xl border border-border bg-gradient-to-br from-card via-card to-indigo-950/15 px-4 py-2.5 sm:px-5 sm:py-3 min-h-[112px] flex flex-col justify-center shadow-xs overflow-visible">
         <div className="max-w-5xl mx-auto w-full text-center space-y-2">
           <h1 className="text-base sm:text-lg font-black tracking-tight text-ink leading-tight">
-            Search for a stock to start your analysis
+            {tx('Потърси акция или ETF, за да започнеш анализа', 'Search for a stock to start your analysis')}
           </h1>
 
           {/* Centered Search Combobox */}
@@ -370,7 +372,7 @@ export default function HomeLandingView({
           </div>
           <div className="divide-y divide-border/40 flex-1 max-h-[340px] overflow-y-auto pr-1">
             {loadingSp500 && topGainers.length === 0 ? (
-              <div className="py-8 text-center text-xs text-ink-muted">Зареждане на S&amp;P 500...</div>
+              <div className="py-8 text-center text-xs text-ink-muted">{tx('Зареждане на S&P 500...', 'Loading S&P 500...')}</div>
             ) : (
               topGainers.map(m => (
                 <button
@@ -408,7 +410,7 @@ export default function HomeLandingView({
           </div>
           <div className="divide-y divide-border/40 flex-1 max-h-[340px] overflow-y-auto pr-1">
             {loadingSp500 && topLosers.length === 0 ? (
-              <div className="py-8 text-center text-xs text-ink-muted">Зареждане на S&amp;P 500...</div>
+              <div className="py-8 text-center text-xs text-ink-muted">{tx('Зареждане на S&P 500...', 'Loading S&P 500...')}</div>
             ) : (
               topLosers.map(m => (
                 <button
@@ -450,7 +452,7 @@ export default function HomeLandingView({
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                Подценени ({topUndervalued.length})
+                {tx('Подценени', 'Undervalued')} ({topUndervalued.length})
               </button>
               <button
                 type="button"
@@ -461,7 +463,7 @@ export default function HomeLandingView({
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                Надценени ({topOvervalued.length})
+                {tx('Надценени', 'Overvalued')} ({topOvervalued.length})
               </button>
             </div>
           </div>
@@ -491,7 +493,7 @@ export default function HomeLandingView({
                       {nativeSym}{s.currentPrice.toFixed(2)} <span className="text-[10px] text-ink-faint font-normal">→ {nativeSym}{s.fairPrice?.toFixed(2)}</span>
                     </div>
                     <div className={`text-[11px] font-mono font-bold ${isUnder ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      {isUnder ? '+' : ''}{upsidePct.toFixed(1)}% {isUnder ? 'подценена' : 'надценена'}
+                      {isUnder ? '+' : ''}{upsidePct.toFixed(1)}% {isUnder ? tx('подценена', 'undervalued') : tx('надценена', 'overvalued')}
                     </div>
                   </div>
                 </button>
@@ -521,7 +523,7 @@ export default function HomeLandingView({
           </div>
 
           {loadingNews ? (
-            <div className="py-8 text-center text-xs text-ink-muted">Зареждане на пазарни новини...</div>
+            <div className="py-8 text-center text-xs text-ink-muted">{tx('Зареждане на пазарни новини...', 'Loading market news...')}</div>
           ) : headlines.length > 0 ? (
             <div className="divide-y divide-border/40 mt-1">
               {headlines.map((item, idx) => (
@@ -546,13 +548,13 @@ export default function HomeLandingView({
             </div>
           ) : (
             <div className="py-6 text-center space-y-2">
-              <p className="text-xs text-ink-muted">Отворете таб NEWS за пълния дневен обзор и корпоративни новини.</p>
+              <p className="text-xs text-ink-muted">{tx('Отворете таб NEWS за пълния дневен обзор и корпоративни новини.', 'Open the News tab for the full daily briefing and corporate headlines.')}</p>
               <button
                 type="button"
                 onClick={() => onSwitchTab('news')}
                 className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
               >
-                Отвори News
+                {tx('Отвори News', 'Open News')}
               </button>
             </div>
           )}
@@ -571,7 +573,7 @@ export default function HomeLandingView({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-black uppercase text-ink">Interactive Stock Screener</div>
-                <div className="text-[11px] text-ink-muted truncate">Филтрирай {stocks.length}+ акции по P/E, Fair Value и сигнали</div>
+                <div className="text-[11px] text-ink-muted truncate">{tx(`Филтрирай ${stocks.length}+ акции по P/E, Fair Value и сигнали`, `Filter ${stocks.length}+ stocks by P/E, Fair Value, and signals`)}</div>
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-ink-faint group-hover:text-indigo-400 shrink-0" />
@@ -588,7 +590,7 @@ export default function HomeLandingView({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-black uppercase text-ink">DCF & Fair Value Calculators</div>
-                <div className="text-[11px] text-ink-muted truncate">Изчисли вътрешна стойност, P/E оценка и чеклист</div>
+                <div className="text-[11px] text-ink-muted truncate">{tx('Изчисли вътрешна стойност, P/E оценка и чеклист', 'Compute intrinsic value, P/E targets, and stock checklists')}</div>
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-ink-faint group-hover:text-blue-400 shrink-0" />
@@ -605,7 +607,7 @@ export default function HomeLandingView({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-black uppercase text-ink">Portfolio & Dividend Tracker</div>
-                <div className="text-[11px] text-ink-muted truncate">Следи позиции, доходност и получени дивиденти</div>
+                <div className="text-[11px] text-ink-muted truncate">{tx('Следи позиции, доходност и получени дивиденти', 'Track positions, returns, and received dividends')}</div>
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-ink-faint group-hover:text-emerald-400 shrink-0" />

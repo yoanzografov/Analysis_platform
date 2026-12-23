@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, X, RefreshCw, Filter, Clock, Flame, Search } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface CalendarEvent {
   title: string;
@@ -97,6 +98,7 @@ function getLocalDayKey(d: Date): string {
 }
 
 export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
+  const { locale, tx } = useLanguage();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -221,7 +223,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
     }
 
     return (
-      <div className="inline-flex items-center gap-0.5" title={`Въздействие: ${impact}`}>
+      <div className="inline-flex items-center gap-0.5" title={`${tx('Въздействие:', 'Impact:')} ${impact}`}>
         {[1, 2, 3].map(n => (
           <Flame
             key={n}
@@ -251,15 +253,15 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
               <div className="text-[11px] text-ink-faint flex items-center flex-wrap gap-2 mt-0.5">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  Локално време ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+                  {tx('Локално време', 'Local time')} ({Intl.DateTimeFormat().resolvedOptions().timeZone})
                 </span>
                 <span>•</span>
-                <span>{filteredEvents.length} събития</span>
+                <span>{filteredEvents.length} {tx('събития', 'events')}</span>
                 {updatedAt && (
                   <>
                     <span>•</span>
                     <span>
-                      Актуално към {new Date(updatedAt).toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}
+                      {tx('Актуално към', 'Updated')} {new Date(updatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </>
                 )}
@@ -273,7 +275,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
               onClick={() => fetchCalendar(true)}
               disabled={loading}
               className="p-2 rounded-xl bg-bg border border-border text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer disabled:opacity-50"
-              title="Опресни календара на живо"
+              title={tx('Опресни календара на живо', 'Refresh live calendar')}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-amber-400' : ''}`} />
             </button>
@@ -281,7 +283,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
               type="button"
               onClick={onClose}
               className="p-2 rounded-xl bg-bg border border-border text-ink-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-              title="Затвори"
+              title={tx('Затвори', 'Close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -294,11 +296,11 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
             {/* Date Tabs */}
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar bg-card border border-border rounded-xl p-1">
               {[
-                { id: 'yesterday', label: 'Вчера' },
-                { id: 'today', label: 'Днес' },
-                { id: 'tomorrow', label: 'Утре' },
-                { id: 'this_week', label: 'Тази седмица' },
-                { id: 'next_week', label: 'Следваща седмица' },
+                { id: 'yesterday', label: tx('Вчера', 'Yesterday') },
+                { id: 'today', label: tx('Днес', 'Today') },
+                { id: 'tomorrow', label: tx('Утре', 'Tomorrow') },
+                { id: 'this_week', label: tx('Тази седмица', 'This Week') },
+                { id: 'next_week', label: tx('Следваща седмица', 'Next Week') },
               ].map(t => (
                 <button
                   key={t.id}
@@ -322,7 +324,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Търси събитие (CPI, Fed, GDP)..."
+                placeholder={tx('Търси събитие (CPI, Fed, GDP)...', 'Search event (CPI, Fed, GDP)...')}
                 className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500/50"
               />
             </div>
@@ -332,13 +334,13 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] font-black uppercase text-ink-faint inline-flex items-center gap-1 mr-1">
-                <Filter className="w-3 h-3" /> Важност:
+                <Filter className="w-3 h-3" /> {tx('Важност:', 'Impact:')}
               </span>
               {[
-                { id: 'all', label: 'Всички' },
-                { id: 'High', label: 'Висока (3)' },
-                { id: 'Medium', label: 'Средна (2)' },
-                { id: 'Low', label: 'Ниска (1)' },
+                { id: 'all', label: tx('Всички', 'All') },
+                { id: 'High', label: tx('Висока (3)', 'High (3)') },
+                { id: 'Medium', label: tx('Средна (2)', 'Medium (2)') },
+                { id: 'Low', label: tx('Ниска (1)', 'Low (1)') },
               ].map(imp => (
                 <button
                   key={imp.id}
@@ -367,7 +369,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
                       : 'bg-card text-ink-muted hover:text-ink border-border/70'
                   }`}
                 >
-                  {cur === 'ALL' ? 'Всички валути' : `${CURRENCY_FLAGS[cur] || ''} ${cur}`}
+                  {cur === 'ALL' ? tx('Всички валути', 'All Currencies') : `${CURRENCY_FLAGS[cur] || ''} ${cur}`}
                 </button>
               ))}
             </div>
@@ -378,23 +380,23 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
         <div className="flex-1 min-h-0 overflow-y-auto">
           {loading && events.length === 0 ? (
             <div className="py-16 text-center text-xs text-ink-muted">
-              Зареждане на икономическия календар...
+              {tx('Зареждане на икономическия календар...', 'Loading economic calendar...')}
             </div>
           ) : groupedDays.length === 0 ? (
             <div className="py-16 text-center text-xs text-ink-muted">
-              Няма икономически събития за избрания период и филтри.
+              {tx('Няма икономически събития за избрания период и филтри.', 'No economic events match the selected period and filters.')}
             </div>
           ) : (
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-card border-b border-border text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
                 <tr>
-                  <th className="py-2.5 px-4 w-20">Час</th>
-                  <th className="py-2.5 px-3 w-20">Вал.</th>
-                  <th className="py-2.5 px-3 w-24 text-center">Важност</th>
-                  <th className="py-2.5 px-4">Събитие</th>
-                  <th className="py-2.5 px-3 text-right w-24">Актуално</th>
-                  <th className="py-2.5 px-3 text-right w-24">Прогноза</th>
-                  <th className="py-2.5 px-4 text-right w-24">Предишно</th>
+                  <th className="py-2.5 px-4 w-20">{tx('Час', 'Time')}</th>
+                  <th className="py-2.5 px-3 w-20">{tx('Вал.', 'Cur.')}</th>
+                  <th className="py-2.5 px-3 w-24 text-center">{tx('Важност', 'Impact')}</th>
+                  <th className="py-2.5 px-4">{tx('Събитие', 'Event')}</th>
+                  <th className="py-2.5 px-3 text-right w-24">{tx('Актуално', 'Actual')}</th>
+                  <th className="py-2.5 px-3 text-right w-24">{tx('Прогноза', 'Forecast')}</th>
+                  <th className="py-2.5 px-4 text-right w-24">{tx('Предишно', 'Previous')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -407,7 +409,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
                     </tr>
                     {group.items.map((ev, idx) => {
                       const dt = new Date(ev.date);
-                      const timeStr = dt.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
+                      const timeStr = dt.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
                       const actNum = typeof ev.actualRaw === 'number' ? ev.actualRaw : parseScaledVal(ev.actual);
                       const fcstNum = typeof ev.forecastRaw === 'number' ? ev.forecastRaw : parseScaledVal(ev.forecast);
                       const isInverse = INVERSE_INDICATOR_RX.test(ev.title);

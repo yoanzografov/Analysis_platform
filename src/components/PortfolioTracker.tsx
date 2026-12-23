@@ -8,6 +8,7 @@ import BrokerImportModal from './BrokerImportModal';
 import GoogleFinanceChart from './GoogleFinanceChart';
 import { getSectorForStock } from '../utils/sectorHelper';
 import { convertCurrency, FxRates } from '../utils/currencyConverter';
+import { useLanguage } from '../contexts/LanguageContext';
 import { 
   Briefcase, 
   PlusCircle, 
@@ -170,6 +171,7 @@ export default function PortfolioTracker({
   portfolioPrices = {},
   fxRates
 }: Props) {
+  const { tx } = useLanguage();
   // Firebase Auth User & Account Sync
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(propCurrentUser ?? null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -1195,7 +1197,7 @@ export default function PortfolioTracker({
             }`}
           >
             <History className="w-4 h-4 text-purple-300" />
-            История
+            {tx('История', 'History')}
           </button>
         </div>
 
@@ -1204,10 +1206,10 @@ export default function PortfolioTracker({
           <button
             onClick={() => setIsBrokerImportOpen(true)}
             className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-black shadow-sm flex items-center gap-1.5 transition-all cursor-pointer border border-white/20 active:scale-95"
-            title="Импортирай отчет от Interactive Brokers, Trading 212, Revolut или универсален CSV файл"
+            title={tx('Импортирай отчет от Interactive Brokers, Trading 212, Revolut или универсален CSV файл', 'Import statement from Interactive Brokers, Trading 212, Revolut, or CSV')}
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>Импорт на портфолио</span>
+            <span>{tx('Импорт на портфолио', 'Import Portfolio')}</span>
           </button>
 
           {/* Base Currency Switcher (USD / EUR) */}
@@ -1219,7 +1221,7 @@ export default function PortfolioTracker({
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-ink-muted hover:text-ink'
               }`}
-              title="Показвай тоталите и графиките в щатски долари (USD)"
+              title={tx('Показвай тоталите и графиките в щатски долари (USD)', 'Display totals and charts in US Dollars (USD)')}
             >
               🇺🇸 USD ($)
             </button>
@@ -1230,7 +1232,7 @@ export default function PortfolioTracker({
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-ink-muted hover:text-ink'
               }`}
-              title="Показвай тоталите и графиките в евро (EUR)"
+              title={tx('Показвай тоталите и графиките в евро (EUR)', 'Display totals and charts in Euros (EUR)')}
             >
               🇪🇺 EUR (€)
             </button>
@@ -1239,7 +1241,7 @@ export default function PortfolioTracker({
           <button
             onClick={togglePrivacyMode}
             className="p-2 bg-transparent hover:bg-card-hover border border-border/80 text-ink-muted hover:text-ink rounded-xl text-xs font-bold transition-all"
-            title={isPrivacyMode ? "Покажи сумите" : "Скрий сумите"}
+            title={isPrivacyMode ? tx('Покажи сумите', 'Show amounts') : tx('Скрий сумите', 'Hide amounts')}
           >
             {isPrivacyMode ? <EyeOff className="w-4 h-4 text-amber-400" /> : <Eye className="w-4 h-4" />}
           </button>
@@ -1260,7 +1262,7 @@ export default function PortfolioTracker({
               TOTAL INVESTED
             </span>
             <span className="text-[10px] font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
-              Вложени ({baseCurrency})
+              {tx('Вложени', 'Invested')} ({baseCurrency})
             </span>
           </div>
           <div className="mt-2 flex items-baseline">
@@ -1296,7 +1298,7 @@ export default function PortfolioTracker({
               REALIZED P/L
             </span>
             <span className="text-[10px] font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
-              Затворени ({baseCurrency})
+              {tx('Затворени', 'Closed')} ({baseCurrency})
             </span>
           </div>
           <div className="mt-2 flex items-baseline">
@@ -1314,7 +1316,7 @@ export default function PortfolioTracker({
               DIVIDENDS EARNED
             </span>
             <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-              Дивиденти ({baseCurrency})
+              {tx('Дивиденти', 'Dividends')} ({baseCurrency})
             </span>
           </div>
           <div className="mt-2 flex items-baseline">
@@ -1350,7 +1352,7 @@ export default function PortfolioTracker({
               CURRENT MARKET VALUE
             </span>
             <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              Пазарна ({baseCurrency})
+              {tx('Пазарна', 'Market')} ({baseCurrency})
             </span>
           </div>
           <div className="mt-2 flex items-baseline">
@@ -1368,7 +1370,7 @@ export default function PortfolioTracker({
               AVERAGE COST BASIS
             </span>
             <span className="text-[10px] font-bold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full border border-cyan-500/20">
-              Средна ({baseCurrency})
+              {tx('Средна', 'Average')} ({baseCurrency})
             </span>
           </div>
           <div className="mt-2 flex items-baseline">
@@ -1386,7 +1388,7 @@ export default function PortfolioTracker({
               STOCK HOLDINGS
             </span>
             <span className="text-[10px] font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">
-              Позиции
+              {tx('Позиции', 'Holdings')}
             </span>
           </div>
           <div className="mt-2 flex items-baseline">
@@ -1431,7 +1433,7 @@ export default function PortfolioTracker({
           <div className="flex-1 overflow-y-auto my-2 pr-1 space-y-1.5 font-sans tabular-nums text-xs custom-mini-scroll">
             {/* Вложени пари */}
             <div className="flex items-center justify-between p-1.5 rounded-xl border border-border/30 bg-card/40">
-              <span className="text-xs text-ink-muted font-bold">Вложени пари (Cost Basis):</span>
+              <span className="text-xs text-ink-muted font-bold">{tx('Вложени пари (Cost Basis):', 'Invested (Cost Basis):')}</span>
               <span className="text-xs font-black text-ink">
                 {isPrivacyMode ? '••••' : `${baseSymbol}${totalCostBasis.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               </span>
@@ -1439,7 +1441,7 @@ export default function PortfolioTracker({
 
             {/* Пазарна оценка */}
             <div className="flex items-center justify-between p-1.5 rounded-xl border border-border/30 bg-card/40">
-              <span className="text-xs text-ink-muted font-bold">Пазарна оценка:</span>
+              <span className="text-xs text-ink-muted font-bold">{tx('Пазарна оценка:', 'Market Value:')}</span>
               <span className="text-xs font-black text-emerald-400">
                 {isPrivacyMode ? '••••' : `${baseSymbol}${totalCurrentValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               </span>
@@ -1447,7 +1449,7 @@ export default function PortfolioTracker({
 
             {/* Нереализирана P/L */}
             <div className="flex items-center justify-between p-1.5 rounded-xl border border-border/30 bg-card/40">
-              <span className="text-xs text-ink-muted font-bold">Нереализирана P/L:</span>
+              <span className="text-xs text-ink-muted font-bold">{tx('Нереализирана P/L:', 'Unrealized P/L:')}</span>
               <span className={`text-xs font-black flex items-center gap-1 ${totalReturnVal >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                 {totalReturnVal >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
                 {isPrivacyMode ? '••••' : `${totalReturnVal >= 0 ? '+' : '-'}${baseSymbol}${Math.abs(totalReturnVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${totalReturnVal >= 0 ? '+' : ''}${totalReturnPct.toFixed(2)}%)`}
@@ -1456,7 +1458,7 @@ export default function PortfolioTracker({
 
             {/* Реализирана P/L */}
             <div className="flex items-center justify-between p-1.5 rounded-xl border border-border/30 bg-card/40">
-              <span className="text-xs text-ink-muted font-bold">Реализирана P/L (Затворени):</span>
+              <span className="text-xs text-ink-muted font-bold">{tx('Реализирана P/L (Затворени):', 'Realized P/L (Closed):')}</span>
               <span className={`text-xs font-black ${realizedPnLSum >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                 {isPrivacyMode ? '••••' : `${realizedPnLSum >= 0 ? '+' : '-'}${baseSymbol}${Math.abs(realizedPnLSum).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               </span>
@@ -1464,7 +1466,7 @@ export default function PortfolioTracker({
 
             {/* Получени дивиденти */}
             <div className="flex items-center justify-between p-1.5 rounded-xl border border-border/30 bg-card/40">
-              <span className="text-xs text-ink-muted font-bold">Получени дивиденти:</span>
+              <span className="text-xs text-ink-muted font-bold">{tx('Получени дивиденти:', 'Dividends Received:')}</span>
               <span className="text-xs font-black text-amber-400">
                 {isPrivacyMode ? '••••' : `+${baseSymbol}${totalDividendsSum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               </span>
@@ -1472,7 +1474,7 @@ export default function PortfolioTracker({
 
             {/* Общо с дивиденти */}
             <div className="flex items-center justify-between p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/30">
-              <span className="text-xs text-ink font-black uppercase tracking-tight">Общо с дивиденти:</span>
+              <span className="text-xs text-ink font-black uppercase tracking-tight">{tx('Общо с дивиденти:', 'Total w/ Dividends:')}</span>
               <span className={`text-xs sm:text-sm font-black ${grandTotalReturnVal >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                 {isPrivacyMode ? '••••' : `${grandTotalReturnVal >= 0 ? '+' : '-'}${baseSymbol}${Math.abs(grandTotalReturnVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${grandTotalReturnVal >= 0 ? '+' : ''}${grandTotalReturnPct.toFixed(2)}%)`}
               </span>
@@ -1480,8 +1482,8 @@ export default function PortfolioTracker({
           </div>
 
           <div className="border-t border-border/10 pt-2 text-xs font-sans tabular-nums text-ink/60 uppercase tracking-tight flex items-center justify-between shrink-0">
-            <span>Обобщение на инвестициите</span>
-            <span className="font-bold underline text-indigo-400">P/L & Дивиденти</span>
+            <span>{tx('Обобщение на инвестициите', 'Investment Summary')}</span>
+            <span className="font-bold underline text-indigo-400">{tx('P/L & Дивиденти', 'P/L & Dividends')}</span>
           </div>
         </div>
 
@@ -1721,17 +1723,17 @@ export default function PortfolioTracker({
                 <div className="flex items-center gap-2">
                   <PieChart className="w-5 h-5 text-indigo-400" />
                   <h3 className="text-sm font-black uppercase tracking-wide text-ink">
-                    Секторна Диверсификация (Sector Breakdown)
+                    {tx('Секторна Диверсификация (Sector Breakdown)', 'Sector Diversification (Breakdown)')}
                   </h3>
                 </div>
                 <span className="text-xs font-extrabold text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded-full border border-indigo-500/20">
-                  {sectorList.length} Сектора
+                  {sectorList.length} {tx('Сектора', 'Sectors')}
                 </span>
               </div>
 
               {sectorList.length === 0 ? (
                 <div className="py-8 text-center text-ink-faint text-xs font-semibold">
-                  Няма въведени акции в портфейла
+                  {tx('Няма въведени акции в портфейла', 'No holdings in portfolio yet')}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1762,17 +1764,17 @@ export default function PortfolioTracker({
                 <div className="flex items-center gap-2">
                   <Layers className="w-5 h-5 text-cyan-400" />
                   <h3 className="text-sm font-black uppercase tracking-wide text-ink">
-                    Концентрация на Активите (Holding Weights)
+                    {tx('Концентрация на Активите (Holding Weights)', 'Asset Concentration (Holding Weights)')}
                   </h3>
                 </div>
                 <span className="text-xs font-extrabold text-cyan-400 bg-cyan-500/10 px-2.5 py-1 rounded-full border border-cyan-500/20">
-                  {holdingsByWeight.length} Позиции
+                  {holdingsByWeight.length} {tx('Позиции', 'Holdings')}
                 </span>
               </div>
 
               {holdingsByWeight.length === 0 ? (
                 <div className="py-8 text-center text-ink-faint text-xs font-semibold">
-                  Няма въведени акции в портфейла
+                  {tx('Няма въведени акции в портфейла', 'No holdings in portfolio yet')}
                 </div>
               ) : (
                 <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
@@ -1815,7 +1817,7 @@ export default function PortfolioTracker({
             <div className="bg-card/70 border border-border/80 border-l-4 border-l-emerald-500 rounded-2xl p-4 shadow-md backdrop-blur-sm">
               <span className="text-[10px] font-black uppercase text-ink-muted tracking-wider flex items-center gap-1">
                 <Flame className="w-3.5 h-3.5 text-emerald-400" />
-                ПРОГНОЗЕН ГОДИШЕН ПАСИВЕН ДОХОД ({baseCurrency})
+                {tx(`ПРОГНОЗЕН ГОДИШЕН ПАСИВЕН ДОХОД (${baseCurrency})`, `ESTIMATED ANNUAL DIVIDEND INCOME (${baseCurrency})`)}
               </span>
               <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1">
                 {isPrivacyMode ? '••••••••' : `${baseSymbol}${totalAnnualDivIncome.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
@@ -1825,7 +1827,7 @@ export default function PortfolioTracker({
             <div className="bg-card/70 border border-border/80 border-l-4 border-l-amber-500 rounded-2xl p-4 shadow-md backdrop-blur-sm">
               <span className="text-[10px] font-black uppercase text-ink-muted tracking-wider flex items-center gap-1">
                 <Coins className="w-3.5 h-3.5 text-amber-400" />
-                YIELD ON COST (ДОХОДНОСТ)
+                {tx('YIELD ON COST (ДОХОДНОСТ)', 'YIELD ON COST')}
               </span>
               <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1">
                 {divYieldOnCost.toFixed(2)}%
@@ -1835,7 +1837,7 @@ export default function PortfolioTracker({
             <div className="bg-card/70 border border-border/80 border-l-4 border-l-indigo-500 rounded-2xl p-4 shadow-md backdrop-blur-sm">
               <span className="text-[10px] font-black uppercase text-ink-muted tracking-wider flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                СРЕДНО НА МЕСЕЦ ({baseCurrency})
+                {tx(`СРЕДНО НА МЕСЕЦ (${baseCurrency})`, `MONTHLY AVERAGE (${baseCurrency})`)}
               </span>
               <div className="text-xl sm:text-2xl font-black text-indigo-400 mt-1">
                 {isPrivacyMode ? '••••••••' : `${baseSymbol}${(totalAnnualDivIncome / 12).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
@@ -1848,11 +1850,11 @@ export default function PortfolioTracker({
               <div className="flex items-center gap-2">
                 <Flame className="w-5 h-5 text-emerald-400" />
                 <h3 className="text-sm font-black uppercase tracking-wide text-ink">
-                  12-Месечен Дивидентен Календар & Прогноза (Jan - Dec)
+                  {tx('12-Месечен Дивидентен Календар & Прогноза (Jan - Dec)', '12-Month Dividend Calendar & Forecast (Jan - Dec)')}
                 </h3>
               </div>
               <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                12 Месеца
+                {tx('12 Месеца', '12 Months')}
               </span>
             </div>
 
@@ -1890,7 +1892,7 @@ export default function PortfolioTracker({
             {/* 1. Header Badge: АКТИВИ */}
             <div className="px-3.5 py-2 rounded-xl text-xs font-black uppercase text-indigo-400 bg-indigo-500/10 border border-indigo-500/30 flex items-center gap-1.5 h-9 shrink-0">
               <Briefcase className="w-4 h-4 text-indigo-400" />
-              <span>АКТИВИ</span>
+              <span>{tx('АКТИВИ', 'HOLDINGS')}</span>
             </div>
 
             {/* 2. Добавяне на Нов Актив */}
@@ -1911,7 +1913,7 @@ export default function PortfolioTracker({
               className="px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500 flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer h-9 shrink-0"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>Добавяне на Нов Актив</span>
+              <span>{tx('Добавяне на Нов Актив', 'Add Position')}</span>
             </button>
 
             {/* 3. История на транзакциите */}
@@ -1920,7 +1922,7 @@ export default function PortfolioTracker({
               className="px-3.5 py-2 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-indigo-400 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs h-9 shrink-0"
             >
               <History className="w-4 h-4 text-indigo-400" />
-              <span>История на транзакциите ({filteredHistory.length})</span>
+              <span>{tx('История на транзакциите', 'Transactions')} ({filteredHistory.length})</span>
             </button>
 
             {/* 4. Получени дивиденти */}
@@ -1929,7 +1931,7 @@ export default function PortfolioTracker({
               className="px-3.5 py-2 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs h-9 shrink-0"
             >
               <Coins className="w-4 h-4 text-emerald-400" />
-              <span>Получени дивиденти ({baseSymbol}{totalDivEarned.toFixed(2)})</span>
+              <span>{tx('Получени дивиденти', 'Dividends Received')} ({baseSymbol}{totalDivEarned.toFixed(2)})</span>
             </button>
 
             {/* 5. Кеш */}
@@ -1938,13 +1940,13 @@ export default function PortfolioTracker({
               className="px-3.5 py-2 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-amber-400 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs h-9 shrink-0"
             >
               <Coins className="w-4 h-4 text-amber-400" />
-              <span>Кеш: {baseSymbol}{(parseFloat(cashInput) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+              <span>{tx('Кеш:', 'Cash:')} {baseSymbol}{(parseFloat(cashInput) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
             </button>
           </div>
 
           {/* 6. ОБЩО ПОЗИЦИИ */}
           <div className="px-3.5 py-2 rounded-xl text-xs font-black uppercase text-indigo-300 bg-indigo-500/10 border border-indigo-500/30 flex items-center gap-1.5 h-9 shrink-0">
-            <span>ОБЩО ПОЗИЦИИ: {enrichedHoldings.length}</span>
+            <span>{tx('ОБЩО ПОЗИЦИИ:', 'TOTAL POSITIONS:')} {enrichedHoldings.length}</span>
           </div>
         </div>
 
@@ -2009,7 +2011,7 @@ export default function PortfolioTracker({
                   <td colSpan={17} className="py-10 text-center text-ink-faint font-bold text-xs">
                     <div className="flex flex-col items-center justify-center gap-3 max-w-md mx-auto">
                       <p className="text-ink-muted text-xs">
-                        Акаунтът е нов и няма въведени лични активи в портфейла.
+                        {tx('Акаунтът е нов и няма въведени лични активи в портфейла.', 'Your portfolio has no holdings yet.')}
                       </p>
                       <div className="flex items-center gap-2">
                         <button
@@ -2029,7 +2031,7 @@ export default function PortfolioTracker({
                           className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
                         >
                           <PlusCircle className="w-4 h-4" />
-                          ＋ Добавяне на Нов Актив
+                          {tx('＋ Добавяне на Нов Актив', '+ Add Position')}
                         </button>
                         <button
                           onClick={() => {
@@ -2042,7 +2044,7 @@ export default function PortfolioTracker({
                           }}
                           className="bg-card hover:bg-card-hover border border-border text-ink-muted hover:text-ink font-extrabold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                         >
-                          ✨ Зареди Примерни Активи
+                          {tx('✨ Зареди Примерни Активи', '✨ Load Sample Holdings')}
                         </button>
                       </div>
                     </div>

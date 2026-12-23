@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Activity, CheckCircle2, AlertTriangle, XCircle, RefreshCw, ChevronDown } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface SourceStatusItem {
   id: string;
@@ -31,6 +32,7 @@ export default function DataSourcesStatusPill({
   isFetchingLivePrices,
   onManualRefresh,
 }: Props) {
+  const { locale, tx } = useLanguage();
   const [data, setData] = useState<SourcesHealthResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -100,7 +102,7 @@ export default function DataSourcesStatusPill({
         onClick={() => setOpen(prev => !prev)}
         aria-expanded={open}
         className={`h-9 w-full px-3 rounded-xl border font-sans text-[11px] font-extrabold uppercase transition-all duration-150 flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap shadow-xs select-none ${pillClasses}`}
-        title="Управление на живи данни, опресняване и статус на източниците"
+        title={tx('Управление на живи данни, опресняване и статус на източниците', 'Manage live data, refresh, and data source health')}
       >
         <span className="flex items-center gap-2 min-w-0">
           <span className="relative flex h-2 w-2 shrink-0">
@@ -110,7 +112,7 @@ export default function DataSourcesStatusPill({
             <span className={`relative inline-flex rounded-full h-2 w-2 ${dotColor}`}></span>
           </span>
           <span className="truncate">
-            Живи Данни: {isAutoLiveRefresh ? 'ВКЛ' : 'ИЗКЛ'}
+            {tx('Живи Данни:', 'Live Data:')} {isAutoLiveRefresh ? tx('ВКЛ', 'ON') : tx('ИЗКЛ', 'OFF')}
             <span className="font-mono opacity-85">{countSuffix}</span>
           </span>
         </span>
@@ -122,7 +124,7 @@ export default function DataSourcesStatusPill({
           {/* Quick Controls: Auto Live Toggle & Manual Refresh */}
           <div className="space-y-2 border-b border-border/60 pb-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-ink">Автоматично опресняване</span>
+              <span className="text-xs font-bold text-ink">{tx('Автоматично опресняване', 'Auto Refresh')}</span>
               <button
                 type="button"
                 onClick={onToggleAutoLiveRefresh}
@@ -132,7 +134,7 @@ export default function DataSourcesStatusPill({
                     : 'bg-bg text-ink-muted border-border hover:text-ink'
                 }`}
               >
-                {isAutoLiveRefresh ? 'ВКЛ' : 'ИЗКЛ'}
+                {isAutoLiveRefresh ? tx('ВКЛ', 'ON') : tx('ИЗКЛ', 'OFF')}
               </button>
             </div>
 
@@ -143,7 +145,7 @@ export default function DataSourcesStatusPill({
               className="w-full h-8 px-3 rounded-xl border border-border bg-bg hover:bg-card-hover hover:border-indigo-500/30 text-xs font-bold text-ink inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isFetchingLivePrices ? 'animate-spin text-emerald-400' : 'text-indigo-400'}`} />
-              <span>{isFetchingLivePrices ? 'Опресняване...' : 'Опресни котировките'}</span>
+              <span>{isFetchingLivePrices ? tx('Опресняване...', 'Refreshing...') : tx('Опресни котировките', 'Refresh Quotes')}</span>
             </button>
           </div>
 
@@ -153,11 +155,11 @@ export default function DataSourcesStatusPill({
               <Activity className="w-3.5 h-3.5 text-indigo-400" />
               <div>
                 <div className="text-[11px] font-black text-ink uppercase tracking-wider">
-                  Източници ({data ? `${data.okCount}/${data.totalCount}` : '...'})
+                  {tx('Източници', 'Sources')} ({data ? `${data.okCount}/${data.totalCount}` : '...'})
                 </div>
                 {data?.checkedAt && (
                   <div className="text-[10px] text-ink-faint font-mono">
-                    {new Date(data.checkedAt).toLocaleTimeString('bg-BG', {
+                    {new Date(data.checkedAt).toLocaleTimeString(locale, {
                       hour: '2-digit',
                       minute: '2-digit',
                       second: '2-digit',
@@ -173,7 +175,7 @@ export default function DataSourcesStatusPill({
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-bg hover:bg-card-hover text-[11px] font-bold text-ink cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
-              <span>Провери</span>
+              <span>{tx('Провери', 'Check')}</span>
             </button>
           </div>
 
@@ -195,8 +197,8 @@ export default function DataSourcesStatusPill({
                 src.status === 'ok'
                   ? 'Live'
                   : src.status === 'degraded'
-                    ? 'Бавен'
-                    : 'Недостъпен';
+                    ? tx('Бавен', 'Slow')
+                    : tx('Недостъпен', 'Down');
 
               return (
                 <div

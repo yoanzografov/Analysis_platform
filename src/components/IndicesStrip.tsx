@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { MarketIndex } from '../types';
 import { Globe, ChevronDown, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import IndexDetailChartModal from './IndexDetailChartModal';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   indices: MarketIndex[];
@@ -9,7 +10,7 @@ interface Props {
   className?: string;
 }
 
-function IndexHoverChart({ changePct, name }: { changePct?: number; name: string }) {
+function IndexHoverChart({ changePct, name, dailyLabel }: { changePct?: number; name: string; dailyLabel: string }) {
   const safePct = typeof changePct === 'number' && !isNaN(changePct) ? changePct : 0;
   const isUp = safePct >= 0;
   let seed = name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
@@ -48,7 +49,7 @@ function IndexHoverChart({ changePct, name }: { changePct?: number; name: string
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-sans font-bold text-ink-muted">Дневно движение</span>
+        <span className="text-xs font-sans font-bold text-ink-muted">{dailyLabel}</span>
         <span className={`text-xs font-sans font-black tabular-nums ${isUp ? 'text-[#10b981]' : 'text-[#f43f5e]'}`}>
           {isUp ? '+' : ''}{safePct.toFixed(2)}%
         </span>
@@ -72,6 +73,7 @@ function IndexHoverChart({ changePct, name }: { changePct?: number; name: string
 }
 
 export default function IndicesStrip({ indices, className }: Props) {
+  const { tx } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string>('US Markets');
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -117,8 +119,11 @@ export default function IndicesStrip({ indices, className }: Props) {
     'Commodities',
     'Currencies',
     'Crypto',
-    'Bonds (Облигации)'
+    'Bonds'
   ];
+
+  const getCategoryLabel = (cat: string) =>
+    cat === 'Bonds' ? tx('Bonds (Облигации)', 'Bonds') : cat;
 
   const FALLBACK_CRYPTO: MarketIndex[] = [
     { name: 'Bitcoin (BTC)', value: 82376.15, changePct: 0.79, ticker: 'BTC-USD', changeVal: 649.18, category: 'Crypto' },
@@ -199,7 +204,7 @@ export default function IndicesStrip({ indices, className }: Props) {
               <div className="flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-ink-muted group-hover:text-indigo-500" />
                 <span className="text-xs font-sans font-extrabold text-ink leading-tight tracking-tight group-hover:text-indigo-500">
-                  {selectedCategory}
+                  {getCategoryLabel(selectedCategory)}
                 </span>
               </div>
               <ChevronDown className={`w-3.5 h-3.5 text-ink-muted transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180 text-indigo-500' : ''}`} />
@@ -221,7 +226,7 @@ export default function IndicesStrip({ indices, className }: Props) {
                         : 'text-ink-muted hover:bg-card-hover hover:text-ink'
                     }`}
                   >
-                    {cat}
+                    {getCategoryLabel(cat)}
                   </button>
                 ))}
               </div>
@@ -271,7 +276,7 @@ export default function IndicesStrip({ indices, className }: Props) {
                   <div className="absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 hidden group-hover:block p-4 bg-bg border-2 border-border rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] z-[200] pointer-events-none origin-top animate-in fade-in zoom-in-95 duration-150">
                     <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-bg border-t-2 border-l-2 border-border rotate-45" />
                     <div className="relative z-10 bg-bg">
-                      <IndexHoverChart changePct={safePct} name={item.name} />
+                      <IndexHoverChart changePct={safePct} name={item.name} dailyLabel={tx('Дневно движение', 'Daily Move')} />
                     </div>
                   </div>
                 </div>
@@ -289,7 +294,7 @@ export default function IndicesStrip({ indices, className }: Props) {
               target="_blank"
               rel="noopener noreferrer"
               className="group relative h-full flex flex-col justify-center px-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 transition-all duration-200 cursor-pointer"
-              title="Отвори TradingView Stock Heat Map (Секторна карта)"
+              title={tx('Отвори TradingView Stock Heat Map (Секторна карта)', 'Open TradingView Stock Heat Map (Sector Map)')}
             >
               <div className="flex items-center gap-2 mb-0.5 truncate">
                 {/* Colorful Heatmap Grid Icon */}

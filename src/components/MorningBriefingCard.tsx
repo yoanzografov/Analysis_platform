@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sun, RefreshCw, ChevronDown, ChevronUp, Sparkles, Clock } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   userName?: string;
@@ -20,10 +21,15 @@ interface MorningBriefResponse {
 }
 
 export default function MorningBriefingCard({ userName, onSelectTicker }: Props) {
+  const { lang: appLang, locale, tx } = useLanguage();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [lang, setLang] = useState<'bg' | 'en'>('bg');
+  const [lang, setLang] = useState<'bg' | 'en'>(appLang);
   const [brief, setBrief] = useState<MorningBriefResponse | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setLang(appLang);
+  }, [appLang]);
 
   const loadBrief = async (forceRefresh: boolean = false, targetLang: 'bg' | 'en' = lang) => {
     setLoading(true);
@@ -63,15 +69,15 @@ export default function MorningBriefingCard({ userName, onSelectTicker }: Props)
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-xs font-black uppercase tracking-wider text-ink">
-                Дневен Финансов Обзор (Morning Market Briefing)
+                {tx('Дневен Финансов Обзор (Morning Market Briefing)', 'Morning Market Briefing')}
               </h3>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 font-bold border border-indigo-500/30 flex items-center gap-1">
                 <Sparkles className="w-2.5 h-2.5" />
-                7-Точков Институционален Бюлетин
+                {tx('7-Точков Институционален Бюлетин', '7-Point Institutional Brief')}
               </span>
             </div>
             <p className="text-[11px] text-ink-faint truncate">
-              S&P 500, Futures & VIX, Global Markets, Brent/WTI, US 10Y Yield и отчети BMO/AMC
+              {tx('S&P 500, Futures & VIX, Global Markets, Brent/WTI, US 10Y Yield и отчети BMO/AMC', 'S&P 500, Futures & VIX, Global Markets, Brent/WTI, US 10Y Yield & BMO/AMC Earnings')}
             </p>
           </div>
         </div>
@@ -100,7 +106,7 @@ export default function MorningBriefingCard({ userName, onSelectTicker }: Props)
                 onClick={() => loadBrief(true, lang)}
                 disabled={loading}
                 className="p-1.5 rounded-lg border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink transition-colors cursor-pointer"
-                title="Опресни сутрешния обзор"
+                title={tx('Опресни сутрешния обзор', 'Refresh morning briefing')}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
               </button>
@@ -122,7 +128,7 @@ export default function MorningBriefingCard({ userName, onSelectTicker }: Props)
           {loading && !brief ? (
             <div className="py-6 text-center text-xs text-ink-faint flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
-              <span>Генериране на дневния институционален бюлетин...</span>
+              <span>{tx('Генериране на дневния институционален бюлетин...', 'Generating daily institutional briefing...')}</span>
             </div>
           ) : brief ? (
             <>
@@ -157,14 +163,14 @@ export default function MorningBriefingCard({ userName, onSelectTicker }: Props)
                     {brief.markdown}
                   </div>
                 ) : (
-                  <div className="text-xs text-ink-faint">Макро данните са заредени. Добавете Gemini API ключ за пълен AI синтез.</div>
+                  <div className="text-xs text-ink-faint">{tx('Макро данните са заредени. Добавете Gemini API ключ за пълен AI синтез.', 'Macro data loaded. Add a Gemini API key for full AI synthesis.')}</div>
                 )}
               </div>
 
               {/* Today's Earnings Clickable Chips */}
               {(brief.bmo.length > 0 || brief.amc.length > 0) && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-[11px] font-bold text-ink-faint">Отчети днес:</span>
+                  <span className="text-[11px] font-bold text-ink-faint">{tx('Отчети днес:', "Today's Earnings:")}</span>
                   {brief.bmo.map(e => (
                     <button
                       key={`bmo-${e.symbol}`}
@@ -190,10 +196,10 @@ export default function MorningBriefingCard({ userName, onSelectTicker }: Props)
 
               {/* Source & Timestamp Footer */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-ink-faint pt-2 border-t border-border/40">
-                <span>Източник: {brief.source}</span>
+                <span>{tx('Източник:', 'Source:')} {brief.source}</span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  Обновено: {new Date(brief.generatedAt).toLocaleString('bg-BG')}
+                  {tx('Обновено:', 'Updated:')} {new Date(brief.generatedAt).toLocaleString(locale)}
                 </span>
               </div>
             </>

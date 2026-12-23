@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { MarketIndex } from '../types';
 import { X } from 'lucide-react';
 import GoogleFinanceChart from './GoogleFinanceChart';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   index: MarketIndex;
@@ -13,6 +14,7 @@ const NEON_GREEN = '#10b981';
 const NEON_RED = '#f43f5e';
 
 export default function IndexDetailChartModal({ index, onClose }: Props) {
+  const { tx } = useLanguage();
   const isUp = (index.changePct ?? 0) >= 0;
   const accent = isUp ? NEON_GREEN : NEON_RED;
 
@@ -31,12 +33,12 @@ export default function IndexDetailChartModal({ index, onClose }: Props) {
 
   const vixRegime =
     index.value < 15
-      ? { label: 'Нисък риск (Спокоен пазар)', color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30' }
+      ? { label: tx('Нисък риск (Спокоен пазар)', 'Low Risk (Calm Market)'), color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30' }
       : index.value < 22
-        ? { label: 'Нормална волатилност', color: 'text-blue-400 bg-blue-500/15 border-blue-500/30' }
+        ? { label: tx('Нормална волатилност', 'Normal Volatility'), color: 'text-blue-400 bg-blue-500/15 border-blue-500/30' }
         : index.value < 30
-          ? { label: 'Повишен страх', color: 'text-amber-400 bg-amber-500/15 border-amber-500/30' }
-          : { label: 'Висока паника на пазара', color: 'text-rose-400 bg-rose-500/15 border-rose-500/30' };
+          ? { label: tx('Повишен страх', 'Elevated Fear'), color: 'text-amber-400 bg-amber-500/15 border-amber-500/30' }
+          : { label: tx('Висока паника на пазара', 'High Market Panic'), color: 'text-rose-400 bg-rose-500/15 border-rose-500/30' };
 
   const chartCurrency =
     index.category === 'Commodities' || index.category === 'Crypto' ? 'USD' : '';

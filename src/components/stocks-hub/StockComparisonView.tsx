@@ -11,6 +11,7 @@ import {
   LabelList,
 } from 'recharts';
 import ComparisonInteractiveChart from './ComparisonInteractiveChart';
+import { useLanguage } from '../../contexts/LanguageContext';
 import {
   X,
   ArrowLeftRight,
@@ -142,6 +143,7 @@ function formatMetricVal(val: number | null | undefined, fmt: MetricFormat, comp
 }
 
 export default function StockComparisonView({ onSelectSymbol }: StockComparisonViewProps) {
+  const { tx } = useLanguage();
   const [symbols, setSymbols] = useState<string[]>(['AAPL', 'SXR8.DE', 'GC=F']);
   const [tickerInput, setTickerInput] = useState('');
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
@@ -350,7 +352,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
           </span>
         </h2>
         <p className="text-xs text-ink-muted mt-0.5">
-          Сравни до 6 актива — Акции, ETF, Суровини, Крипто и Облигации по 30 реални метрики.
+          {tx('Сравни до 6 актива — Акции, ETF, Суровини, Крипто и Облигации по 30 реални метрики.', 'Compare up to 6 assets — Stocks, ETFs, Commodities, Crypto, and Bonds across 30 live metrics.')}
         </p>
       </div>
 
@@ -378,8 +380,8 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                 }}
                 placeholder={
                   symbols.length >= 6
-                    ? 'Максимум 6 актива — премахни някой, за да добавиш нов'
-                    : 'Търси актив (AAPL, SXR8.DE, Злато, BTC, TLT, облигации...)'
+                    ? tx('Максимум 6 актива — премахни някой, за да добавиш нов', 'Maximum 6 assets — remove one to add another')
+                    : tx('Търси актив (AAPL, SXR8.DE, Злато, BTC, TLT, облигации...)', 'Search asset (AAPL, SXR8.DE, Gold, BTC, TLT, bonds...)')
                 }
                 className="w-full pl-9 pr-4 py-2 rounded-lg border border-border bg-card text-xs sm:text-sm text-ink placeholder:text-ink-faint outline-none focus:border-indigo-500 transition-colors disabled:opacity-60"
               />
@@ -405,7 +407,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                         <div className="text-[11px] text-ink-muted truncate mt-0.5">{hit.name}</div>
                       </div>
                       <span className="text-[10px] font-bold text-ink-faint shrink-0">
-                        {already ? 'Добавен' : '+ Добави'}
+                        {already ? tx('Добавен', 'Added') : tx('+ Добави', '+ Add')}
                       </span>
                     </button>
                   );
@@ -443,7 +445,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                 </div>
                 <div className="max-h-80 overflow-y-auto py-1">
                   {filteredMetrics.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-ink-faint">Няма съвпадения</div>
+                    <div className="px-3 py-4 text-center text-xs text-ink-faint">{tx('Няма съвпадения', 'No matches')}</div>
                   ) : (
                     filteredMetrics.map(m => {
                       const isActive = m.id === metric;
@@ -503,7 +505,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                     type="text"
                     value={saveNameInput}
                     onChange={e => setSaveNameInput(e.target.value)}
-                    placeholder="Име на сравнението..."
+                    placeholder={tx('Име на сравнението...', 'Comparison name...')}
                     className="flex-1 px-2.5 py-1.5 rounded-lg border border-border bg-card text-xs text-ink outline-none focus:border-indigo-500"
                   />
                   <button
@@ -511,13 +513,13 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                     disabled={symbols.length === 0}
                     className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
                   >
-                    Запази
+                    {tx('Запази', 'Save')}
                   </button>
                 </form>
 
                 {savedList.length === 0 ? (
                   <p className="text-[11px] text-ink-faint text-center py-2">
-                    Нямаш запазени сравнения. Запази текущото отгоре.
+                    {tx('Нямаш запазени сравнения. Запази текущото отгоре.', 'No saved comparisons yet. Save the current one above.')}
                   </p>
                 ) : (
                   <div className="max-h-56 overflow-y-auto space-y-1 border-t border-border/60 pt-2">
@@ -576,10 +578,10 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
             {optionsMenuOpen && (
               <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl border border-border bg-bg shadow-2xl p-2 space-y-1 text-xs">
                 {[
-                  { label: 'Логаритмична скала (Log)', val: logScale, toggle: () => setLogScale(v => !v) },
-                  { label: 'Мрежа (Gridlines)', val: showGrid, toggle: () => setShowGrid(v => !v) },
-                  { label: 'Крайни стойности вдясно', val: showEndBadges, toggle: () => setShowEndBadges(v => !v) },
-                  { label: 'Точки по линията', val: showDots, toggle: () => setShowDots(v => !v) },
+                  { label: tx('Логаритмична скала (Log)', 'Logarithmic Scale (Log)'), val: logScale, toggle: () => setLogScale(v => !v) },
+                  { label: tx('Мрежа (Gridlines)', 'Gridlines'), val: showGrid, toggle: () => setShowGrid(v => !v) },
+                  { label: tx('Крайни стойности вдясно', 'Right-Side End Badges'), val: showEndBadges, toggle: () => setShowEndBadges(v => !v) },
+                  { label: tx('Точки по линията', 'Data Point Dots'), val: showDots, toggle: () => setShowDots(v => !v) },
                 ].map(opt => (
                   <button
                     key={opt.label}
@@ -700,7 +702,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border bg-bg/50">
             <h3 className="text-sm font-black text-ink uppercase tracking-tight flex items-center gap-2">
               <Shield className="w-4 h-4 text-indigo-400" />
-              <span>Сравнителна таблица</span>
+              <span>{tx('Сравнителна таблица', 'Comparison Table')}</span>
             </h3>
             <div className="flex items-center gap-1 overflow-x-auto">
               {([
@@ -729,12 +731,12 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
             <table className="w-full text-xs border-collapse">
               <thead className="bg-bg/40 border-b border-border text-ink-muted uppercase text-[11px]">
                 <tr>
-                  <th className="px-3 py-2.5 text-left">Актив</th>
-                  <th className="px-3 py-2.5 text-left">Клас</th>
-                  <th className="px-3 py-2.5 text-left">Име</th>
+                  <th className="px-3 py-2.5 text-left">{tx('Актив', 'Asset')}</th>
+                  <th className="px-3 py-2.5 text-left">{tx('Клас', 'Class')}</th>
+                  <th className="px-3 py-2.5 text-left">{tx('Име', 'Name')}</th>
                   {tableTab === 'overview' && (
                     <>
-                      <th className="px-3 py-2.5 text-right">Цена</th>
+                      <th className="px-3 py-2.5 text-right">{tx('Цена', 'Price')}</th>
                       <th className="px-3 py-2.5 text-right">1D %</th>
                       <th className="px-3 py-2.5 text-right">{range.toUpperCase()} Return</th>
                       <th className="px-3 py-2.5 text-right">Max DD ({range.toUpperCase()})</th>
@@ -745,8 +747,8 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                   {tableTab === 'risk' && (
                     <>
                       <th className="px-3 py-2.5 text-right">{range.toUpperCase()} Return</th>
-                      <th className="px-3 py-2.5 text-right">CAGR (Год.)</th>
-                      <th className="px-3 py-2.5 text-right">Волатилност (Год.)</th>
+                      <th className="px-3 py-2.5 text-right">{tx('CAGR (Год.)', 'CAGR (Ann.)')}</th>
+                      <th className="px-3 py-2.5 text-right">{tx('Волатилност (Год.)', 'Volatility (Ann.)')}</th>
                       <th className="px-3 py-2.5 text-right">Max Drawdown</th>
                       <th className="px-3 py-2.5 text-right">Sharpe (~4% Rf)</th>
                       <th className="px-3 py-2.5 text-right">52W Low / High</th>
@@ -785,9 +787,9 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                   )}
                   {tableTab === 'dividends' && (
                     <>
-                      <th className="px-3 py-2.5 text-right">Цена</th>
-                      <th className="px-3 py-2.5 text-right">Годишен дивидент</th>
-                      <th className="px-3 py-2.5 text-right">Доходност (Yield)</th>
+                      <th className="px-3 py-2.5 text-right">{tx('Цена', 'Price')}</th>
+                      <th className="px-3 py-2.5 text-right">{tx('Годишен дивидент', 'Annual Dividend')}</th>
+                      <th className="px-3 py-2.5 text-right">{tx('Доходност (Yield)', 'Yield')}</th>
                       <th className="px-3 py-2.5 text-right">Payout Ratio</th>
                     </>
                   )}
@@ -895,7 +897,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
         <div className="rounded-xl border border-border bg-card p-4 space-y-3">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-sm font-black text-ink uppercase tracking-tight">Сравнение на доходността (YTD / 1Y / 5Y)</h3>
+            <h3 className="text-sm font-black text-ink uppercase tracking-tight">{tx('Сравнение на доходността (YTD / 1Y / 5Y)', 'Performance Comparison (YTD / 1Y / 5Y)')}</h3>
           </div>
           <div className="h-[250px] w-full">
             <ResponsiveContainer width="100%" height="100%">

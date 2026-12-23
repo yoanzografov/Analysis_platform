@@ -43,6 +43,7 @@ import { db } from '../lib/firebase';
 import type { FinancialStatementTable, FinancialStatementRow } from '../types/stockAnalysis';
 import MetricTooltipLabel from './MetricTooltipLabel';
 import { lookupStatisticTooltip } from '../data/statisticsTooltips';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   ticker: string;
@@ -158,11 +159,18 @@ const DEFAULT_SECTION_ORDER: ValuationSectionId[] = ['snapshot', 'hero', 'averag
 const DEFAULT_SNAPSHOT_ORDER: string[] = ['pe', 'ev_ebitda', 'pfcf', 'ps', 'ev_sales', 'pb'];
 const DEFAULT_CARD_ORDER: string[] = VALUATION_METRICS.map(m => m.key);
 const VALID_RANGES_SET = new Set<string>(VALUATION_RANGES);
-const SECTION_LABELS: Record<ValuationSectionId, string> = {
+const SECTION_LABELS_BG: Record<ValuationSectionId, string> = {
   snapshot: 'Бърз преглед (горни карти)',
   hero: 'Главна графика',
   averages: 'Средни стойности по периоди',
   grid: 'Мрежа с всички графики',
+};
+
+const SECTION_LABELS_EN: Record<ValuationSectionId, string> = {
+  snapshot: 'Quick Snapshot (Top Cards)',
+  hero: 'Main Chart',
+  averages: 'Period Averages',
+  grid: 'All Valuation Charts Grid',
 };
 const CARD_HEIGHT_PX: Record<CardHeightPreset, number> = {
   sm: 165,
@@ -626,6 +634,8 @@ export default function StockValuationChartsView({
   initialSelectedKey,
   focusModalMode = false,
 }: Props) {
+  const { lang, tx } = useLanguage();
+  const sectionLabels = lang === 'en' ? SECTION_LABELS_EN : SECTION_LABELS_BG;
   const userUid = currentUser?.uid || null;
   const userEmail = (currentUser?.email || '').toLowerCase();
   const isSharedTestAccount = userEmail.startsWith('rayvestest@') || userEmail === 'rayvestest';
@@ -802,13 +812,13 @@ export default function StockValuationChartsView({
         );
         lastSyncedCloudPayloadRef.current = serialized;
         setCloudSyncStatus('saved');
-        setSaveToastMsg('Запазено в профила');
+        setSaveToastMsg(tx('Запазено в профила', 'Saved to profile'));
       } catch {
         setCloudSyncStatus('error');
-        setSaveToastMsg('Грешка при облачен запис');
+        setSaveToastMsg(tx('Грешка при облачен запис', 'Cloud save error'));
       }
     } else {
-      setSaveToastMsg('Запазено локално');
+      setSaveToastMsg(tx('Запазено локално', 'Saved locally'));
     }
     setTimeout(() => setSaveToastMsg(null), 2400);
   };
@@ -824,7 +834,7 @@ export default function StockValuationChartsView({
     };
     setPresets(prev => [nextPreset, ...prev.filter(p => p.name.toLowerCase() !== trimmed.toLowerCase())].slice(0, 6));
     setNewPresetName('');
-    setSaveToastMsg(`Изглед „${nextPreset.name}“ запазен`);
+    setSaveToastMsg(tx(`Изглед „${nextPreset.name}“ запазен`, `View "${nextPreset.name}" saved`));
     setTimeout(() => setSaveToastMsg(null), 2400);
   };
 
@@ -834,7 +844,7 @@ export default function StockValuationChartsView({
     setSelectedRange(clean.defaultRange);
     setChartMode(clean.defaultChartMode);
     setIsPresetsMenuOpen(false);
-    setSaveToastMsg(`Зареден изглед „${preset.name}“`);
+    setSaveToastMsg(tx(`Зареден изглед „${preset.name}“`, `Loaded view "${preset.name}"`));
     setTimeout(() => setSaveToastMsg(null), 2000);
   };
 
@@ -862,7 +872,7 @@ export default function StockValuationChartsView({
     }
     preCustomizeLayoutRef.current = null;
     setIsCustomizeMode(false);
-    setSaveToastMsg('Промените са отказани');
+    setSaveToastMsg(tx('Промените са отказани', 'Changes canceled'));
     setTimeout(() => setSaveToastMsg(null), 2000);
   };
 
@@ -888,7 +898,7 @@ export default function StockValuationChartsView({
     }
     preWindowsMenuLayoutRef.current = null;
     setIsWindowsMenuOpen(false);
-    setSaveToastMsg('Промените са отказани');
+    setSaveToastMsg(tx('Промените са отказани', 'Changes canceled'));
     setTimeout(() => setSaveToastMsg(null), 1800);
   };
 
@@ -1512,7 +1522,7 @@ export default function StockValuationChartsView({
     const bars: PeriodAvgBar[] = [
       {
         horizon: 'Today',
-        label: 'Днес',
+        label: tx('Днес', 'Today'),
         value: currentVal,
         isCurrent: true,
         diffVsCurrentPct: 0,
@@ -1520,10 +1530,10 @@ export default function StockValuationChartsView({
     ];
 
     const horizons: Array<{ key: string; label: string; years: number }> = [
-      { key: '1Y', label: '1Y ср.', years: 1 },
-      { key: '3Y', label: '3Y ср.', years: 3 },
-      { key: '5Y', label: '5Y ср.', years: 5 },
-      { key: '10Y', label: '10Y ср.', years: 10 },
+      { key: '1Y', label: tx('1Y ср.', '1Y Avg'), years: 1 },
+      { key: '3Y', label: tx('3Y ср.', '3Y Avg'), years: 3 },
+      { key: '5Y', label: tx('5Y ср.', '5Y Avg'), years: 5 },
+      { key: '10Y', label: tx('10Y ср.', '10Y Avg'), years: 10 },
     ];
 
     for (const h of horizons) {
@@ -1588,13 +1598,13 @@ export default function StockValuationChartsView({
         {loadingPrices ? (
           <div className="inline-flex items-center gap-2 text-xs font-bold text-ink-muted">
             <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
-            <span>Зареждане на данни за {selectedRange}...</span>
+            <span>{tx(`Зареждане на данни за ${selectedRange}...`, `Loading ${selectedRange} data...`)}</span>
           </div>
         ) : (
           <>
-            <div className="text-sm font-bold text-ink">Няма достатъчно исторически данни за Valuation Charts</div>
+            <div className="text-sm font-bold text-ink">{tx('Няма достатъчно исторически данни за Valuation Charts', 'Insufficient historical data for Valuation Charts')}</div>
             <p className="text-xs text-ink-muted">
-              За {companyName} ({ticker}) в момента няма достатъчно исторически периоди за построяване на оценъчни графики.
+              {tx(`За ${companyName} (${ticker}) в момента няма достатъчно исторически периоди за построяване на оценъчни графики.`, `Not enough historical periods are currently available for ${companyName} (${ticker}).`)}
             </p>
           </>
         )}
@@ -1612,7 +1622,7 @@ export default function StockValuationChartsView({
         <div className="flex items-center gap-1.5 cursor-grab active:cursor-grabbing select-none">
           <GripVertical className="w-3.5 h-3.5 text-indigo-400" />
           <span>{title}</span>
-          <span className="text-[10px] font-normal text-indigo-300/70 hidden sm:inline">• влачи за разместване</span>
+          <span className="text-[10px] font-normal text-indigo-300/70 hidden sm:inline">{tx('• влачи за разместване', '• drag to reorder')}</span>
         </div>
         <div className="flex items-center gap-1">
           {secId === 'hero' && (
@@ -1620,9 +1630,9 @@ export default function StockValuationChartsView({
               type="button"
               onClick={cycleHeroHeight}
               className="px-2 py-0.5 rounded-md border border-indigo-500/35 bg-bg/70 hover:bg-indigo-500/20 text-[10px] font-mono text-indigo-300 cursor-pointer"
-              title="Промени височината на главната графика"
+              title={tx('Промени височината на главната графика', 'Change main chart height')}
             >
-              Височина: {layout.heroHeight === 260 ? 'S' : layout.heroHeight === 440 ? 'L' : 'M'}
+              {tx('Височина:', 'Height:')} {layout.heroHeight === 260 ? 'S' : layout.heroHeight === 440 ? 'L' : 'M'}
             </button>
           )}
           <button
@@ -1630,7 +1640,7 @@ export default function StockValuationChartsView({
             disabled={idx === 0}
             onClick={() => moveSectionBy(secId, -1)}
             className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-indigo-500/20 disabled:opacity-35 cursor-pointer"
-            title="Премести нагоре"
+            title={tx('Премести нагоре', 'Move up')}
           >
             <ArrowUp className="w-3 h-3" />
           </button>
@@ -1639,7 +1649,7 @@ export default function StockValuationChartsView({
             disabled={idx === total - 1}
             onClick={() => moveSectionBy(secId, 1)}
             className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-indigo-500/20 disabled:opacity-35 cursor-pointer"
-            title="Премести надолу"
+            title={tx('Премести надолу', 'Move down')}
           >
             <ArrowDown className="w-3 h-3" />
           </button>
@@ -1647,7 +1657,7 @@ export default function StockValuationChartsView({
             type="button"
             onClick={() => toggleSectionVisibility(secId)}
             className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
-            title="Скрий секцията"
+            title={tx('Скрий секцията', 'Hide section')}
           >
             <EyeOff className="w-3 h-3" />
           </button>
@@ -1801,7 +1811,7 @@ export default function StockValuationChartsView({
                   {formatMetricValue(item.latest, item.spec.kind, currencySymbol)}
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-1 text-[10px] font-mono text-ink-faint">
-                  <span>Ср: {formatMetricValue(item.avg, item.spec.kind, currencySymbol)}</span>
+                  <span>{tx('Ср:', 'Avg:')} {formatMetricValue(item.avg, item.spec.kind, currencySymbol)}</span>
                   {item.diffVsAvgPct !== null && (
                     <span
                       className={
@@ -1826,16 +1836,16 @@ export default function StockValuationChartsView({
                 type="button"
                 onClick={() => setIsAddSnapshotOpen(prev => !prev)}
                 className="w-full h-full min-h-[82px] p-3 rounded-xl border border-dashed border-indigo-500/45 bg-indigo-500/5 hover:bg-indigo-500/10 hover:border-indigo-400 text-indigo-400 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer"
-                title="Добави нов показател в горната лента"
+                title={tx('Добави нов показател в горната лента', 'Add a metric card to the top bar')}
               >
                 <Plus className="w-4 h-4" />
-                <span className="text-[11px] font-bold">Добави карта</span>
+                <span className="text-[11px] font-bold">{tx('Добави карта', 'Add Card')}</span>
               </button>
 
               {isAddSnapshotOpen && (
                 <div className="absolute right-0 top-full mt-1.5 z-50 w-64 rounded-xl border border-border bg-card shadow-2xl p-2.5 space-y-1.5">
                   <div className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted px-1">
-                    Избери показател ({layout.snapshotOrder.length}/8)
+                    {tx('Избери показател', 'Choose metric')} ({layout.snapshotOrder.length}/8)
                   </div>
                   <div className="max-h-56 overflow-y-auto space-y-1">
                     {addableSnapshotSeries.map(s => (
@@ -1888,7 +1898,7 @@ export default function StockValuationChartsView({
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
                 <span className="text-ink-muted inline-flex items-center gap-1.5">
-                  Текущо ({activeSeries.latestPeriod}):{' '}
+                  {tx('Текущо', 'Current')} ({activeSeries.latestPeriod}):{' '}
                   <strong className="text-ink font-black">
                     {formatMetricValue(activeSeries.latest, activeSeries.spec.kind, currencySymbol)}
                   </strong>
@@ -1910,13 +1920,13 @@ export default function StockValuationChartsView({
                   )}
                 </span>
                 <span className="text-ink-muted">
-                  Средно:{' '}
+                  {tx('Средно:', 'Avg:')}{' '}
                   <strong className="text-amber-400">
                     {formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}
                   </strong>
                 </span>
                 <span className="text-ink-muted">
-                  Медиана:{' '}
+                  {tx('Медиана:', 'Median:')}{' '}
                   <strong className="text-ink">
                     {formatMetricValue(activeSeries.median, activeSeries.spec.kind, currencySymbol)}
                   </strong>
@@ -1969,7 +1979,7 @@ export default function StockValuationChartsView({
                   }`}
                 >
                   <TrendingUp className="w-3.5 h-3.5" />
-                  <span>Линия</span>
+                  <span>{tx('Линия', 'Line')}</span>
                 </button>
                 <button
                   type="button"
@@ -1981,7 +1991,7 @@ export default function StockValuationChartsView({
                   }`}
                 >
                   <BarChart3 className="w-3.5 h-3.5" />
-                  <span>Стълбове</span>
+                  <span>{tx('Стълбове', 'Bars')}</span>
                 </button>
               </div>
             </div>
@@ -2139,7 +2149,7 @@ export default function StockValuationChartsView({
                           </div>
                           {diff !== null && (
                             <div className="mt-1 text-[10.5px] font-mono text-stone-300">
-                              Спрямо средното ({formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}):{' '}
+                              {tx('Спрямо средното', 'vs. Average')} ({formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}):{' '}
                               <span className={diff >= 0 ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold'}>
                                 {diff >= 0 ? '+' : ''}{diff.toFixed(1)}%
                               </span>
@@ -2171,7 +2181,7 @@ export default function StockValuationChartsView({
                     strokeWidth={1.5}
                     ifOverflow="extendDomain"
                     label={{
-                      value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
+                      value: `${tx('Средно:', 'Avg:')} ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
                       position: 'insideTopRight',
                       fill: '#f59e0b',
                       fontSize: 11,
@@ -2271,7 +2281,7 @@ export default function StockValuationChartsView({
                     strokeWidth={1.5}
                     ifOverflow="extendDomain"
                     label={{
-                      value: `Средно: ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
+                      value: `${tx('Средно:', 'Avg:')} ${formatMetricValue(activeSeries.avg, activeSeries.spec.kind, currencySymbol)}`,
                       position: 'insideTopRight',
                       fill: '#f59e0b',
                       fontSize: 11,
@@ -2310,7 +2320,7 @@ export default function StockValuationChartsView({
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-indigo-400" />
               <h4 className="text-xs sm:text-sm font-black text-ink tracking-tight">
-                {ticker} — Средни стойности на {activeSeries.spec.label} по периоди
+                {ticker} — {tx(`Средни стойности на ${activeSeries.spec.label} по периоди`, `${activeSeries.spec.label} Period Averages`)}
               </h4>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10.5px]">
@@ -2370,7 +2380,7 @@ export default function StockValuationChartsView({
                         </div>
                         {!bar.isCurrent && bar.diffVsCurrentPct !== null && (
                           <div className="mt-1 text-[10.5px] text-stone-300">
-                            Днес спрямо {bar.horizon}:{' '}
+                            {tx(`Днес спрямо ${bar.horizon}:`, `Today vs ${bar.horizon}:`)}{' '}
                             <span className={bar.diffVsCurrentPct >= 0 ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold'}>
                               {bar.diffVsCurrentPct >= 0 ? '+' : ''}{bar.diffVsCurrentPct.toFixed(1)}%
                             </span>
@@ -2409,20 +2419,23 @@ export default function StockValuationChartsView({
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-indigo-400" />
             <h4 className="text-xs font-black uppercase tracking-wider text-ink">
-              Всички оценъчни графики ({visibleGridSeries.length})
+              {tx('Всички оценъчни графики', 'All Valuation Charts')} ({visibleGridSeries.length})
             </h4>
             <span className="text-[11px] text-ink-faint hidden sm:inline">
-              • Валута: {activeCurrency} • Влачи картите за разместване • Пунктир: Max · Средно · Min
+              {tx(
+                `• Валута: ${activeCurrency} • Влачи картите за разместване • Пунктир: Max · Средно · Min`,
+                `• Currency: ${activeCurrency} • Drag cards to reorder • Dashed: Max · Avg · Min`
+              )}
             </span>
           </div>
 
           <div className="flex items-center gap-1 flex-wrap">
             {([
-              { id: 'all', label: 'Всички' },
+              { id: 'all', label: tx('Всички', 'All') },
               { id: 'multiples', label: 'P/E · P/S · P/B · P/FCF' },
-              { id: 'enterprise', label: 'EV Мултипликатори' },
+              { id: 'enterprise', label: tx('EV Мултипликатори', 'EV Multiples') },
               { id: 'size', label: 'Market Cap & EV' },
-              { id: 'yields', label: 'Доходности (%)' },
+              { id: 'yields', label: tx('Доходности (%)', 'Yields (%)') },
             ] as const).map(g => (
               <button
                 key={g.id}
@@ -2442,13 +2455,13 @@ export default function StockValuationChartsView({
 
         {visibleGridSeries.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-2">
-            <div className="text-xs font-bold text-ink-muted">Всички графики в тази категория са скрити.</div>
+            <div className="text-xs font-bold text-ink-muted">{tx('Всички графики в тази категория са скрити.', 'All charts in this category are hidden.')}</div>
             <button
               type="button"
               onClick={() => setLayout(prev => ({ ...prev, hiddenCards: [] }))}
               className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
             >
-              Покажи всички графики
+              {tx('Покажи всички графики', 'Show All Charts')}
             </button>
           </div>
         ) : (
@@ -2541,7 +2554,7 @@ export default function StockValuationChartsView({
                             {formatMetricValue(series.latest, series.spec.kind, currencySymbol)}
                           </span>
                           <span className="text-[10.5px] text-amber-400 font-bold">
-                            Ср: {formatMetricValue(series.avg, series.spec.kind, currencySymbol)}
+                            {tx('Ср:', 'Avg:')} {formatMetricValue(series.avg, series.spec.kind, currencySymbol)}
                           </span>
                           <span
                             className="text-[10px] font-semibold"
@@ -2748,7 +2761,7 @@ export default function StockValuationChartsView({
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Подреди прозорците</span>
+              <span>{tx('Подреди прозорците', 'Customize Layout')}</span>
             </button>
           ) : (
             <div className="inline-flex items-center gap-1.5">
@@ -2756,20 +2769,20 @@ export default function StockValuationChartsView({
                 type="button"
                 onClick={confirmCustomizeMode}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 shadow-2xs"
-                title="Потвърди и запази подредбата (Enter)"
+                title={tx('Потвърди и запази подредбата (Enter)', 'Confirm and save layout (Enter)')}
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Потвърди</span>
+                <span>{tx('Потвърди', 'Confirm')}</span>
                 <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-white/15 text-[9.5px] font-mono font-semibold">Enter</kbd>
               </button>
               <button
                 type="button"
                 onClick={cancelCustomizeMode}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer bg-bg hover:bg-rose-500/10 text-ink-muted hover:text-rose-400 border-border/80 hover:border-rose-500/40"
-                title="Откажи промените и върни предишната подредба (Esc)"
+                title={tx('Откажи промените и върни предишната подредба (Esc)', 'Cancel changes and restore previous layout (Esc)')}
               >
                 <X className="w-3.5 h-3.5" />
-                <span>Откажи</span>
+                <span>{tx('Откажи', 'Cancel')}</span>
                 <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-card-hover text-[9.5px] font-mono font-semibold">Esc</kbd>
               </button>
             </div>
@@ -2777,7 +2790,7 @@ export default function StockValuationChartsView({
 
           {/* Grid columns switcher */}
           <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-bg border border-border/80 text-[11px] font-mono font-bold">
-            <span className="px-1.5 text-[10px] text-ink-faint font-sans hidden sm:inline">Колони:</span>
+            <span className="px-1.5 text-[10px] text-ink-faint font-sans hidden sm:inline">{tx('Колони:', 'Cols:')}</span>
             {([1, 2, 3] as const).map(cols => (
               <button
                 key={cols}
@@ -2808,7 +2821,7 @@ export default function StockValuationChartsView({
             >
               <Eye className="w-3.5 h-3.5" />
               <span>
-                Прозорци ({visibleCardCount}/{orderedComputedSeries.length})
+                {tx('Прозорци', 'Widgets')} ({visibleCardCount}/{orderedComputedSeries.length})
               </span>
             </button>
 
@@ -2817,7 +2830,7 @@ export default function StockValuationChartsView({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
-                      Основни панели
+                      {tx('Основни панели', 'Main Panels')}
                     </span>
                     {layout.hiddenSections.length > 0 && (
                       <button
@@ -2825,7 +2838,7 @@ export default function StockValuationChartsView({
                         onClick={() => setLayout(prev => ({ ...prev, hiddenSections: [] }))}
                         className="text-[10.5px] font-bold text-indigo-400 hover:underline cursor-pointer"
                       >
-                        Покажи всички
+                        {tx('Покажи всички', 'Show all')}
                       </button>
                     )}
                   </div>
@@ -2843,7 +2856,7 @@ export default function StockValuationChartsView({
                               : 'bg-bg border-border/60 text-ink-faint hover:text-ink'
                           }`}
                         >
-                          <span className="truncate">{SECTION_LABELS[secId]}</span>
+                          <span className="truncate">{sectionLabels[secId]}</span>
                           {visible ? (
                             <Check className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                           ) : (
@@ -2858,14 +2871,14 @@ export default function StockValuationChartsView({
                 <div className="border-t border-border/60 pt-2.5 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
-                      Горни карти ({layout.snapshotOrder.length}/8)
+                      {tx('Горни карти', 'Top Cards')} ({layout.snapshotOrder.length}/8)
                     </span>
                     <button
                       type="button"
                       onClick={() => setLayout(prev => ({ ...prev, snapshotOrder: [...DEFAULT_SNAPSHOT_ORDER] }))}
                       className="text-[10.5px] font-bold text-indigo-400 hover:underline cursor-pointer"
                     >
-                      По подразбиране
+                      {tx('По подразбиране', 'Reset default')}
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-1 max-h-40 overflow-y-auto pr-0.5">
@@ -2898,7 +2911,7 @@ export default function StockValuationChartsView({
                 <div className="border-t border-border/60 pt-2.5 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
-                      Графики в мрежата
+                      {tx('Графики в мрежата', 'Grid Charts')}
                     </span>
                     {layout.hiddenCards.length > 0 && (
                       <button
@@ -2906,7 +2919,7 @@ export default function StockValuationChartsView({
                         onClick={() => setLayout(prev => ({ ...prev, hiddenCards: [] }))}
                         className="text-[10.5px] font-bold text-indigo-400 hover:underline cursor-pointer"
                       >
-                        Покажи всички
+                        {tx('Покажи всички', 'Show all')}
                       </button>
                     )}
                   </div>
@@ -2941,7 +2954,7 @@ export default function StockValuationChartsView({
                     onClick={cancelWindowsMenu}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border/80 bg-bg hover:bg-rose-500/10 text-[11px] font-bold text-ink-muted hover:text-rose-400 cursor-pointer"
                   >
-                    <span>Откажи</span>
+                    <span>{tx('Откажи', 'Cancel')}</span>
                     <kbd className="text-[9.5px] font-mono opacity-75">Esc</kbd>
                   </button>
                   <button
@@ -2950,7 +2963,7 @@ export default function StockValuationChartsView({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
                   >
                     <Check className="w-3 h-3" />
-                    <span>Потвърди</span>
+                    <span>{tx('Потвърди', 'Confirm')}</span>
                     <kbd className="text-[9.5px] font-mono opacity-85">Enter</kbd>
                   </button>
                 </div>
@@ -2967,17 +2980,17 @@ export default function StockValuationChartsView({
                   ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/40'
                   : 'bg-bg text-ink-muted hover:text-ink border-border/80 hover:bg-card-hover'
               }`}
-              title="Запазени изгледи / шаблони за твоя профил"
+              title={tx('Запазени изгледи / шаблони за твоя профил', 'Saved layout presets for your profile')}
             >
               <Bookmark className="w-3.5 h-3.5" />
-              <span>Изгледи{presets.length > 0 ? ` (${presets.length})` : ''}</span>
+              <span>{tx('Изгледи', 'Views')}{presets.length > 0 ? ` (${presets.length})` : ''}</span>
             </button>
 
             {isPresetsMenuOpen && (
               <div className="absolute left-0 top-full mt-1.5 z-50 w-72 sm:w-80 rounded-xl border border-border bg-card shadow-2xl p-3 space-y-3">
                 <div className="space-y-1.5">
                   <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
-                    Запази текущия изглед
+                    {tx('Запази текущия изглед', 'Save Current View')}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <input
@@ -2995,7 +3008,7 @@ export default function StockValuationChartsView({
                           setIsPresetsMenuOpen(false);
                         }
                       }}
-                      placeholder="Напр. Моят основен, EV/EBITDA..."
+                      placeholder={tx('Напр. Моят основен, EV/EBITDA...', 'e.g. My Main View, EV/EBITDA...')}
                       maxLength={40}
                       autoFocus
                       className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-border bg-bg text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500"
@@ -3006,18 +3019,21 @@ export default function StockValuationChartsView({
                       disabled={!newPresetName.trim()}
                       className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold cursor-pointer shrink-0"
                     >
-                      Запази
+                      {tx('Запази', 'Save')}
                     </button>
                   </div>
                 </div>
 
                 <div className="border-t border-border/60 pt-2.5 space-y-1.5">
                   <span className="text-[10.5px] font-black uppercase tracking-wider text-ink-muted">
-                    Запазени изгледи ({presets.length}/6)
+                    {tx('Запазени изгледи', 'Saved Views')} ({presets.length}/6)
                   </span>
                   {presets.length === 0 ? (
                     <p className="text-[11px] text-ink-faint py-1">
-                      Все още нямаш запазени именувани изгледи. Текущата ти подредба се пази автоматично{isCloudSyncedUser ? ' в профила ти' : ' локално'}.
+                      {tx(
+                        `Все още нямаш запазени именувани изгледи. Текущата ти подредба се пази автоматично${isCloudSyncedUser ? ' в профила ти' : ' локално'}.`,
+                        `No named views saved yet. Your current layout is automatically saved${isCloudSyncedUser ? ' to your profile' : ' locally'}.`
+                      )}
                     </p>
                   ) : (
                     <div className="space-y-1 max-h-48 overflow-y-auto">
@@ -3084,10 +3100,10 @@ export default function StockValuationChartsView({
               {saveToastMsg
                 ? saveToastMsg
                 : cloudSyncStatus === 'saving'
-                  ? 'Запазване...'
+                  ? tx('Запазване...', 'Saving...')
                   : isCloudSyncedUser
-                    ? 'Запази в профила'
-                    : 'Запази локално'}
+                    ? tx('Запази в профила', 'Save to Profile')
+                    : tx('Запази локално', 'Save Locally')}
             </span>
           </button>
 
@@ -3096,10 +3112,10 @@ export default function StockValuationChartsView({
               type="button"
               onClick={resetLayout}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/80 bg-bg hover:bg-card-hover text-[11px] font-bold text-ink-muted hover:text-ink transition-colors cursor-pointer"
-              title="Върни оригиналната подредба и размери"
+              title={tx('Върни оригиналната подредба и размери', 'Reset to default layout and sizes')}
             >
               <RotateCcw className="w-3 h-3" />
-              <span>Нулирай</span>
+              <span>{tx('Нулирай', 'Reset')}</span>
             </button>
           )}
         </div>
@@ -3157,7 +3173,7 @@ export default function StockValuationChartsView({
                       : ''
               }`}
             >
-              {renderSectionChrome(secId, SECTION_LABELS[secId], secIdx, visibleOrderedSections.length)}
+              {renderSectionChrome(secId, sectionLabels[secId], secIdx, visibleOrderedSections.length)}
               {content}
             </div>
           );

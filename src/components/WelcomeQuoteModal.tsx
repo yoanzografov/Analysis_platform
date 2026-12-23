@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Quote, Sparkles, X, Check, Globe } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface WelcomeQuoteModalProps {
   isOpen: boolean;
@@ -7,8 +8,13 @@ interface WelcomeQuoteModalProps {
 }
 
 export const WelcomeQuoteModal: React.FC<WelcomeQuoteModalProps> = ({ isOpen, onClose }) => {
-  const [lang, setLang] = useState<'bg' | 'en'>('bg');
+  const { lang: appLang } = useLanguage();
+  const [lang, setLang] = useState<'bg' | 'en'>(appLang);
   const [dontShowAgain, setDontShowAgain] = useState(false);
+
+  useEffect(() => {
+    setLang(appLang);
+  }, [appLang]);
 
   if (!isOpen) return null;
 
