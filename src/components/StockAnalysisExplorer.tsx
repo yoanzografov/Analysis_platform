@@ -256,10 +256,33 @@ export default function StockAnalysisExplorer({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [overviewValuationModalKey]);
 
+  const openValuationModalFromOverview = (metricKey: string) => {
+    setPinnedMetricRow(null);
+    setHoveredMetricRow(null);
+    setSelectedBarIndex(null);
+    setHoverPos(null);
+    setOverviewValuationModalKey(metricKey);
+  };
+
   const openStatementMetricFromOverview = (subTab: 'income' | 'balance' | 'cashflow', rowKey: string) => {
+    setOverviewValuationModalKey(null);
+    const tbl = financialStatementsBundle?.[subTab];
+    const fallbackKeys = rowKey === 'shares_diluted' ? ['shares_diluted', 'shares_basic'] : [rowKey];
+    const foundRow = tbl?.rows?.find(r => !r.isHeader && fallbackKeys.includes(r.key));
+    if (foundRow) {
+      setFinancialSubTab(subTab);
+      setPinnedMetricRow(foundRow);
+      setHoveredMetricRow(null);
+      setSelectedBarIndex(null);
+      setHoverPos({
+        x: typeof window !== 'undefined' ? window.innerWidth / 2 : 400,
+        y: typeof window !== 'undefined' ? window.innerHeight / 2 : 300,
+      });
+      return;
+    }
     setActiveTab('financials');
     setFinancialSubTab(subTab);
-    setSelectedStatementRowKey(rowKey);
+    setSelectedStatementRowKey(`${subTab}:${rowKey}`);
   };
 
   const handleStatementRowClick = useCallback((e: React.MouseEvent<HTMLTableRowElement>, rowId: string) => {
@@ -1594,12 +1617,12 @@ export default function StockAnalysisExplorer({
                         {/* Sub-column 1 */}
                         <div className="divide-y divide-border/60 sm:border-r sm:border-border/60 sm:pr-4">
                           <div
-                            onClick={() => setOverviewValuationModalKey('market_cap')}
+                            onClick={() => openValuationModalFromOverview('market_cap')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
                             title="Кликни за интерактивна графика Market Cap (Valuation Charts)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="Market Cap" tooltip={lookupStatisticTooltip('Market Cap')} />
+                              <MetricTooltipLabel label="Market Cap" tooltip={lookupStatisticTooltip('Market Cap')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
@@ -1618,7 +1641,7 @@ export default function StockAnalysisExplorer({
                             title="Кликни за историческа графика на приходите (Revenue)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="Revenue (ttm)" tooltip={lookupStatisticTooltip('Revenue (ttm)')} />
+                              <MetricTooltipLabel label="Revenue (ttm)" tooltip={lookupStatisticTooltip('Revenue (ttm)')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
@@ -1637,7 +1660,7 @@ export default function StockAnalysisExplorer({
                             title="Кликни за историческа графика на нетната печалба (Net Income)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="Net Income" tooltip={lookupStatisticTooltip('Net Income')} />
+                              <MetricTooltipLabel label="Net Income" tooltip={lookupStatisticTooltip('Net Income')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
@@ -1656,7 +1679,7 @@ export default function StockAnalysisExplorer({
                             title="Кликни за историческа графика на EPS (Diluted)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="EPS" tooltip={lookupStatisticTooltip('EPS')} />
+                              <MetricTooltipLabel label="EPS" tooltip={lookupStatisticTooltip('EPS')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums flex items-center font-mono">
@@ -1675,7 +1698,7 @@ export default function StockAnalysisExplorer({
                             title="Кликни за историческа графика на броя акции (Shares Out)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="Shares Out" tooltip={lookupStatisticTooltip('Shares Out')} />
+                              <MetricTooltipLabel label="Shares Out" tooltip={lookupStatisticTooltip('Shares Out')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
@@ -1684,12 +1707,12 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div
-                            onClick={() => setOverviewValuationModalKey('pe')}
+                            onClick={() => openValuationModalFromOverview('pe')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
                             title="Кликни за интерактивна графика P/E Ratio (Valuation Charts)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="PE Ratio" tooltip={lookupStatisticTooltip('PE Ratio')} />
+                              <MetricTooltipLabel label="PE Ratio" tooltip={lookupStatisticTooltip('PE Ratio')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
@@ -1698,12 +1721,12 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div
-                            onClick={() => setOverviewValuationModalKey('pe_forward')}
+                            onClick={() => openValuationModalFromOverview('pe_forward')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
                             title="Кликни за интерактивна графика Forward P/E (Valuation Charts)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="Forward PE" tooltip={lookupStatisticTooltip('Forward PE')} />
+                              <MetricTooltipLabel label="Forward PE" tooltip={lookupStatisticTooltip('Forward PE')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
@@ -1712,12 +1735,12 @@ export default function StockAnalysisExplorer({
                           </div>
 
                           <div
-                            onClick={() => setOverviewValuationModalKey('dividend_yield')}
+                            onClick={() => openValuationModalFromOverview('dividend_yield')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
                             title="Кликни за интерактивна графика Dividend Yield (Valuation Charts)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
-                              <MetricTooltipLabel label="Dividend" tooltip={lookupStatisticTooltip('Dividend')} />
+                              <MetricTooltipLabel label="Dividend" tooltip={lookupStatisticTooltip('Dividend')} allowClickBubble />
                               <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
@@ -1733,7 +1756,7 @@ export default function StockAnalysisExplorer({
                             title="Кликни за пълна история на дивидентите"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
-                              <MetricTooltipLabel label="Ex-Dividend Date" tooltip={lookupStatisticTooltip('Ex-Dividend Date')} />
+                              <MetricTooltipLabel label="Ex-Dividend Date" tooltip={lookupStatisticTooltip('Ex-Dividend Date')} allowClickBubble />
                             </span>
                             <span className="font-bold text-ink tabular-nums">
                               {data.overview.exDividendDate || '—'}
@@ -1825,7 +1848,7 @@ export default function StockAnalysisExplorer({
                             title="Кликни за прогнозите на анализаторите (Forecast)"
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
-                              <MetricTooltipLabel label="Price Target" tooltip={lookupStatisticTooltip('Price Target')} />
+                              <MetricTooltipLabel label="Price Target" tooltip={lookupStatisticTooltip('Price Target')} allowClickBubble />
                             </span>
                             <span className="font-bold text-ink tabular-nums font-mono">
                               {(() => {
@@ -2004,199 +2027,6 @@ export default function StockAnalysisExplorer({
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {/* ─── Centered Interactive Metric Chart Modal (InvestoLens / StockAnalysis Style) ─── */}
-                        {activeMetricRow && hoverPos && typeof document !== 'undefined' && createPortal(
-                          (() => {
-                            const closeChartPopover = () => {
-                              setPinnedMetricRow(null);
-                              setHoveredMetricRow(null);
-                              setSelectedBarIndex(null);
-                              setHoverPos(null);
-                            };
-
-                            return (
-                              <div
-                                onClick={closeChartPopover}
-                                className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150 font-sans"
-                              >
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="w-full max-w-[680px] max-h-[90dvh] rounded-2xl bg-card border border-border/90 shadow-2xl ring-1 ring-indigo-500/30 animate-in zoom-in-95 duration-150 flex flex-col overflow-hidden"
-                                >
-                                  {/* Sticky Modal Header */}
-                                  <div className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-border/70 bg-card">
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-2">
-                                        <span className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shrink-0">
-                                          <BarChart3 className="w-4 h-4" />
-                                        </span>
-                                        <h4 className="text-sm sm:text-base font-black text-ink truncate">
-                                          {activeMetricRow.name}
-                                        </h4>
-                                      </div>
-                                      <div className="text-[11px] text-ink-faint mt-0.5 font-medium">
-                                        {cleanTicker} · {activeCurrency} · {financialFreq === 'annual' ? 'Годишни финансови данни' : financialFreq === 'quarterly' ? 'Тримесечни финансови данни' : 'Trailing Twelve Months (TTM)'}
-                                      </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-2 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={closeChartPopover}
-                                        className="p-1.5 rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                                        title="Затвори графиката"
-                                        aria-label="Затвори графиката"
-                                      >
-                                        <X className="w-4 h-4" />
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  {/* Scrollable Modal Body */}
-                                  <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
-
-                            {/* Inspected Bar Detail Banner */}
-                            {currentInspectBar && (
-                              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 mb-2 rounded-xl bg-card-hover/70 border border-border/60 text-xs tabular-nums">
-                                <div className="flex items-center gap-1.5 font-semibold text-ink">
-                                  <span className="text-ink-faint text-[11px]">Период:</span>
-                                  <span className="font-bold font-mono text-indigo-400">{currentInspectBar.period}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-ink-faint text-[11px]">Стойност:</span>
-                                  <span className="font-mono font-black text-ink text-sm sm:text-base">
-                                    {currentInspectBar.formatted}
-                                  </span>
-                                  {currentInspectBar.yoyGrowth != null && (
-                                    <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${
-                                      currentInspectBar.yoyGrowth >= 0 
-                                        ? 'bg-emerald-500/15 text-emerald-500' 
-                                        : 'bg-rose-500/15 text-rose-500'
-                                    }`}>
-                                      {currentInspectBar.yoyGrowth >= 0 ? '+' : ''}{currentInspectBar.yoyGrowth}%
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Large Bar Chart */}
-                            <div className="w-full h-48 sm:h-52">
-                              <ResponsiveContainer width="100%" height="100%">
-                                <BarChart 
-                                  data={activeChartData} 
-                                  margin={{ top: 22, right: 12, left: 10, bottom: 0 }}
-                                >
-                                  <XAxis 
-                                    dataKey="period" 
-                                    stroke="var(--color-ink-faint)" 
-                                    fontSize={11} 
-                                    tickLine={false} 
-                                  />
-                                  <YAxis 
-                                    stroke="var(--color-ink-faint)" 
-                                    fontSize={9} 
-                                    tickLine={false}
-                                    width={48}
-                                    tickFormatter={(v) => {
-                                      if (activeMetricRow.format === 'percent') return `${v}%`;
-                                      if (activeMetricRow.format === 'number') {
-                                        if (Math.abs(v) >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
-                                        if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(0)}M`;
-                                        return String(v);
-                                      }
-                                      if (Math.abs(v) >= 1e12) return `${currencySymbol}${(v / 1e12).toFixed(1)}T`;
-                                      if (Math.abs(v) >= 1e9) return `${currencySymbol}${(v / 1e9).toFixed(1)}B`;
-                                      if (Math.abs(v) >= 1e6) return `${currencySymbol}${(v / 1e6).toFixed(0)}M`;
-                                      if (Math.abs(v) >= 1e3) return `${currencySymbol}${(v / 1e3).toFixed(0)}K`;
-                                      return String(v);
-                                    }} 
-                                  />
-                                  <RechartsTooltip 
-                                    cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
-                                    content={({ active, payload }) => {
-                                      if (!active || !payload || !payload.length) return null;
-                                      const pt = payload[0].payload;
-                                      return (
-                                        <div className="bg-stone-950/95 border border-indigo-500/40 rounded-xl px-3 py-2 shadow-xl text-xs space-y-1">
-                                          <div className="text-stone-400 font-medium">{pt.period} (Край: {currentStatementTable.periodEndDates?.[pt.period] || getPeriodEndDate(pt.period)})</div>
-                                          <div className="font-mono font-black text-sm text-indigo-400">
-                                            {pt.formatted}
-                                          </div>
-                                          {pt.yoyGrowth != null && (
-                                            <div className={`text-[11px] font-bold ${pt.yoyGrowth >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                              {pt.yoyGrowth >= 0 ? '+' : ''}{pt.yoyGrowth}% спрямо предходен
-                                            </div>
-                                          )}
-                                        </div>
-                                      );
-                                    }}
-                                  />
-                                  <Bar 
-                                    dataKey="value" 
-                                    radius={[5, 5, 0, 0]}
-                                    onClick={(_data, index) => setSelectedBarIndex(index)}
-                                    className="cursor-pointer"
-                                  >
-                                    <LabelList 
-                                      dataKey="formattedCompact" 
-                                      position="top" 
-                                      fill="var(--color-ink-muted)" 
-                                      fontSize={10} 
-                                      fontWeight="bold"
-                                      offset={6}
-                                    />
-                                    {activeChartData.map((e, idx) => {
-                                      const isSelected = selectedBarIndex === idx;
-                                      const isLatest = idx === activeChartData.length - 1;
-                                      const isPositive = e.value >= 0;
-                                      return (
-                                        <Cell 
-                                          key={`cell-${idx}`} 
-                                          fill={
-                                            isSelected 
-                                              ? '#10b981' 
-                                              : isPositive 
-                                                ? (isLatest ? '#4f46e5' : '#6366f1') 
-                                                : '#ef4444'
-                                          }
-                                          fillOpacity={isSelected ? 1 : (isLatest ? 1 : 0.85)}
-                                          stroke={isSelected ? '#10b981' : 'transparent'}
-                                          strokeWidth={isSelected ? 2 : 0}
-                                        />
-                                      );
-                                    })}
-                                  </Bar>
-                                </BarChart>
-                              </ResponsiveContainer>
-                            </div>
-
-                            {/* Side-by-side Horizontal Tables: TOTAL GROWTH & CAGR */}
-                            <FinancialGrowthSummary
-                              rows={activeMetricGrowthRows}
-                              formatValue={(val) =>
-                                formatFinancialValue(
-                                  val,
-                                  activeMetricRow.format,
-                                  financialScale,
-                                  activeMetricRow.key,
-                                  currencySymbol,
-                                  fxMultiplier
-                                )
-                              }
-                            />
-
-                            <div className="text-center text-[10px] text-ink-faint mt-2">
-                              💡 Кликнете извън прозореца или ✕ за затваряне
-                            </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })(),
-                          document.body
-                        )}
-
                         {/* ─── Financials View Switch: Overview vs Valuation Charts vs Full Statement Table ─── */}
                         {financialSubTab === 'valuation' ? (
                           <StockValuationChartsView
@@ -3981,10 +3811,199 @@ export default function StockAnalysisExplorer({
           </div>
         </>
       )}
+      {/* Centered Interactive Statement Metric Chart Modal (accessible from both Overview & Financials) */}
+      {activeMetricRow && hoverPos && typeof document !== 'undefined' && createPortal(
+        (() => {
+          const closeChartPopover = () => {
+            setPinnedMetricRow(null);
+            setHoveredMetricRow(null);
+            setSelectedBarIndex(null);
+            setHoverPos(null);
+          };
+
+          return (
+            <div
+              onClick={closeChartPopover}
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150 font-sans"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[680px] max-h-[90dvh] rounded-2xl bg-card border border-border/90 shadow-2xl ring-1 ring-indigo-500/30 animate-in zoom-in-95 duration-150 flex flex-col overflow-hidden"
+              >
+                {/* Sticky Modal Header */}
+                <div className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-border/70 bg-card">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shrink-0">
+                        <BarChart3 className="w-4 h-4" />
+                      </span>
+                      <h4 className="text-sm sm:text-base font-black text-ink truncate">
+                        {activeMetricRow.name}
+                      </h4>
+                    </div>
+                    <div className="text-[11px] text-ink-faint mt-0.5 font-medium">
+                      {cleanTicker} · {activeCurrency} · {financialFreq === 'annual' ? 'Годишни финансови данни' : financialFreq === 'quarterly' ? 'Тримесечни финансови данни' : 'Trailing Twelve Months (TTM)'}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={closeChartPopover}
+                      className="p-1.5 rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                      title="Затвори графиката"
+                      aria-label="Затвори графиката"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Scrollable Modal Body */}
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
+                  {currentInspectBar && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 mb-2 rounded-xl bg-card-hover/70 border border-border/60 text-xs tabular-nums">
+                      <div className="flex items-center gap-1.5 font-semibold text-ink">
+                        <span className="text-ink-faint text-[11px]">Период:</span>
+                        <span className="font-bold font-mono text-indigo-400">{currentInspectBar.period}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-ink-faint text-[11px]">Стойност:</span>
+                        <span className="font-mono font-black text-ink text-sm sm:text-base">
+                          {currentInspectBar.formatted}
+                        </span>
+                        {currentInspectBar.yoyGrowth != null && (
+                          <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${
+                            currentInspectBar.yoyGrowth >= 0
+                              ? 'bg-emerald-500/15 text-emerald-500'
+                              : 'bg-rose-500/15 text-rose-500'
+                          }`}>
+                            {currentInspectBar.yoyGrowth >= 0 ? '+' : ''}{currentInspectBar.yoyGrowth}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="w-full h-48 sm:h-52">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={activeChartData}
+                        margin={{ top: 22, right: 12, left: 10, bottom: 0 }}
+                      >
+                        <XAxis
+                          dataKey="period"
+                          stroke="var(--color-ink-faint)"
+                          fontSize={11}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          stroke="var(--color-ink-faint)"
+                          fontSize={9}
+                          tickLine={false}
+                          width={48}
+                          tickFormatter={(v) => {
+                            if (activeMetricRow.format === 'percent') return `${v}%`;
+                            if (activeMetricRow.format === 'number') {
+                              if (Math.abs(v) >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
+                              if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(0)}M`;
+                              return String(v);
+                            }
+                            if (Math.abs(v) >= 1e12) return `${currencySymbol}${(v / 1e12).toFixed(1)}T`;
+                            if (Math.abs(v) >= 1e9) return `${currencySymbol}${(v / 1e9).toFixed(1)}B`;
+                            if (Math.abs(v) >= 1e6) return `${currencySymbol}${(v / 1e6).toFixed(0)}M`;
+                            if (Math.abs(v) >= 1e3) return `${currencySymbol}${(v / 1e3).toFixed(0)}K`;
+                            return String(v);
+                          }}
+                        />
+                        <RechartsTooltip
+                          cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const pt = payload[0].payload;
+                            return (
+                              <div className="bg-stone-950/95 border border-indigo-500/40 rounded-xl px-3 py-2 shadow-xl text-xs space-y-1">
+                                <div className="text-stone-400 font-medium">{pt.period} (Край: {currentStatementTable.periodEndDates?.[pt.period] || getPeriodEndDate(pt.period)})</div>
+                                <div className="font-mono font-black text-sm text-indigo-400">
+                                  {pt.formatted}
+                                </div>
+                                {pt.yoyGrowth != null && (
+                                  <div className={`text-[11px] font-bold ${pt.yoyGrowth >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                    {pt.yoyGrowth >= 0 ? '+' : ''}{pt.yoyGrowth}% спрямо предходен
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }}
+                        />
+                        <Bar
+                          dataKey="value"
+                          radius={[5, 5, 0, 0]}
+                          onClick={(_data, index) => setSelectedBarIndex(index)}
+                          className="cursor-pointer"
+                        >
+                          <LabelList
+                            dataKey="formattedCompact"
+                            position="top"
+                            fill="var(--color-ink-muted)"
+                            fontSize={10}
+                            fontWeight="bold"
+                            offset={6}
+                          />
+                          {activeChartData.map((e, idx) => {
+                            const isSelected = selectedBarIndex === idx;
+                            const isLatest = idx === activeChartData.length - 1;
+                            const isPositive = e.value >= 0;
+                            return (
+                              <Cell
+                                key={`cell-${idx}`}
+                                fill={
+                                  isSelected
+                                    ? '#10b981'
+                                    : isPositive
+                                      ? (isLatest ? '#4f46e5' : '#6366f1')
+                                      : '#ef4444'
+                                }
+                                fillOpacity={isSelected ? 1 : (isLatest ? 1 : 0.85)}
+                                stroke={isSelected ? '#10b981' : 'transparent'}
+                                strokeWidth={isSelected ? 2 : 0}
+                              />
+                            );
+                          })}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <FinancialGrowthSummary
+                    rows={activeMetricGrowthRows}
+                    formatValue={(val) =>
+                      formatFinancialValue(
+                        val,
+                        activeMetricRow.format,
+                        financialScale,
+                        activeMetricRow.key,
+                        currencySymbol,
+                        fxMultiplier
+                      )
+                    }
+                  />
+
+                  <div className="text-center text-[10px] text-ink-faint mt-2">
+                    💡 Кликнете извън прозореца или ✕ за затваряне
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })(),
+        document.body
+      )}
+
       {/* Interactive Valuation Charts Popup Modal triggered directly from Stocks Overview */}
       {overviewValuationModalKey && data && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5"
+          className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5"
           onClick={() => setOverviewValuationModalKey(null)}
         >
           <div
@@ -4032,8 +4051,8 @@ export default function StockAnalysisExplorer({
               <StockValuationChartsView
                 ticker={cleanTicker}
                 companyName={data.companyName || stock.companyName}
-                ratiosTable={data.financials?.ratios}
-                annualRatiosTable={data.financials?.ratios}
+                ratiosTable={financialStatementsBundle?.ratios || data.financials?.ratios}
+                annualRatiosTable={data.financials?.ratios || financialStatementsBundle?.ratios}
                 quarterlyRatiosTable={data.financials?.quarterlyRatios}
                 currencySymbol={currencySymbol}
                 activeCurrency={activeCurrency}

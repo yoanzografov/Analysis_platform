@@ -1095,7 +1095,14 @@ export default function StockValuationChartsView({
       for (const r of tbl.rows || []) {
         if (!r.key) continue;
         const v = r.values?.[period];
-        vals[r.key] = typeof v === 'number' && Number.isFinite(v) ? v : null;
+        const numVal = typeof v === 'number' && Number.isFinite(v) ? v : null;
+        vals[r.key] = numVal;
+        if (r.key === 'forward_pe' && vals['pe_forward'] == null && numVal != null) {
+          vals['pe_forward'] = numVal;
+        }
+        if (r.key === 'mcap' && vals['market_cap'] == null && numVal != null) {
+          vals['market_cap'] = numVal;
+        }
       }
       return vals;
     };
@@ -1107,10 +1114,12 @@ export default function StockValuationChartsView({
       for (const p of periods) {
         if (p === preferred || !annTable) continue;
         for (const r of annTable.rows || []) {
-          if (!r.key || base[r.key] != null) continue;
+          if (!r.key) continue;
           const v = r.values?.[p];
           if (typeof v === 'number' && Number.isFinite(v)) {
-            base[r.key] = v;
+            if (base[r.key] == null) base[r.key] = v;
+            if (r.key === 'forward_pe' && base['pe_forward'] == null) base['pe_forward'] = v;
+            if (r.key === 'mcap' && base['market_cap'] == null) base['market_cap'] = v;
           }
         }
       }
@@ -1156,7 +1165,11 @@ export default function StockValuationChartsView({
     const buildRowMap = (tbl: FinancialStatementTable | null | undefined) => {
       const m = new Map<string, FinancialStatementRow>();
       for (const r of tbl?.rows || []) {
-        if (r.key) m.set(r.key, r);
+        if (r.key) {
+          m.set(r.key, r);
+          if (r.key === 'forward_pe' && !m.has('pe_forward')) m.set('pe_forward', r);
+          if (r.key === 'mcap' && !m.has('market_cap')) m.set('market_cap', r);
+        }
       }
       return m;
     };

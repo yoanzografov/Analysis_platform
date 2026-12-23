@@ -6,9 +6,10 @@ interface Props {
   label: string;
   tooltip: MetricTooltipEntry | null;
   liveFormulaHint?: string;
+  allowClickBubble?: boolean;
 }
 
-export default function MetricTooltipLabel({ label, tooltip, liveFormulaHint }: Props) {
+export default function MetricTooltipLabel({ label, tooltip, liveFormulaHint, allowClickBubble = false }: Props) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; placement: 'top' | 'bottom' } | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
@@ -95,6 +96,10 @@ export default function MetricTooltipLabel({ label, tooltip, liveFormulaHint }: 
         onFocus={handleOpen}
         onBlur={scheduleClose}
         onClick={(e) => {
+          if (allowClickBubble) {
+            setOpen(false);
+            return;
+          }
           e.stopPropagation();
           if (open) {
             setOpen(false);
