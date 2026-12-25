@@ -1,5 +1,6 @@
 import { Type } from '@google/genai';
 import * as yfModule from 'yahoo-finance2';
+import { fetchSecStatements } from './secEdgarParser.js';
 
 const YahooFinance = (yfModule as any).default?.default || (yfModule as any).default || yfModule;
 const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
@@ -195,12 +196,19 @@ export async function toolGetAssetData(symbol: string, assetType: string = 'stoc
       } catch {}
     }
 
-    const [quote, returns, summary] = await Promise.all([
+    const isUsStock = assetType === 'stock' && !yahooSym.includes('.') && !yahooSym.includes('=') && !yahooSym.startsWith('^');
+    const [quote, returns, summary, tsTrailing, secBundle] = await Promise.all([
       yahooFinance.quote(yahooSym).catch(() => null) as Promise<any>,
       fetchChartReturns(yahooSym),
       assetType === 'stock'
         ? (yahooFinance.quoteSummary(yahooSym, { modules: ['financialData', 'defaultKeyStatistics', 'summaryDetail'] }).catch(() => null) as Promise<any>)
         : Promise.resolve(null),
+      assetType === 'stock'
+        ? (yahooFinance.fundamentalsTimeSeries(yahooSym, { period1: '2024-01-01', type: 'trailing', module: 'all' }, { validateResult: false }).catch(() => []) as Promise<any[]>)
+        : Promise.resolve([]),
+      isUsStock
+        ? fetchSecStatements(yahooSym).catch(() => ({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }))
+        : Promise.resolve({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }),
     ]);
 
     const currentPrice = tdPrice ?? quote?.regularMarketPrice ?? null;
@@ -209,8 +217,27 @@ export async function toolGetAssetData(symbol: string, assetType: string = 'stoc
     const ks = summary?.defaultKeyStatistics || {};
     const sd = summary?.summaryDetail || {};
 
+    const toEpochMs = (d: any): number => {
+      if (d == null) return 0;
+      if (typeof d === 'number') return d < 1e12 ? d * 1000 : d;
+      const t = new Date(d).getTime();
+      return Number.isFinite(t) ? t : 0;
+    };
+    const yfTr = Array.isArray(tsTrailing)
+      ? [...tsTrailing]
+          .filter((r: any) => r?.operatingCashFlow != null || r?.freeCashFlow != null)
+          .sort((a: any, b: any) => toEpochMs(b?.date) - toEpochMs(a?.date))[0] || null
+      : null;
+    const secTr = secBundle?.latestTtm || null;
+    const ttmFlow = (secTr && (!yfTr || toEpochMs(secTr.date) >= toEpochMs(yfTr.date) - 20 * 86400_000)) ? secTr : yfTr;
+    const ttmOcf = typeof ttmFlow?.operatingCashFlow === 'number' ? ttmFlow.operatingCashFlow : null;
+    const ttmCapex = typeof ttmFlow?.capitalExpenditure === 'number' ? ttmFlow.capitalExpenditure : null;
+    const canonicalFcf = (ttmOcf !== null && ttmCapex !== null)
+      ? (ttmOcf - Math.abs(ttmCapex))
+      : (typeof ttmFlow?.freeCashFlow === 'number' ? ttmFlow.freeCashFlow : (fd?.freeCashflow ?? null));
+
     const mCap = quote?.marketCap ?? sd?.marketCap ?? null;
-    const fcf = fd?.freeCashflow ?? null;
+    const fcf = canonicalFcf;
     const fcfYield = mCap && fcf ? parseFloat(((fcf / mCap) * 100).toFixed(2)) : null;
 
     return {

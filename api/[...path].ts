@@ -5838,23 +5838,30 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2016-01-01', type: 'annual', module: 'all' }, { validateResult: false }).catch(() => []),
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'quarterly', module: 'all' }, { validateResult: false }).catch(() => []),
               yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'trailing', module: 'all' }, { validateResult: false }).catch(() => []),
-              isUsStock ? fetchSecStatements(yahooTargetSym).catch(() => ({ annual: [], latestBalanceSheet: null, latestTtm: null })) : Promise.resolve({ annual: [], latestBalanceSheet: null, latestTtm: null })
+              isUsStock ? fetchSecStatements(yahooTargetSym).catch(() => ({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null })) : Promise.resolve({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null })
             ]);
-            const timeoutPromise = new Promise<[any[], any[], any[], { annual: any[]; latestBalanceSheet: any; latestTtm: any }]>((resolve) => setTimeout(() => resolve([[], [], [], { annual: [], latestBalanceSheet: null, latestTtm: null }]), 5000));
+            const timeoutPromise = new Promise<[any[], any[], any[], { annual: any[]; quarterly: any[]; latestBalanceSheet: any; latestTtm: any }]>((resolve) => setTimeout(() => resolve([[], [], [], { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }]), 5000));
             const [ann, qtr, trl, secBundle] = await Promise.race([tsPromise, timeoutPromise]);
             const yahooAnnList = Array.isArray(ann) ? ann : [];
             const secAnnList = Array.isArray(secBundle?.annual) ? secBundle.annual : [];
+            const secQtrList = Array.isArray(secBundle?.quarterly) ? secBundle.quarterly : [];
             secLatestBs = secBundle?.latestBalanceSheet || null;
             secLatestTtm = secBundle?.latestTtm || null;
+
+            const toEpochMs = (d: any): number => {
+              if (d == null) return NaN;
+              if (typeof d === 'number') return d < 1e12 ? d * 1000 : d;
+              return new Date(d).getTime();
+            };
 
             // Always prefer Yahoo Finance for recent years (split-adjusted & exact GAAP/IFRS),
             // and only use SEC EDGAR to backfill missing fields or older years (>4-5y ago).
             const mergedAnnual: any[] = yahooAnnList.map((yRec: any) => ({ ...yRec }));
             for (const sRec of secAnnList) {
-              const sTime = new Date(sRec.date).getTime();
+              const sTime = toEpochMs(sRec.date);
               if (!Number.isFinite(sTime)) continue;
               const match = mergedAnnual.find((yRec: any) => {
-                const yTime = new Date(yRec.date).getTime();
+                const yTime = toEpochMs(yRec.date);
                 return Number.isFinite(yTime) && Math.abs(yTime - sTime) < 45 * 24 * 60 * 60 * 1000;
               });
               if (match) {
@@ -5871,28 +5878,69 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
             if (mergedAnnual.length > 0) {
               yfAnnual = mergedAnnual;
               const qtrMerged: any[] = Array.isArray(qtr) ? qtr.map((r: any) => ({ ...r })) : [];
+              const latestYahooQtrMs = qtrMerged
+                .filter((r: any) => r?.date && (r?.totalRevenue != null || r?.netIncome != null || r?.operatingCashFlow != null || r?.totalAssets != null))
+                .reduce((mx: number, r: any) => {
+                  const t = toEpochMs(r.date);
+                  return Number.isFinite(t) ? Math.max(mx, t) : mx;
+                }, 0);
+
+              // Merge full SEC standalone quarters (Income Statement + Cash Flow + Balance Sheet)
+              // into Yahoo quarterly records: backfill missing fields on overlapping quarters, and
+              // add any newer (e.g. freshly filed 10-Q) or older quarters so Quarterly & Rolling TTM
+              // never show blank "—" for the latest quarter!
+              for (const sRec of secQtrList) {
+                const sMs = toEpochMs(sRec.date);
+                if (!Number.isFinite(sMs)) continue;
+                const match = qtrMerged.find((yRec: any) => {
+                  const yMs = toEpochMs(yRec.date);
+                  return Number.isFinite(yMs) && Math.abs(yMs - sMs) <= 20 * 86400_000;
+                });
+                if (match) {
+                  for (const [k, v] of Object.entries(sRec)) {
+                    if (k !== 'date' && (match[k] === undefined || match[k] === null) && v !== null && v !== undefined) {
+                      match[k] = v;
+                    }
+                  }
+                } else {
+                  qtrMerged.push({ ...sRec, _fromSec: true });
+                  if (sMs > latestYahooQtrMs + 20 * 86400_000) {
+                    secBsUpgraded = true;
+                  }
+                }
+              }
+
+              // Fallback: if latest SEC Balance Sheet wasn't already covered by secQtrList, backfill it
               if (secLatestBs?.date && secLatestBs.totalAssets != null) {
-                const secMs = new Date(secLatestBs.date).getTime();
-                const latestYahooBsMs = qtrMerged
-                  .filter((r: any) => r?.totalAssets != null && r?.date)
-                  .reduce((mx: number, r: any) => Math.max(mx, new Date(r.date).getTime()), 0);
-                if (Number.isFinite(secMs) && secMs > latestYahooBsMs + 20 * 86400_000) {
+                const secMs = toEpochMs(secLatestBs.date);
+                const hasMatch = qtrMerged.some((r: any) => {
+                  const rMs = toEpochMs(r.date);
+                  return Number.isFinite(rMs) && Math.abs(rMs - secMs) <= 20 * 86400_000;
+                });
+                if (!hasMatch && Number.isFinite(secMs) && secMs > latestYahooQtrMs + 20 * 86400_000) {
                   qtrMerged.push({ ...secLatestBs, _fromSec: true });
                   secBsUpgraded = true;
                 }
               }
+
               const trlMerged: any[] = Array.isArray(trl) ? trl.map((r: any) => ({ ...r })) : [];
-              if (secLatestTtm?.date && (secLatestTtm.totalRevenue != null || secLatestTtm.netIncome != null)) {
-                const secTtmMs = new Date(secLatestTtm.date).getTime();
-                const latestYahooTtmMs = trlMerged
-                  .filter((r: any) => r?.date && (r?.totalRevenue != null || r?.netIncome != null))
-                  .reduce((mx: number, r: any) => {
-                    const d = typeof r.date === 'number' ? (r.date < 1e12 ? r.date * 1000 : r.date) : new Date(r.date).getTime();
-                    return Number.isFinite(d) ? Math.max(mx, d) : mx;
-                  }, 0);
+              if (secLatestTtm?.date && (secLatestTtm.totalRevenue != null || secLatestTtm.netIncome != null || secLatestTtm.operatingCashFlow != null)) {
+                const secTtmMs = toEpochMs(secLatestTtm.date);
+                const latestYahooTtmRec = trlMerged
+                  .filter((r: any) => r?.date && (r?.totalRevenue != null || r?.netIncome != null || r?.operatingCashFlow != null))
+                  .sort((a: any, b: any) => toEpochMs(b.date) - toEpochMs(a.date))[0];
+                const latestYahooTtmMs = latestYahooTtmRec ? toEpochMs(latestYahooTtmRec.date) : 0;
+
                 if (Number.isFinite(secTtmMs) && secTtmMs > latestYahooTtmMs + 20 * 86400_000) {
                   trlMerged.push({ ...secLatestTtm, _fromSec: true });
                   secTtmUpgraded = true;
+                } else if (latestYahooTtmRec && Math.abs(secTtmMs - latestYahooTtmMs) <= 20 * 86400_000) {
+                  // Same TTM period: backfill any missing cash flow / capex / fcf fields from SEC EDGAR
+                  for (const [k, v] of Object.entries(secLatestTtm)) {
+                    if (k !== 'date' && (latestYahooTtmRec[k] === undefined || latestYahooTtmRec[k] === null) && v !== null && v !== undefined) {
+                      latestYahooTtmRec[k] = v;
+                    }
+                  }
                 }
               }
               yfQuarterly = qtrMerged;

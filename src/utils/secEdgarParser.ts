@@ -8,7 +8,25 @@ const SEC_HEADERS = {
 let tickerToCikMap: Map<string, string> | null = null;
 let tickerMapLoadedAt = 0;
 let tickerMapInFlight: Promise<Map<string, string> | null> | null = null;
-const secFactsCache = new Map<string, { records: YahooTsRecord[]; latestBalanceSheet: YahooTsRecord | null; latestTtm: YahooTsRecord | null; ts: number }>();
+const secFactsCache = new Map<string, {
+  records: YahooTsRecord[];
+  quarterly: YahooTsRecord[];
+  latestBalanceSheet: YahooTsRecord | null;
+  latestTtm: YahooTsRecord | null;
+  ts: number;
+}>();
+
+const SEC_CAPEX_TAGS = [
+  'PaymentsToAcquirePropertyPlantAndEquipment',
+  'PaymentsToAcquireProductiveAssets',
+  'PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets',
+  'PaymentsToAcquireOtherProductiveAssets',
+  'PaymentsForCapitalImprovements',
+  'PaymentsToAcquireOtherPropertyPlantAndEquipment',
+  'PaymentsToAcquireMachineryAndEquipment',
+  'PaymentsForConstructingAndDevelopingPropertyPlantAndEquipment',
+  'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities',
+];
 
 async function getCikForTicker(rawTicker: string): Promise<string | null> {
   const clean = rawTicker.trim().toUpperCase();
@@ -157,12 +175,18 @@ function getSplitFactorForFiling(filed: string | undefined, splits: Array<{ date
 }
 
 /**
- * Extracts the single most recent official SEC 10-Q / 10-K Balance Sheet snapshot.
+ * Extracts an official SEC 10-Q / 10-K Balance Sheet snapshot at a specific `targetEnd` date
+ * (or the single most recent available Balance Sheet date when `targetEnd` is omitted).
  * Strictly requires every tag to share the EXACT same balance-sheet `end` date (never mixes dates).
  */
-function extractLatestSecBalanceSheet(usGaap: Record<string, any>): YahooTsRecord | null {
+function extractSecBalanceSheetAtDate(usGaap: Record<string, any>, explicitEnd?: string): YahooTsRecord | null {
   const assetsItems: SecFactItem[] = (usGaap['Assets']?.units?.['USD'] || []).filter(
-    (x: SecFactItem) => (x.form === '10-Q' || x.form === '10-K' || x.form === '20-F' || x.form === '40-F') && typeof x.val === 'number' && x.end && !x.start
+    (x: SecFactItem) =>
+      (x.form === '10-Q' || x.form === '10-K' || x.form === '20-F' || x.form === '40-F') &&
+      typeof x.val === 'number' &&
+      x.end &&
+      !x.start &&
+      (!explicitEnd || Math.abs(new Date(x.end).getTime() - new Date(explicitEnd).getTime()) <= 5 * 86400_000)
   );
   if (assetsItems.length === 0) return null;
   assetsItems.sort((a, b) => (b.end || '').localeCompare(a.end || '') || (b.filed || '').localeCompare(a.filed || ''));
@@ -234,6 +258,202 @@ function extractLatestSecBalanceSheet(usGaap: Record<string, any>): YahooTsRecor
     totalDebt,
     ordinarySharesNumber: pickAtDate(['CommonStockSharesOutstanding', 'EntityCommonStockSharesOutstanding'], 'shares'),
   };
+}
+
+function extractLatestSecBalanceSheet(usGaap: Record<string, any>): YahooTsRecord | null {
+  return extractSecBalanceSheetAtDate(usGaap);
+}
+
+/**
+ * Extracts recent standalone quarterly (3-month) SEC 10-Q / 10-K flow + balance-sheet records.
+ * Uses exact GAAP accounting:
+ *   - Direct 3-month fact (75..105 days) when reported (Income Statement & Q1 Cash Flow)
+ *   - YTD differencing (6M - 3M for Q2, 9M - 6M for Q3) for cumulative Cash Flow statements
+ *   - Annual minus 9M YTD (10-K - 9M 10-Q) for Q4 standalone quarters
+ */
+function extractSecQuarters(
+  usGaap: Record<string, any>,
+  splits: Array<{ dateMs: number; ratio: number }>
+): YahooTsRecord[] {
+  const revTags = [
+    'RevenueFromContractWithCustomerExcludingAssessedTax',
+    'Revenues',
+    'SalesRevenueNet',
+    'RevenueFromContractWithCustomerIncludingAssessedTax',
+    'SalesRevenueGoodsNet',
+    'SalesRevenueServicesNet',
+    'Revenue',
+  ];
+  const niTags = ['NetIncomeLoss', 'ProfitLoss', 'NetIncomeLossAvailableToCommonStockholdersBasic'];
+  const ocfTags = ['NetCashProvidedByUsedInOperatingActivities', 'CashFlowsFromUsedInOperatingActivities'];
+
+  // Collect candidate recent period end dates from 10-Q / 10-K revenue, net income, or OCF filings
+  const endDateSet = new Set<string>();
+  for (const tag of [...revTags, ...niTags, ...ocfTags]) {
+    const items: SecFactItem[] = usGaap[tag]?.units?.['USD'] || [];
+    for (const it of items) {
+      if ((it.form === '10-Q' || it.form === '10-K' || it.form === '20-F' || it.form === '40-F') && it.start && it.end && typeof it.val === 'number') {
+        if (it.end >= '2023-01-01') endDateSet.add(it.end);
+      }
+    }
+  }
+
+  // Deduplicate end dates within ±10 days (keep the newer exact end date)
+  const sortedEnds = Array.from(endDateSet).sort((a, b) => b.localeCompare(a));
+  const distinctEnds: string[] = [];
+  for (const e of sortedEnds) {
+    const eMs = new Date(e).getTime();
+    if (!distinctEnds.some(existing => Math.abs(new Date(existing).getTime() - eMs) <= 10 * 86400_000)) {
+      distinctEnds.push(e);
+    }
+    if (distinctEnds.length >= 8) break;
+  }
+
+  const computeStandaloneQuarter = (
+    tags: string[],
+    targetEndIso: string,
+    unit: 'USD' | 'USD/shares' | 'shares' = 'USD'
+  ): { val: number; filed?: string } | null => {
+    const targetMs = new Date(targetEndIso).getTime();
+    for (const tag of tags) {
+      const items: SecFactItem[] = (usGaap[tag]?.units?.[unit] || []).filter(
+        (x: SecFactItem) =>
+          typeof x.val === 'number' &&
+          Number.isFinite(x.val) &&
+          x.start &&
+          x.end &&
+          (x.form === '10-Q' || x.form === '10-K' || x.form === '20-F' || x.form === '40-F')
+      );
+      if (items.length === 0) continue;
+
+      const atEnd = items
+        .filter(x => Math.abs(new Date(x.end!).getTime() - targetMs) <= 5 * 86400_000)
+        .sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
+
+      // 1) Direct standalone 3-month fact (75..105 days)
+      const direct3m = atEnd.find(x => {
+        const d = daysBetween(x.start!, x.end!);
+        return d >= 75 && d <= 105;
+      });
+      if (direct3m) {
+        return { val: direct3m.val!, filed: direct3m.filed };
+      }
+
+      // 2) For USD flow items: YTD differencing (Q2 = 6M - 3M, Q3 = 9M - 6M, Q4 = 10-K FY - 9M)
+      if (unit === 'USD') {
+        const ytdCurr = atEnd.find(x => {
+          const d = daysBetween(x.start!, x.end!);
+          return (x.form === '10-Q' && d >= 165 && d <= 295) ||
+            ((x.form === '10-K' || x.form === '20-F' || x.form === '40-F') && d >= 340 && d <= 385);
+        });
+        if (ytdCurr) {
+          const currDur = daysBetween(ytdCurr.start!, ytdCurr.end!);
+          const currStartMs = new Date(ytdCurr.start!).getTime();
+          const expectedPrevDur = currDur >= 340 ? 273 : currDur - 91;
+          const prevCandidates = items
+            .filter(x => {
+              if (x.form !== '10-Q') return false;
+              const sMs = new Date(x.start!).getTime();
+              const d = daysBetween(x.start!, x.end!);
+              return Math.abs(sMs - currStartMs) <= 15 * 86400_000 && Math.abs(d - expectedPrevDur) <= 22;
+            })
+            .sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
+          if (prevCandidates.length > 0) {
+            const diff = ytdCurr.val! - prevCandidates[0].val!;
+            if (Number.isFinite(diff)) {
+              return { val: diff, filed: ytdCurr.filed };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  const out: YahooTsRecord[] = [];
+  for (const endIso of distinctEnds) {
+    const rev = computeStandaloneQuarter(revTags, endIso)?.val ?? null;
+    const cor = computeStandaloneQuarter([
+      'CostOfGoodsAndServicesSold',
+      'CostOfRevenue',
+      'CostOfGoodsSold',
+      'CostOfServices',
+      'CostOfSales',
+    ], endIso)?.val ?? null;
+    const gpDirect = computeStandaloneQuarter(['GrossProfit'], endIso)?.val ?? null;
+    const gp = gpDirect ?? (rev !== null && cor !== null ? rev - cor : null);
+    const rnd = computeStandaloneQuarter(['ResearchAndDevelopmentExpense'], endIso)?.val ?? null;
+    const sga = computeStandaloneQuarter(['SellingGeneralAndAdministrativeExpense'], endIso)?.val ?? null;
+    const ebit = computeStandaloneQuarter(['OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'], endIso)?.val ?? null;
+    const intExp = computeStandaloneQuarter(['InterestExpense', 'InterestExpenseDebt'], endIso)?.val ?? null;
+    const ebt = computeStandaloneQuarter([
+      'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
+      'IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments',
+    ], endIso)?.val ?? null;
+    const tax = computeStandaloneQuarter(['IncomeTaxExpenseBenefit'], endIso)?.val ?? null;
+    const ni = computeStandaloneQuarter(niTags, endIso)?.val ?? null;
+    const da = computeStandaloneQuarter([
+      'DepreciationDepletionAndAmortization',
+      'DepreciationAndAmortization',
+      'Depreciation',
+      'DepreciationAmortizationAndAccretionNet',
+      'DepreciationAndAmortisationExpense',
+    ], endIso)?.val ?? null;
+    const sbc = computeStandaloneQuarter([
+      'ShareBasedCompensation',
+      'AllocatedShareBasedCompensationExpense',
+    ], endIso)?.val ?? null;
+    const ocf = computeStandaloneQuarter(ocfTags, endIso)?.val ?? null;
+    const capexRaw = computeStandaloneQuarter(SEC_CAPEX_TAGS, endIso)?.val ?? null;
+    const capex = capexRaw !== null ? -Math.abs(capexRaw) : null;
+    const fcf = ocf !== null && capex !== null ? ocf + capex : null;
+    const divRaw = computeStandaloneQuarter(['PaymentsOfDividendsCommonStock', 'PaymentsOfDividends'], endIso)?.val ?? null;
+    const buybackRaw = computeStandaloneQuarter(['PaymentsForRepurchaseOfCommonStock'], endIso)?.val ?? null;
+    const icf = computeStandaloneQuarter(['NetCashProvidedByUsedInInvestingActivities'], endIso)?.val ?? null;
+    const cff = computeStandaloneQuarter(['NetCashProvidedByUsedInFinancingActivities'], endIso)?.val ?? null;
+    const epsObj = computeStandaloneQuarter(['EarningsPerShareDiluted'], endIso, 'USD/shares');
+    const sharesObj = computeStandaloneQuarter([
+      'WeightedAverageNumberOfDilutedSharesOutstanding',
+      'WeightedAverageNumberOfSharesOutstandingBasic',
+    ], endIso, 'shares');
+    const bs = extractSecBalanceSheetAtDate(usGaap, endIso);
+
+    if (rev === null && ni === null && ocf === null && !bs) continue;
+
+    out.push({
+      ...(bs || {}),
+      date: `${endIso}T00:00:00.000Z`,
+      totalRevenue: rev,
+      costOfRevenue: cor,
+      grossProfit: gp,
+      researchAndDevelopment: rnd,
+      sellingGeneralAndAdministration: sga,
+      operatingExpense: rnd !== null && sga !== null ? rnd + sga : null,
+      operatingIncome: ebit,
+      interestExpense: intExp,
+      pretaxIncome: ebt,
+      taxProvision: tax,
+      netIncome: ni,
+      dilutedEPS: epsObj != null
+        ? parseFloat((epsObj.val / getSplitFactorForFiling(epsObj.filed, splits)).toFixed(4))
+        : null,
+      dilutedAverageShares: sharesObj != null
+        ? Math.round(sharesObj.val * getSplitFactorForFiling(sharesObj.filed, splits))
+        : null,
+      depreciationAndAmortization: da,
+      EBITDA: ebit !== null && da !== null ? ebit + da : null,
+      stockBasedCompensation: sbc,
+      operatingCashFlow: ocf,
+      capitalExpenditure: capex,
+      freeCashFlow: fcf,
+      cashDividendsPaid: divRaw !== null ? -Math.abs(divRaw) : null,
+      repurchaseOfCapitalStock: buybackRaw !== null ? -Math.abs(buybackRaw) : null,
+      investingCashFlow: icf,
+      financingCashFlow: cff,
+    });
+  }
+
+  return out;
 }
 
 /**
@@ -372,14 +592,7 @@ function extractLatestSecTtm(usGaap: Record<string, any>): YahooTsRecord | null 
     'NetCashProvidedByUsedInOperatingActivities',
     'CashFlowsFromUsedInOperatingActivities',
   ], targetEnd)?.val ?? null;
-  const capexRaw = computeFlowTtm([
-    'PaymentsToAcquirePropertyPlantAndEquipment',
-    'PaymentsToAcquireProductiveAssets',
-    'PaymentsForCapitalImprovements',
-    'PaymentsToAcquireOtherPropertyPlantAndEquipment',
-    'PaymentsToAcquireMachineryAndEquipment',
-    'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities',
-  ], targetEnd)?.val ?? null;
+  const capexRaw = computeFlowTtm(SEC_CAPEX_TAGS, targetEnd)?.val ?? null;
   const capex = capexRaw !== null ? -Math.abs(capexRaw) : null;
   const fcf = ocf !== null && capex !== null ? ocf + capex : null;
   const divRaw = computeFlowTtm(['PaymentsOfDividendsCommonStock', 'PaymentsOfDividends'], targetEnd)?.val ?? null;
@@ -413,18 +626,24 @@ function extractLatestSecTtm(usGaap: Record<string, any>): YahooTsRecord | null 
 
 export async function fetchSecStatements(rawTicker: string): Promise<{
   annual: YahooTsRecord[];
+  quarterly: YahooTsRecord[];
   latestBalanceSheet: YahooTsRecord | null;
   latestTtm: YahooTsRecord | null;
 }> {
   const clean = rawTicker.trim().toUpperCase();
   const cached = secFactsCache.get(clean);
   if (cached && (Date.now() - cached.ts < 30 * 60 * 1000)) {
-    return { annual: cached.records, latestBalanceSheet: cached.latestBalanceSheet, latestTtm: cached.latestTtm };
+    return {
+      annual: cached.records,
+      quarterly: cached.quarterly,
+      latestBalanceSheet: cached.latestBalanceSheet,
+      latestTtm: cached.latestTtm,
+    };
   }
 
   try {
     const cik = await getCikForTicker(clean);
-    if (!cik) return { annual: [], latestBalanceSheet: null, latestTtm: null };
+    if (!cik) return { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null };
 
     const [res, splits] = await Promise.all([
       fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, {
@@ -433,16 +652,17 @@ export async function fetchSecStatements(rawTicker: string): Promise<{
       }),
       fetchYahooSplits(clean),
     ]);
-    if (!res.ok) return { annual: [], latestBalanceSheet: null, latestTtm: null };
+    if (!res.ok) return { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null };
 
     const facts = await res.json();
     const usGaap = {
       ...(facts?.facts?.['ifrs-full'] || {}),
       ...(facts?.facts?.['us-gaap'] || {}),
     };
-    if (!usGaap || Object.keys(usGaap).length === 0) return { annual: [], latestBalanceSheet: null, latestTtm: null };
+    if (!usGaap || Object.keys(usGaap).length === 0) return { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null };
     const latestBalanceSheet = extractLatestSecBalanceSheet(usGaap);
     const latestTtm = extractLatestSecTtm(usGaap);
+    const quarterly = extractSecQuarters(usGaap, splits);
 
     const revMap = extractAnnualMap(usGaap, [
       'RevenueFromContractWithCustomerExcludingAssessedTax',
@@ -517,14 +737,7 @@ export async function fetchSecStatements(rawTicker: string): Promise<{
       'NetCashProvidedByUsedInOperatingActivities',
       'CashFlowsFromUsedInOperatingActivities',
     ], false);
-    const capexMap = extractAnnualMap(usGaap, [
-      'PaymentsToAcquirePropertyPlantAndEquipment',
-      'PaymentsToAcquireProductiveAssets',
-      'PaymentsForCapitalImprovements',
-      'PaymentsToAcquireOtherPropertyPlantAndEquipment',
-      'PaymentsToAcquireMachineryAndEquipment',
-      'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities',
-    ], false);
+    const capexMap = extractAnnualMap(usGaap, SEC_CAPEX_TAGS, false);
     const divMap = extractAnnualMap(usGaap, ['PaymentsOfDividendsCommonStock', 'PaymentsOfDividends'], false);
     const buybackMap = extractAnnualMap(usGaap, ['PaymentsForRepurchaseOfCommonStock'], false);
     const icfMap = extractAnnualMap(usGaap, ['NetCashProvidedByUsedInInvestingActivities'], false);
@@ -634,10 +847,10 @@ export async function fetchSecStatements(rawTicker: string): Promise<{
       });
     }
 
-    secFactsCache.set(clean, { records, latestBalanceSheet, latestTtm, ts: Date.now() });
-    return { annual: records, latestBalanceSheet, latestTtm };
+    secFactsCache.set(clean, { records, quarterly, latestBalanceSheet, latestTtm, ts: Date.now() });
+    return { annual: records, quarterly, latestBalanceSheet, latestTtm };
   } catch {
-    return { annual: [], latestBalanceSheet: null, latestTtm: null };
+    return { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null };
   }
 }
 

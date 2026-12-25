@@ -1,3 +1,5 @@
+import { fetchSecStatements } from './secEdgarParser.js';
+
 export interface StatisticRow {
   label: string;
   value: string;
@@ -453,7 +455,8 @@ async function buildYahooFallbackStatistics(
   aaaYieldPct: number | null
 ): Promise<StockStatisticsResponse | null> {
   const period1 = new Date(Date.now() - 45 * 86400_000);
-  const [quote, summary, chartRes, tsTrailing] = await Promise.all([
+  const isUsPlain = !yfSym.includes('.') && !yfSym.includes('=') && !yfSym.startsWith('^');
+  const [quote, summary, chartRes, tsTrailing, secBundle] = await Promise.all([
     yahooFinance.quote(yfSym).catch(() => null),
     yahooFinance
       .quoteSummary(yfSym, {
@@ -475,9 +478,19 @@ async function buildYahooFallbackStatistics(
     yahooFinance
       .fundamentalsTimeSeries(yfSym, { period1: '2024-01-01', type: 'trailing', module: 'all' }, { validateResult: false })
       .catch(() => []),
+    isUsPlain
+      ? fetchSecStatements(yfSym).catch(() => ({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }))
+      : Promise.resolve({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }),
   ]);
 
   if (!quote && !summary) return null;
+
+  const toEpochMs = (d: any): number => {
+    if (d == null) return 0;
+    if (typeof d === 'number') return d < 1e12 ? d * 1000 : d;
+    const t = new Date(d).getTime();
+    return Number.isFinite(t) ? t : 0;
+  };
 
   const pr = summary?.price || {};
   const sd = summary?.summaryDetail || {};
@@ -488,9 +501,26 @@ async function buildYahooFallbackStatistics(
   const inc = summary?.incomeStatementHistory?.incomeStatementHistory?.[0] || {};
   const bal = summary?.balanceSheetHistory?.balanceSheetStatements?.[0] || {};
   const cf = summary?.cashflowStatementHistory?.cashflowStatements?.[0] || {};
-  const trLatest = Array.isArray(tsTrailing) && tsTrailing.length > 0
-    ? [...tsTrailing].sort((a: any, b: any) => new Date(b?.date || 0).getTime() - new Date(a?.date || 0).getTime())[0]
+  const yahooTrLatest = Array.isArray(tsTrailing) && tsTrailing.length > 0
+    ? [...tsTrailing]
+        .filter((r: any) => r?.totalRevenue != null || r?.netIncome != null || r?.operatingCashFlow != null)
+        .sort((a: any, b: any) => toEpochMs(b?.date) - toEpochMs(a?.date))[0] || null
     : null;
+  const secTtm = secBundle?.latestTtm || null;
+  let trLatest: any = yahooTrLatest ? { ...yahooTrLatest } : null;
+  if (secTtm) {
+    const secMs = toEpochMs(secTtm.date);
+    const yfMs = trLatest ? toEpochMs(trLatest.date) : 0;
+    if (!trLatest || secMs > yfMs + 20 * 86400_000) {
+      trLatest = { ...(trLatest || {}), ...secTtm };
+    } else if (Math.abs(secMs - yfMs) <= 20 * 86400_000) {
+      for (const [k, v] of Object.entries(secTtm)) {
+        if (k !== 'date' && (trLatest[k] === undefined || trLatest[k] === null) && v !== null && v !== undefined) {
+          trLatest[k] = v;
+        }
+      }
+    }
+  }
 
   const rawCcy = String(quote?.currency || pr?.currency || 'USD');
   const isPence = rawCcy === 'GBp' || rawCcy === 'GBX';

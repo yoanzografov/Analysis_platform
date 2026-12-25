@@ -573,12 +573,14 @@ export function buildStatementsFromYahoo(
     endDates: Record<string, string>,
     map: Record<string, YahooTsRecord>,
     saMap?: Record<string, Record<string, number | null>>,
-    isQuarterlyMode: boolean = false
+    isQuarterlyMode: boolean = false,
+    liveFirstPeriod: boolean = false
   ): FinancialStatementTable => {
     const fx = marketCtx.finToTradeFx && marketCtx.finToTradeFx > 0 ? marketCtx.finToTradeFx : 1;
     const priceInFin = marketCtx.currentPrice / fx;
     const mCapInFin = marketCtx.marketCap / fx;
     const histPrices = marketCtx.historicalPrices || [];
+    const isLivePeriod = (p: string) => p === 'TTM' || (liveFirstPeriod && p === periods[0]);
 
     const saVal = (p: string, key: string): number | null => {
       const v = saMap?.[p]?.[key];
@@ -591,7 +593,7 @@ export function buildStatementsFromYahoo(
     };
 
     const findCloseInFinAtPeriod = (p: string): number | null => {
-      if (p === 'TTM') return priceInFin > 0 ? priceInFin : null;
+      if (isLivePeriod(p)) return priceInFin > 0 ? priceInFin : null;
       const saClose = saVal(p, 'lastCloseRatios');
       if (saClose !== null && saClose > 0) return saClose / fx;
 
@@ -647,7 +649,7 @@ export function buildStatementsFromYahoo(
 
       const saMcap = saVal(p, 'marketcap');
       let mc: number | null = null;
-      if (p === 'TTM' && mCapInFin > 0) {
+      if (isLivePeriod(p) && mCapInFin > 0) {
         mc = mCapInFin;
       } else if (saMcap !== null && saMcap > 0) {
         mc = saMcap / fx;
@@ -690,7 +692,7 @@ export function buildStatementsFromYahoo(
     // Helper: for live 'TTM', always prefer exact formula from live statements/marketCap so every tab agrees 100%;
     // for historical periods, prefer StockAnalysis year-end snapshots when available.
     const preferLiveOrSa = (p: string, liveVal: number | null, saFallback: number | null, decimals = 2): number | null => {
-      if (p === 'TTM') {
+      if (isLivePeriod(p)) {
         const v = liveVal ?? saFallback;
         return v !== null && Number.isFinite(v) ? parseFloat(v.toFixed(decimals)) : null;
       }
@@ -1238,30 +1240,89 @@ export function buildStatementsFromYahoo(
   const quarterlyRatios = makeRatios(quarterlyPeriods, quarterlyEndDates, quarterlyByPeriod, marketCtx.stockAnalysisRatios?.quarterly, true);
 
   // --- Map Trailing (TTM rolling quarters) ---
+  // Combine Yahoo/SEC explicit trailing records AND rolling 4-quarter sums from quarterlySorted
+  // so Trailing (TTM) always shows multi-quarter rolling history (not just 1 column) with the newest
+  // TTM column 100% synced with Annual TTM & Statistics!
+  const rollingTtmFlowKeys = [
+    'totalRevenue', 'operatingRevenue', 'costOfRevenue', 'reconciledCostOfRevenue',
+    'grossProfit', 'researchAndDevelopment', 'sellingGeneralAndAdministration',
+    'operatingExpense', 'operatingIncome', 'totalOperatingIncomeAsReported',
+    'interestExpense', 'interestExpenseNonOperating', 'netInterestIncome',
+    'pretaxIncome', 'taxProvision', 'netIncome', 'netIncomeCommonStockholders',
+    'netIncomeContinuousOperations', 'depreciationAndAmortization',
+    'depreciationAmortizationDepletion', 'reconciledDepreciation',
+    'stockBasedCompensation', 'changeInWorkingCapital', 'operatingCashFlow',
+    'cashFlowFromContinuingOperatingActivities', 'capitalExpenditure', 'purchaseOfPPE',
+    'freeCashFlow', 'cashDividendsPaid', 'commonStockDividendPaid',
+    'repurchaseOfCapitalStock', 'commonStockPayments', 'investingCashFlow',
+    'cashFlowFromContinuingInvestingActivities', 'financingCashFlow',
+    'cashFlowFromContinuingFinancingActivities', 'changesInCash', 'dilutedEPS', 'basicEPS',
+  ];
+  const qFlowOnly = quarterlySorted.filter(
+    r => num(r, 'totalRevenue', 'operatingRevenue', 'netIncome', 'operatingCashFlow') !== null
+  );
+  const rollingTtmRecords: YahooTsRecord[] = [];
+  for (let i = 0; i <= qFlowOnly.length - 4 && rollingTtmRecords.length < 10; i++) {
+    const slice = qFlowOnly.slice(i, i + 4);
+    const rec: YahooTsRecord = { date: slice[0].date };
+    for (const fk of rollingTtmFlowKeys) {
+      const vals = slice.map(q => q[fk]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      if (vals.length === 4) {
+        rec[fk] = vals.reduce((a, b) => a + b, 0);
+      }
+    }
+    const rOcf = calcOcf(rec);
+    const rCapex = calcCapex(rec);
+    if (rOcf !== null && rCapex !== null) {
+      rec.freeCashFlow = rOcf - Math.abs(rCapex);
+    }
+    for (const sk of ['dilutedAverageShares', 'basicAverageShares', 'ordinarySharesNumber', 'shareIssued']) {
+      const v = slice.map(q => q[sk]).find((x): x is number => typeof x === 'number' && Number.isFinite(x));
+      if (v !== undefined) rec[sk] = v;
+    }
+    rollingTtmRecords.push(rec);
+  }
+
+  // Combine in priority order (Annual TTM -> Yahoo/SEC explicit trailing -> rolling 4Q sums)
+  // deduplicating by quarter label first, then sort chronologically newest -> oldest!
+  const trailingDedup = new Map<string, { rec: YahooTsRecord; dt: Date; qLbl: string; lbl: string }>();
+  const addTrailingCandidate = (rec: YahooTsRecord | undefined) => {
+    if (!rec) return;
+    const dt = toDate(rec.date);
+    if (!dt) return;
+    const qLbl = getQuarterLabel(dt);
+    const lbl = `TTM ${qLbl}`;
+    if (!trailingDedup.has(lbl)) {
+      trailingDedup.set(lbl, { rec, dt, qLbl, lbl });
+    }
+  };
+  addTrailingCandidate(annualByPeriod['TTM']);
+  for (const r of trailingSorted) addTrailingCandidate(r);
+  for (const r of rollingTtmRecords) addTrailingCandidate(r);
+
+  const sortedTrailingEntries = Array.from(trailingDedup.values())
+    .sort((a, b) => b.dt.getTime() - a.dt.getTime())
+    .slice(0, 10);
+
   const trailingPeriods: string[] = [];
   const trailingEndDates: Record<string, string> = {};
   const trailingByPeriod: Record<string, YahooTsRecord> = {};
   const trailingBsByPeriod: Record<string, YahooTsRecord> = {};
   const trailingSaByPeriod: Record<string, Record<string, number | null>> = {};
-  for (const rec of trailingSorted.slice(0, 10)) {
-    const dt = toDate(rec.date)!;
-    const qLbl = getQuarterLabel(dt);
-    const lbl = `TTM ${qLbl}`;
-    if (!trailingByPeriod[lbl]) {
-      trailingPeriods.push(lbl);
-      trailingEndDates[lbl] = formatPeriodEnd(dt);
-      trailingByPeriod[lbl] = rec;
-      const matchingBs = quarterlyByPeriod[qLbl] || latestBsSnap;
-      const mergedBs: YahooTsRecord = { ...(matchingBs || {}), ...rec };
-      trailingBsByPeriod[lbl] = mergedBs;
-      if (marketCtx.stockAnalysisRatios?.quarterly?.[qLbl]) {
-        trailingSaByPeriod[lbl] = marketCtx.stockAnalysisRatios.quarterly[qLbl];
-      }
+  for (const { rec, dt, qLbl, lbl } of sortedTrailingEntries) {
+    trailingPeriods.push(lbl);
+    trailingEndDates[lbl] = formatPeriodEnd(dt);
+    trailingByPeriod[lbl] = rec;
+    const matchingBs = quarterlyByPeriod[qLbl] || latestBsSnap;
+    const mergedBs: YahooTsRecord = { ...(matchingBs || {}), ...rec };
+    trailingBsByPeriod[lbl] = mergedBs;
+    if (marketCtx.stockAnalysisRatios?.quarterly?.[qLbl]) {
+      trailingSaByPeriod[lbl] = marketCtx.stockAnalysisRatios.quarterly[qLbl];
     }
   }
   const trailingIncomeStatement = trailingPeriods.length > 0 ? makeIncome(trailingPeriods, trailingEndDates, trailingByPeriod) : incomeStatement;
   const trailingCashFlow = trailingPeriods.length > 0 ? makeCashFlow(trailingPeriods, trailingEndDates, trailingByPeriod) : cashFlow;
-  const trailingRatios = trailingPeriods.length > 0 ? makeRatios(trailingPeriods, trailingEndDates, trailingBsByPeriod, trailingSaByPeriod, false) : ratios;
+  const trailingRatios = trailingPeriods.length > 0 ? makeRatios(trailingPeriods, trailingEndDates, trailingBsByPeriod, trailingSaByPeriod, false, true) : ratios;
 
   const refRec = latestTtmRec || annualSorted[0];
   const bsRef = latestBsSnap || annualSorted[0];

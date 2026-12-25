@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { fetchSecAnnualRecords } from './secEdgarParser.js';
+import { fetchSecStatements } from './secEdgarParser.js';
 
 const TV_HEADERS = {
   'Content-Type': 'application/json',
@@ -818,66 +818,89 @@ function pickNum(...vals: any[]): number | null {
   return null;
 }
 
+function toIsoDate(d: any): string | null {
+  if (d == null) return null;
+  let dt: Date;
+  if (d instanceof Date) {
+    dt = d;
+  } else if (typeof d === 'number') {
+    dt = new Date(d < 1e12 ? d * 1000 : d);
+  } else {
+    dt = new Date(d);
+  }
+  if (Number.isNaN(dt.getTime()) || dt.getUTCFullYear() < 1990) return null;
+  return dt.toISOString().slice(0, 10);
+}
+
 async function fetchHistoricalFundamentals(yfSym: string, yahooFinance: any): Promise<Array<Record<string, any>>> {
-  const cKey = `fund-hist:${yfSym}`;
+  const cKey = `fund-hist:v2:${yfSym}`;
   const hit = getCached(cKey, 30 * 60 * 1000);
   if (hit) return hit;
 
   const isUsPlain = !yfSym.includes('.') && !yfSym.includes('=') && !yfSym.startsWith('^') && !yfSym.includes('-');
-  const [annTs, trTs, secAnn] = await Promise.all([
+  const [annTs, trTs, secBundle] = await Promise.all([
     yahooFinance.fundamentalsTimeSeries(yfSym, { period1: '2012-01-01', type: 'annual', module: 'all' }, { validateResult: false }).catch(() => []),
     yahooFinance.fundamentalsTimeSeries(yfSym, { period1: '2023-01-01', type: 'trailing', module: 'all' }, { validateResult: false }).catch(() => []),
-    isUsPlain ? fetchSecAnnualRecords(yfSym).catch(() => []) : Promise.resolve([]),
+    isUsPlain
+      ? fetchSecStatements(yfSym).catch(() => ({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }))
+      : Promise.resolve({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }),
   ]);
 
-  const byDate = new Map<string, Record<string, any>>();
-  const mergeList = (arr: any[]) => {
+  const records: Array<Record<string, any>> = [];
+  const mergeList = (arr: any[], preferIncoming: boolean = true) => {
     if (!Array.isArray(arr)) return;
     for (const r of arr) {
-      if (!r?.date) continue;
-      const iso = new Date(r.date).toISOString().slice(0, 10);
-      const prev = byDate.get(iso) || { date: iso };
-      const rev = pickNum(r.totalRevenue, r.operatingRevenue, prev.revenue);
-      const gp = pickNum(r.grossProfit, prev.grossProfit);
-      const ebit = pickNum(r.operatingIncome, r.EBIT, prev.operatingIncome);
-      const ni = pickNum(r.netIncome, r.netIncomeCommonStockholders, prev.netIncome);
-      const ocf = pickNum(r.operatingCashFlow, r.cashFlowFromContinuingOperatingActivities, prev.ocf);
-      const capex = pickNum(r.capitalExpenditure, prev.capex);
-      const fcf = pickNum(
-        ocf !== null && capex !== null ? ocf - Math.abs(capex) : null,
-        r.freeCashFlow,
-        prev.fcf
-      );
-      const eps = pickNum(r.dilutedEPS, r.basicEPS, prev.eps);
-      const shares = pickNum(r.dilutedAverageShares, r.basicAverageShares, r.ordinarySharesNumber, prev.shares);
-      const equity = pickNum(r.stockholdersEquity, r.commonStockEquity, prev.equity);
-      const assets = pickNum(r.totalAssets, prev.assets);
-      const cash = pickNum(r.cashCashEquivalentsAndShortTermInvestments, r.cashAndCashEquivalents, prev.cash);
-      const debt = pickNum(r.totalDebt, prev.debt);
+      const iso = toIsoDate(r?.date);
+      if (!iso) continue;
+      const isoMs = Date.parse(iso);
+      // Merge into any existing record within ±25 days (deduplicates SEC Jan 25 vs Yahoo Jan 31)
+      let existing = records.find(rec => Math.abs(Date.parse(rec.date) - isoMs) <= 25 * 86400_000);
+      if (!existing) {
+        existing = { date: iso };
+        records.push(existing);
+      } else if (iso > existing.date) {
+        existing.date = iso;
+      }
 
-      byDate.set(iso, {
-        date: iso,
-        revenue: rev,
-        grossProfit: gp,
-        operatingIncome: ebit,
-        netIncome: ni,
-        fcf,
-        eps,
-        shares,
-        equity,
-        assets,
-        cash,
-        debt,
-      });
+      const choose = (incoming: number | null, prev: number | null) =>
+        preferIncoming ? pickNum(incoming, prev) : pickNum(prev, incoming);
+
+      const incOcf = pickNum(r.operatingCashFlow, r.cashFlowFromContinuingOperatingActivities);
+      const incCapex = pickNum(r.capitalExpenditure, r.purchaseOfPPE);
+      const incFcf = incOcf !== null && incCapex !== null
+        ? incOcf - Math.abs(incCapex)
+        : pickNum(r.freeCashFlow);
+
+      existing.revenue = choose(pickNum(r.totalRevenue, r.operatingRevenue), existing.revenue);
+      existing.grossProfit = choose(pickNum(r.grossProfit), existing.grossProfit);
+      existing.operatingIncome = choose(pickNum(r.operatingIncome, r.EBIT), existing.operatingIncome);
+      existing.netIncome = choose(pickNum(r.netIncome, r.netIncomeCommonStockholders), existing.netIncome);
+      existing.ocf = choose(incOcf, existing.ocf);
+      existing.capex = choose(incCapex, existing.capex);
+      existing.fcf = choose(incFcf, existing.fcf);
+      if (existing.fcf == null && existing.ocf != null && existing.capex != null) {
+        existing.fcf = existing.ocf - Math.abs(existing.capex);
+      }
+      existing.eps = choose(pickNum(r.dilutedEPS, r.basicEPS), existing.eps);
+      existing.shares = choose(pickNum(r.dilutedAverageShares, r.basicAverageShares, r.ordinarySharesNumber), existing.shares);
+      existing.equity = choose(pickNum(r.stockholdersEquity, r.commonStockEquity), existing.equity);
+      existing.assets = choose(pickNum(r.totalAssets), existing.assets);
+      existing.cash = choose(pickNum(r.cashCashEquivalentsAndShortTermInvestments, r.cashAndCashEquivalents), existing.cash);
+      existing.debt = choose(pickNum(r.totalDebt), existing.debt);
     }
   };
 
-  // SEC first (older 10Y history), then Yahoo annual, then Yahoo trailing (most up-to-date)
-  mergeList(secAnn);
-  mergeList(annTs);
-  mergeList(trTs);
+  // SEC annual first (10Y history), then Yahoo annual, then Yahoo trailing, then SEC latestTtm (canonical GAAP & most up-to-date)
+  mergeList(secBundle.annual, true);
+  mergeList(annTs, true);
+  mergeList(trTs, true);
+  if (secBundle.latestTtm) {
+    mergeList([secBundle.latestTtm], true);
+  }
 
-  const sorted = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = records
+    .filter(r => r.revenue != null || r.netIncome != null || r.fcf != null || r.assets != null)
+    .sort((a, b) => a.date.localeCompare(b.date));
   setCached(cKey, sorted);
   return sorted;
 }
@@ -1246,6 +1269,17 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
     const perfSource = cr.hist5y.length >= 2 ? cr.hist5y : cr.points;
     const risk = computeRiskStats(cr.points, interval);
     const curatedMeta = CURATED_MULTI_ASSETS.find(a => a.symbol === cr.sym);
+    const latestFund = Array.isArray(cr.fundHist) && cr.fundHist.length > 0 ? cr.fundHist[cr.fundHist.length - 1] : null;
+    const mCapVal = q?.marketCap ?? tv?.marketCap ?? null;
+    const revVal = latestFund?.revenue ?? tv?.revenue ?? null;
+    const niVal = latestFund?.netIncome ?? tv?.netIncome ?? null;
+    const fcfVal = latestFund?.fcf ?? tv?.fcf ?? null;
+    const pfcfVal = (mCapVal && fcfVal && fcfVal > 0)
+      ? Number((mCapVal / fcfVal).toFixed(2))
+      : (tv?.pfcf ?? null);
+    const psVal = (mCapVal && revVal && revVal > 0)
+      ? Number((mCapVal / revVal).toFixed(2))
+      : (tv?.ps ?? null);
 
     return {
       symbol: cr.sym,
@@ -1257,18 +1291,18 @@ async function handleCompare(req: VercelRequest, res: VercelResponse, yahooFinan
       industry: tv?.industry || assetClass,
       price,
       changePct: q?.regularMarketChangePercent != null ? Number(q.regularMarketChangePercent.toFixed(2)) : (tv?.changePct ?? null),
-      marketCap: q?.marketCap ?? tv?.marketCap ?? null,
+      marketCap: mCapVal,
       volume: q?.regularMarketVolume ?? tv?.volume ?? null,
       pe: tv?.pe ?? (typeof q?.trailingPE === 'number' ? Number(q.trailingPE.toFixed(2)) : null),
       forwardPe: typeof q?.forwardPE === 'number' ? Number(q.forwardPE.toFixed(2)) : null,
-      ps: tv?.ps ?? null,
+      ps: psVal,
       pb: tv?.pb ?? (typeof q?.priceToBook === 'number' ? Number(q.priceToBook.toFixed(2)) : null),
-      pfcf: tv?.pfcf ?? null,
+      pfcf: pfcfVal,
       ev: tv?.ev ?? null,
-      revenue: tv?.revenue ?? null,
-      netIncome: tv?.netIncome ?? null,
-      fcf: tv?.fcf ?? null,
-      eps: tv?.eps ?? (typeof q?.epsTrailingTwelveMonths === 'number' ? Number(q.epsTrailingTwelveMonths.toFixed(2)) : null),
+      revenue: revVal,
+      netIncome: niVal,
+      fcf: fcfVal,
+      eps: tv?.eps ?? (typeof q?.epsTrailingTwelveMonths === 'number' ? Number(q.epsTrailingTwelveMonths.toFixed(2)) : (latestFund?.eps ?? null)),
       operMargin: tv?.operMargin ?? null,
       netMargin: tv?.netMargin ?? null,
       roe: tv?.roe ?? null,

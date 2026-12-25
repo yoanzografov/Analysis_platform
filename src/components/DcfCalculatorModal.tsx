@@ -133,7 +133,48 @@ export default function DcfCalculatorModal({
   const [flashHeroHighlight, setFlashHeroHighlight] = useState(false);
   const [savedSuccessMsg, setSavedSuccessMsg] = useState<string | null>(null);
   const [hoveredYearIndex, setHoveredYearIndex] = useState<number | null>(null);
+  const [isLoadingLiveFcf, setIsLoadingLiveFcf] = useState(false);
+  const [liveFcfSourceNote, setLiveFcfSourceNote] = useState<string | null>(null);
+  const fcfFetchSeqRef = useRef(0);
   const chartSvgRef = useRef<SVGSVGElement>(null);
+
+  const fetchLiveFcfPerShare = async (tickerSym: string) => {
+    const seq = ++fcfFetchSeqRef.current;
+    setIsLoadingLiveFcf(true);
+    setLiveFcfSourceNote(null);
+    try {
+      const res = await fetch(`/api/stock-analysis-details?ticker=${encodeURIComponent(tickerSym)}`);
+      if (!res.ok || seq !== fcfFetchSeqRef.current) return;
+      const d = await res.json();
+      if (seq !== fcfFetchSeqRef.current) return;
+
+      const livePrice = d?.overview?.currentPrice;
+      if (typeof livePrice === 'number' && Number.isFinite(livePrice) && livePrice > 0) {
+        setPrice(parseFloat(livePrice.toFixed(2)));
+      }
+
+      const stmtFcfPs = d?.financials?.incomeStatement?.rows?.find((r: any) => r?.key === 'fcf_per_share')?.values?.['TTM'];
+      const fcfTtm = d?.financials?.freeCashFlow ?? d?.financials?.cashFlow?.rows?.find((r: any) => r?.key === 'fcf')?.values?.['TTM'];
+      const sharesOut = d?.overview?.sharesOut;
+      const computedFcfPs = (typeof stmtFcfPs === 'number' && Number.isFinite(stmtFcfPs) && stmtFcfPs > 0)
+        ? stmtFcfPs
+        : (typeof fcfTtm === 'number' && Number.isFinite(fcfTtm) && fcfTtm > 0 && typeof sharesOut === 'number' && sharesOut > 0)
+          ? (fcfTtm / sharesOut)
+          : null;
+
+      if (computedFcfPs !== null && computedFcfPs > 0) {
+        setFcfPerShare(parseFloat(computedFcfPs.toFixed(2)));
+        const ttmEnd = d?.financials?.cashFlow?.periodEndDates?.['TTM'] || 'TTM';
+        setLiveFcfSourceNote(`TTM (${ttmEnd})`);
+      }
+    } catch {
+      // Keep fallback value if network unavailable
+    } finally {
+      if (seq === fcfFetchSeqRef.current) {
+        setIsLoadingLiveFcf(false);
+      }
+    }
+  };
 
   const markInputChange = () => {
     setHasChanged(true);
@@ -188,9 +229,13 @@ export default function DcfCalculatorModal({
     setHasChanged(false);
     setHasPendingChanges(false);
     setRecalcFeedback(null);
+    void fetchLiveFcfPerShare(stk.ticker);
   };
 
   const handleResetToBenchmark = () => {
+    fcfFetchSeqRef.current++;
+    setIsLoadingLiveFcf(false);
+    setLiveFcfSourceNote(null);
     setSelectedStock(null);
     setSearchQuery('');
     setPrice(100.0);
@@ -641,7 +686,9 @@ export default function DcfCalculatorModal({
                     textEn="Free cash flow over the last 12 months divided by shares outstanding. Starts from an example value. Search for a stock above to pre-fill it."
                   />
                 </span>
-                <span className="text-[10px] text-stone-500">FCF на акция</span>
+                <span className="text-[10px] text-stone-500">
+                  {isLoadingLiveFcf ? 'Зареждане FCF...' : (liveFcfSourceNote || 'FCF на акция')}
+                </span>
               </label>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
