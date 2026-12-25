@@ -5293,15 +5293,20 @@ ${JSON.stringify(verifiedData)}
         yahooInterval = "1d";
         period1Date = new Date(Date.now() - 735 * 86400 * 1000);
         break;
+      case "3y":
+        yahooRange = "5y";
+        yahooInterval = "1wk";
+        period1Date = new Date(Date.now() - (preferRawClose ? 4 : 3) * 365 * 86400 * 1000);
+        break;
       case "5y": 
         yahooRange = "5y"; 
         yahooInterval = "1wk"; 
-        period1Date = new Date(Date.now() - 6 * 365 * 86400 * 1000);
+        period1Date = new Date(Date.now() - (preferRawClose ? 6 : 5) * 365 * 86400 * 1000);
         break;
       case "10y":
         yahooRange = "10y";
         yahooInterval = "1wk";
-        period1Date = new Date(Date.now() - 11 * 365 * 86400 * 1000);
+        period1Date = new Date(Date.now() - (preferRawClose ? 11 : 10) * 365 * 86400 * 1000);
         break;
       case "all": case "max": 
         yahooRange = preferRawClose ? "max" : "max"; 
@@ -5319,7 +5324,7 @@ ${JSON.stringify(verifiedData)}
     const chartTtlMs =
       range === '1d' || range === '5d' || range === '7d' || range === '1w'
         ? 30_000
-        : range === '5y' || range === '10y' || range === 'all' || range === 'max'
+        : range === '3y' || range === '5y' || range === '10y' || range === 'all' || range === 'max'
           ? 15 * 60_000
           : 5 * 60_000;
     const forceChart = req.query.force === '1';
@@ -5353,9 +5358,12 @@ ${JSON.stringify(verifiedData)}
       } catch {}
 
       const encodedSym = encodeURIComponent(yahooSym);
+      const p1Sec = Math.floor(period1Date.getTime() / 1000);
+      const p2Sec = Math.floor(Date.now() / 1000);
+      const querySpan = range === "3y" ? `period1=${p1Sec}&period2=${p2Sec}` : `range=${yahooRange}`;
       const chartUrls = [
-        `https://query2.finance.yahoo.com/v8/finance/chart/${encodedSym}?range=${yahooRange}&interval=${yahooInterval}`,
-        `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSym}?range=${yahooRange}&interval=${yahooInterval}`
+        `https://query2.finance.yahoo.com/v8/finance/chart/${encodedSym}?${querySpan}&interval=${yahooInterval}`,
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSym}?${querySpan}&interval=${yahooInterval}`
       ];
 
       for (const u of chartUrls) {

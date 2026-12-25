@@ -338,7 +338,7 @@ export default function StockAnalysisExplorer({
   const [error, setError] = useState<string | null>(null);
   const [tvEmbedMode, setTvEmbedMode] = useState<boolean>(false);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
-  const [chartRange, setChartRange] = useState<'1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | 'Max'>('3M');
+  const [chartRange, setChartRange] = useState<'1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '3Y' | '5Y' | '10Y' | 'Max'>('3M');
   const [chartPoints, setChartPoints] = useState<Array<{ date: string; price: number; fullDate: string }>>([]);
   const [isChartLoading, setIsChartLoading] = useState<boolean>(false);
   const [isWatchlisted, setIsWatchlisted] = useState<boolean>(false);
@@ -621,7 +621,7 @@ export default function StockAnalysisExplorer({
             const d = ts ? new Date(ts * 1000) : new Date();
             const dateLabel = (chartRange === '1D' || chartRange === '5D')
               ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              : (chartRange === '1Y' || chartRange === '5Y' || chartRange === 'Max')
+              : (chartRange === '1Y' || chartRange === '3Y' || chartRange === '5Y' || chartRange === '10Y' || chartRange === 'Max')
                 ? d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
                 : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             const fullDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -655,7 +655,7 @@ export default function StockAnalysisExplorer({
             const d = new Date(now - (count - 1 - i) * step);
             const dateLabel = (chartRange === '1D' || chartRange === '5D')
               ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              : (chartRange === '1Y' || chartRange === '5Y' || chartRange === 'Max')
+              : (chartRange === '1Y' || chartRange === '3Y' || chartRange === '5Y' || chartRange === '10Y' || chartRange === 'Max')
                 ? d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
                 : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             const fullDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

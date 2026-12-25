@@ -6,7 +6,7 @@ export interface GoogleFinanceChartProps {
   companyName: string;
   currentPrice: number;
   currency?: string;
-  initialTimeframe?: '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | 'Max';
+  initialTimeframe?: '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '3Y' | '5Y' | '10Y' | 'Max';
   height?: number;
   className?: string;
 }
@@ -25,7 +25,9 @@ const TIMEFRAMES = [
   { id: '3M', label: '3M' },
   { id: '6M', label: '6M' },
   { id: '1Y', label: '1Y' },
+  { id: '3Y', label: '3Y' },
   { id: '5Y', label: '5Y' },
+  { id: '10Y', label: '10Y' },
   { id: 'Max', label: 'Max' },
 ] as const;
 
@@ -132,7 +134,7 @@ export default function GoogleFinanceChart({
                 ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
                 : timeframe === '5D'
                 ? d.toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit' })
-                : timeframe === '1Y' || timeframe === '5Y' || timeframe === 'Max'
+                : timeframe === '1Y' || timeframe === '3Y' || timeframe === '5Y' || timeframe === '10Y' || timeframe === 'Max'
                 ? d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
                 : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
