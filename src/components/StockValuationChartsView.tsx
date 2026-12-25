@@ -60,14 +60,14 @@ interface Props {
   focusModalMode?: boolean;
 }
 
-type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '5Y' | '10Y' | 'Max';
+type ValuationRange = '1D' | '5D' | '1M' | 'YTD' | '3M' | '6M' | '1Y' | '3Y' | '5Y' | '10Y' | 'Max';
 
-const VALUATION_RANGES: ValuationRange[] = ['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y', '5Y', '10Y', 'Max'];
+const VALUATION_RANGES: ValuationRange[] = ['1D', '5D', '1M', 'YTD', '3M', '6M', '1Y', '3Y', '5Y', '10Y', 'Max'];
 
 const INTRADAY_RANGES = new Set<ValuationRange>(['1D', '5D']);
 const DAILY_RANGES = new Set<ValuationRange>(['1M', 'YTD', '3M', '6M', '1Y']);
-const WEEKLY_RANGES = new Set<ValuationRange>(['5Y', '10Y', 'Max']);
-const CONTINUOUS_RANGES = new Set<ValuationRange>(['1M', 'YTD', '3M', '6M', '1Y', '5Y', '10Y', 'Max']);
+const WEEKLY_RANGES = new Set<ValuationRange>(['3Y', '5Y', '10Y', 'Max']);
+const CONTINUOUS_RANGES = new Set<ValuationRange>(['1M', 'YTD', '3M', '6M', '1Y', '3Y', '5Y', '10Y', 'Max']);
 
 interface MetricSpec {
   key: string;
@@ -400,7 +400,7 @@ function formatPriceTimestamp(ts: number, range: ValuationRange): { short: strin
       full: d.toLocaleString('bg-BG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     };
   }
-  if (range === '5Y' || range === '10Y' || range === 'Max') {
+  if (range === '3Y' || range === '5Y' || range === '10Y' || range === 'Max') {
     return {
       short: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
       full: d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
@@ -453,6 +453,8 @@ function getDisplayWindowStartTs(latestTs: number, range: ValuationRange): numbe
       return Math.floor(Date.UTC(latestDate.getUTCFullYear(), 0, 1) / 1000);
     case '1Y':
       return latestTs - 366 * 86400;
+    case '3Y':
+      return latestTs - Math.round(3 * 365.25 * 86400);
     case '5Y':
       return latestTs - Math.round(5 * 365.25 * 86400);
     case '10Y':
@@ -1405,11 +1407,13 @@ export default function StockValuationChartsView({
     const allChronoNonTtm = [...dedupNonTtm].reverse();
 
     const sliceCount =
-      selectedRange === '5Y'
-        ? (isQuarterly ? 20 : 5)
-        : selectedRange === '10Y'
-          ? (isQuarterly ? 40 : 10)
-          : Infinity;
+      selectedRange === '3Y'
+        ? (isQuarterly ? 12 : 3)
+        : selectedRange === '5Y'
+          ? (isQuarterly ? 20 : 5)
+          : selectedRange === '10Y'
+            ? (isQuarterly ? 40 : 10)
+            : Infinity;
     const slicedNonTtm = Number.isFinite(sliceCount)
       ? allChronoNonTtm.slice(-sliceCount)
       : allChronoNonTtm;
