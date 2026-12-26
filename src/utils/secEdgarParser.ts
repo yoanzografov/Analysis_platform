@@ -336,11 +336,15 @@ function extractSecQuarters(
         return d >= 75 && d <= 105;
       });
       if (direct3m) {
+        if (unit === 'USD/shares') {
+          const adj = direct3m.val! / getSplitFactorForFiling(direct3m.filed, splits);
+          return { val: parseFloat(adj.toFixed(4)), filed: direct3m.filed };
+        }
         return { val: direct3m.val!, filed: direct3m.filed };
       }
 
-      // 2) For USD flow items: YTD differencing (Q2 = 6M - 3M, Q3 = 9M - 6M, Q4 = 10-K FY - 9M)
-      if (unit === 'USD') {
+      // 2) For USD & EPS flow items: YTD differencing (Q2 = 6M - 3M, Q3 = 9M - 6M, Q4 = 10-K FY - 9M)
+      if (unit === 'USD' || unit === 'USD/shares') {
         const ytdCurr = atEnd.find(x => {
           const d = daysBetween(x.start!, x.end!);
           return (x.form === '10-Q' && d >= 165 && d <= 295) ||
@@ -359,9 +363,18 @@ function extractSecQuarters(
             })
             .sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
           if (prevCandidates.length > 0) {
-            const diff = ytdCurr.val! - prevCandidates[0].val!;
+            const currVal = unit === 'USD/shares'
+              ? ytdCurr.val! / getSplitFactorForFiling(ytdCurr.filed, splits)
+              : ytdCurr.val!;
+            const prevVal = unit === 'USD/shares'
+              ? prevCandidates[0].val! / getSplitFactorForFiling(prevCandidates[0].filed, splits)
+              : prevCandidates[0].val!;
+            const diff = currVal - prevVal;
             if (Number.isFinite(diff)) {
-              return { val: diff, filed: ytdCurr.filed };
+              return {
+                val: unit === 'USD/shares' ? parseFloat(diff.toFixed(4)) : diff,
+                filed: ytdCurr.filed,
+              };
             }
           }
         }
@@ -434,9 +447,7 @@ function extractSecQuarters(
       pretaxIncome: ebt,
       taxProvision: tax,
       netIncome: ni,
-      dilutedEPS: epsObj != null
-        ? parseFloat((epsObj.val / getSplitFactorForFiling(epsObj.filed, splits)).toFixed(4))
-        : null,
+      dilutedEPS: epsObj != null ? epsObj.val : null,
       dilutedAverageShares: sharesObj != null
         ? Math.round(sharesObj.val * getSplitFactorForFiling(sharesObj.filed, splits))
         : null,
@@ -462,13 +473,19 @@ function extractSecQuarters(
  * If the most recent filing is a 10-K (no newer 10-Q yet), TTM = Latest 10-K.
  * Strictly locks all flow items to the same latest filing `end` date (±5 days).
  */
-function extractLatestSecTtm(usGaap: Record<string, any>): YahooTsRecord | null {
+function extractLatestSecTtm(
+  usGaap: Record<string, any>,
+  splits: Array<{ dateMs: number; ratio: number }> = []
+): YahooTsRecord | null {
   const computeFlowTtm = (
     tags: string[],
-    targetEndIso?: string
+    targetEndIso?: string,
+    unit: 'USD' | 'USD/shares' = 'USD'
   ): { val: number; end: string; form: '10-Q' | '10-K' } | null => {
+    const normVal = (it: SecFactItem) =>
+      unit === 'USD/shares' ? it.val! / getSplitFactorForFiling(it.filed, splits) : it.val!;
     for (const tag of tags) {
-      const items: SecFactItem[] = (usGaap[tag]?.units?.['USD'] || []).filter(
+      const items: SecFactItem[] = (usGaap[tag]?.units?.[unit] || []).filter(
         (x: SecFactItem) => typeof x.val === 'number' && Number.isFinite(x.val) && x.start && x.end
       );
       if (items.length === 0) continue;
@@ -518,16 +535,25 @@ function extractLatestSecTtm(usGaap: Record<string, any>): YahooTsRecord | null 
 
         if (ytdPrevs.length > 0) {
           const ytdPrev = ytdPrevs[0];
-          const ttmVal = latestFy.val! + ytdCurr.val! - ytdPrev.val!;
+          const ttmVal = normVal(latestFy) + normVal(ytdCurr) - normVal(ytdPrev);
           if (Number.isFinite(ttmVal)) {
-            return { val: ttmVal, end: ytdCurr.end!, form: '10-Q' };
+            return {
+              val: unit === 'USD/shares' ? parseFloat(ttmVal.toFixed(4)) : ttmVal,
+              end: ytdCurr.end!,
+              form: '10-Q',
+            };
           }
         }
       }
 
       // No newer 10-Q (or targetEnd matches latestFy.end) -> latest 10-K IS TTM
       if (!targetEndIso || Math.abs(fyEndMs - new Date(targetEndIso).getTime()) <= 5 * 86400_000) {
-        return { val: latestFy.val!, end: latestFy.end!, form: '10-K' };
+        const fyVal = normVal(latestFy);
+        return {
+          val: unit === 'USD/shares' ? parseFloat(fyVal.toFixed(4)) : fyVal,
+          end: latestFy.end!,
+          form: '10-K',
+        };
       }
     }
     return null;
@@ -597,6 +623,8 @@ function extractLatestSecTtm(usGaap: Record<string, any>): YahooTsRecord | null 
   const fcf = ocf !== null && capex !== null ? ocf + capex : null;
   const divRaw = computeFlowTtm(['PaymentsOfDividendsCommonStock', 'PaymentsOfDividends'], targetEnd)?.val ?? null;
   const buybackRaw = computeFlowTtm(['PaymentsForRepurchaseOfCommonStock'], targetEnd)?.val ?? null;
+  const dilutedEps = computeFlowTtm(['EarningsPerShareDiluted'], targetEnd, 'USD/shares')?.val ?? null;
+  const basicEps = computeFlowTtm(['EarningsPerShareBasic'], targetEnd, 'USD/shares')?.val ?? null;
 
   if (rev === null && ni === null && ocf === null) return null;
 
@@ -613,6 +641,8 @@ function extractLatestSecTtm(usGaap: Record<string, any>): YahooTsRecord | null 
     pretaxIncome: ebt,
     taxProvision: tax,
     netIncome: ni,
+    dilutedEPS: dilutedEps,
+    basicEPS: basicEps,
     depreciationAndAmortization: da,
     EBITDA: ebit !== null && da !== null ? ebit + da : null,
     stockBasedCompensation: sbc,
@@ -661,7 +691,7 @@ export async function fetchSecStatements(rawTicker: string): Promise<{
     };
     if (!usGaap || Object.keys(usGaap).length === 0) return { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null };
     const latestBalanceSheet = extractLatestSecBalanceSheet(usGaap);
-    const latestTtm = extractLatestSecTtm(usGaap);
+    const latestTtm = extractLatestSecTtm(usGaap, splits);
     const quarterly = extractSecQuarters(usGaap, splits);
 
     const revMap = extractAnnualMap(usGaap, [

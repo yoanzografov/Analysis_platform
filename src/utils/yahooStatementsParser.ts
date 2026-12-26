@@ -1213,18 +1213,45 @@ export function buildStatementsFromYahoo(
     annualByPeriod['TTM'] = ttmRec;
   }
 
+  // Strict allowlist of point-in-time Balance Sheet & share count keys that may be copied from
+  // a quarterly balance-sheet snapshot onto a TTM flow record.
+  // CRITICAL: NEVER spread a single-quarter record directly onto a TTM record — otherwise any
+  // missing TTM flow key (such as dilutedEPS, dividends, or buybacks) gets silently filled with
+  // a SINGLE-QUARTER value (e.g. causing 4x inflated P/E ratios like CPB 68.70x instead of 21.47x!).
+  const BALANCE_SHEET_SNAPSHOT_KEYS = [
+    'cashAndCashEquivalents', 'cashEquivalents', 'otherShortTermInvestments',
+    'cashCashEquivalentsAndShortTermInvestments', 'accountsReceivable', 'receivables',
+    'inventory', 'currentAssets', 'netPPE', 'goodwillAndOtherIntangibleAssets', 'goodwill',
+    'totalAssets', 'accountsPayable', 'currentDebt', 'currentDebtAndCapitalLeaseObligation',
+    'currentLiabilities', 'longTermDebt', 'longTermDebtAndCapitalLeaseObligation',
+    'totalDebt', 'totalLiabilitiesNetMinorityInterest', 'commonStock', 'retainedEarnings',
+    'stockholdersEquity', 'commonStockEquity', 'totalEquityGrossMinorityInterest',
+    'workingCapital', 'tangibleBookValue', 'investedCapital', 'netDebt',
+    'ordinarySharesNumber', 'shareIssued',
+  ] as const;
+
+  const mergeFlowWithBalanceSheet = (
+    flowRec: YahooTsRecord | undefined,
+    bsSnap: YahooTsRecord | undefined
+  ): YahooTsRecord => {
+    const out: YahooTsRecord = { ...(flowRec || { date: bsSnap?.date || '' }) };
+    if (bsSnap) {
+      for (const key of BALANCE_SHEET_SNAPSHOT_KEYS) {
+        if ((out[key] === undefined || out[key] === null) && bsSnap[key] !== undefined && bsSnap[key] !== null) {
+          out[key] = bsSnap[key];
+        }
+      }
+    }
+    return out;
+  };
+
   // For Balance Sheet in annual view, Yahoo TTM doesn't have balance sheet items (balance sheet is a point-in-time snapshot).
-  // So for Balance Sheet, if TTM record has no totalAssets, copy latest annual/quarterly snapshot into TTM column or omit TTM.
+  // So for Balance Sheet, if TTM record has no totalAssets, copy ONLY Balance Sheet snapshot keys into TTM column.
   const latestBsSnap = quarterlySorted.find(r => num(r, 'totalAssets') !== null) || annualSorted[0];
   const bsByPeriod: Record<string, YahooTsRecord> = { ...annualByPeriod };
   const bsEndDates: Record<string, string> = { ...annualEndDates };
   if (annualPeriods[0] === 'TTM' && latestBsSnap && num(bsByPeriod['TTM'], 'totalAssets') === null) {
-    // Merge latest Balance Sheet snapshot into TTM while preserving non-null TTM flow metrics
-    const mergedTtm: YahooTsRecord = { ...latestBsSnap };
-    for (const [k, v] of Object.entries(annualByPeriod['TTM'] || {})) {
-      if (v !== undefined && v !== null) mergedTtm[k] = v;
-    }
-    bsByPeriod['TTM'] = mergedTtm;
+    bsByPeriod['TTM'] = mergeFlowWithBalanceSheet(annualByPeriod['TTM'], latestBsSnap);
     bsEndDates['TTM'] = formatPeriodEnd(toDate(latestBsSnap.date)!);
   }
 
@@ -1314,8 +1341,7 @@ export function buildStatementsFromYahoo(
     trailingEndDates[lbl] = formatPeriodEnd(dt);
     trailingByPeriod[lbl] = rec;
     const matchingBs = quarterlyByPeriod[qLbl] || latestBsSnap;
-    const mergedBs: YahooTsRecord = { ...(matchingBs || {}), ...rec };
-    trailingBsByPeriod[lbl] = mergedBs;
+    trailingBsByPeriod[lbl] = mergeFlowWithBalanceSheet(rec, matchingBs);
     if (marketCtx.stockAnalysisRatios?.quarterly?.[qLbl]) {
       trailingSaByPeriod[lbl] = marketCtx.stockAnalysisRatios.quarterly[qLbl];
     }

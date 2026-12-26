@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { resolveConsensusPrice, crossValidateQuote, resolveYahooSymbol } from '../src/utils/quoteValidator.js';
 import { verifyTtmIntegrity } from '../src/utils/ttmVerifier.js';
 import { convertCurrency } from '../src/utils/currencyConverter.js';
+import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -132,6 +133,28 @@ test('verifyTtmIntegrity flags broken FCF invariant immediately', () => {
   });
   assert.equal(res.status, 'warning');
   assert.equal(res.failedInvariants.length, 1);
+});
+
+test('buildStatementsFromYahoo never leaks single-quarter EPS into TTM P/E', () => {
+  const bundle = buildStatementsFromYahoo(
+    [
+      { date: '2026-07-31', totalRevenue: 9_800e6, netIncome: 403e6, dilutedEPS: 1.31, dilutedAverageShares: 300e6, totalAssets: 15_000e6, stockholdersEquity: 3_800e6 },
+    ],
+    [
+      { date: '2026-11-01', totalRevenue: 2_643e6, netIncome: 99e6, dilutedEPS: 0.30, dilutedAverageShares: 305e6, totalAssets: 15_200e6, stockholdersEquity: 3_900e6 },
+      { date: '2026-08-02', totalRevenue: 2_137e6, netIncome: -60e6, dilutedEPS: null, dilutedAverageShares: 300e6, totalAssets: 15_000e6, stockholdersEquity: 3_800e6 },
+      { date: '2026-05-03', totalRevenue: 2_366e6, netIncome: 124e6, dilutedEPS: 0.41, dilutedAverageShares: 300e6, totalAssets: 14_900e6, stockholdersEquity: 3_850e6 },
+      { date: '2026-02-01', totalRevenue: 2_564e6, netIncome: 145e6, dilutedEPS: 0.48, dilutedAverageShares: 300e6, totalAssets: 14_800e6, stockholdersEquity: 3_820e6 },
+    ],
+    [
+      // TTM record with null dilutedEPS (forces fallback to NetIncome/Shares, MUST NOT inherit 0.30 from Q4!)
+      { date: '2026-11-01', totalRevenue: 9_710e6, netIncome: 308e6, dilutedEPS: null, dilutedAverageShares: 305e6 },
+    ],
+    { currentPrice: 20.61, marketCap: 6_161_805_312 }
+  );
+  assert.ok(bundle);
+  const ttmPe = bundle.ratios.rows.find(r => r.key === 'pe')?.values?.['TTM'];
+  assert.ok(typeof ttmPe === 'number' && ttmPe > 18 && ttmPe < 23, `Expected TTM P/E near 20-21x, got ${ttmPe}`);
 });
 
 console.log(`\n✅ All ${passed}/${passed} financial math & integrity tests passed!`);
