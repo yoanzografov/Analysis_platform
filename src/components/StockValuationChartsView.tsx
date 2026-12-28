@@ -667,14 +667,137 @@ export default function StockValuationChartsView({
   const [newPresetName, setNewPresetName] = useState('');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [saveToastMsg, setSaveToastMsg] = useState<string | null>(null);
-  const [dragCardKey, setDragCardKey] = useState<string | null>(null);
-  const [overCardKey, setOverCardKey] = useState<string | null>(null);
-  const [dragPillKey, setDragPillKey] = useState<string | null>(null);
-  const [overPillKey, setOverPillKey] = useState<string | null>(null);
-  const [dragSnapshotKey, setDragSnapshotKey] = useState<string | null>(null);
-  const [overSnapshotKey, setOverSnapshotKey] = useState<string | null>(null);
-  const [dragSectionId, setDragSectionId] = useState<ValuationSectionId | null>(null);
-  const [overSectionId, setOverSectionId] = useState<ValuationSectionId | null>(null);
+
+  // Unified 60fps Pointer-Event Live Drag & Drop engine (Mouse + Touch, zero HTML5 ghost glitches)
+  type DragGroup = 'snapshot' | 'pill' | 'card' | 'section' | 'menu-section' | 'menu-card';
+  interface ActivePointerDrag {
+    group: DragGroup;
+    key: string;
+    label: string;
+    color?: string;
+    startX: number;
+    startY: number;
+    curX: number;
+    curY: number;
+    started: boolean;
+  }
+  const [activeDrag, setActiveDrag] = useState<ActivePointerDrag | null>(null);
+  const activeDragRef = useRef<ActivePointerDrag | null>(null);
+  const suppressClickRef = useRef(false);
+  const lastSwapRef = useRef<{ pair: string; ts: number }>({ pair: '', ts: 0 });
+  const dragOverlayRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    return () => {
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    };
+  }, []);
+
+  const beginPointerDrag = (
+    e: React.PointerEvent,
+    group: DragGroup,
+    key: string,
+    label: string,
+    color?: string,
+    allowNestedButtons = false
+  ) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('[data-no-drag="true"], input, select, textarea, a')) return;
+    if (!allowNestedButtons && targetEl?.closest('button') && !targetEl.closest('[data-drag-handle="true"]')) return;
+
+    e.stopPropagation();
+    const initial: ActivePointerDrag = {
+      group,
+      key,
+      label,
+      color,
+      startX: e.clientX,
+      startY: e.clientY,
+      curX: e.clientX,
+      curY: e.clientY,
+      started: false,
+    };
+    activeDragRef.current = initial;
+    lastSwapRef.current = { pair: '', ts: 0 };
+
+    const handleMove = (ev: PointerEvent) => {
+      const cur = activeDragRef.current;
+      if (!cur) return;
+
+      if (!cur.started) {
+        const dist = Math.hypot(ev.clientX - cur.startX, ev.clientY - cur.startY);
+        if (dist < 6) return;
+        cur.started = true;
+        suppressClickRef.current = true;
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'grabbing';
+        setActiveDrag({ ...cur, curX: ev.clientX, curY: ev.clientY });
+      }
+
+      cur.curX = ev.clientX;
+      cur.curY = ev.clientY;
+      if (dragOverlayRef.current) {
+        dragOverlayRef.current.style.transform = `translate3d(${ev.clientX + 14}px, ${ev.clientY - 18}px, 0)`;
+      }
+
+      // Gentle viewport auto-scroll near top/bottom edges
+      if (ev.clientY < 72) {
+        window.scrollBy({ top: -10 });
+      } else if (ev.clientY > window.innerHeight - 72) {
+        window.scrollBy({ top: 10 });
+      }
+
+      const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+      const dropEl = hit?.closest(`[data-dnd-group="${cur.group}"]`) as HTMLElement | null;
+      const targetKey = dropEl?.getAttribute('data-dnd-key');
+      if (!targetKey || targetKey === cur.key) return;
+
+      const pairId = `${cur.key}->${targetKey}`;
+      const nowMs = Date.now();
+      if (lastSwapRef.current.pair === pairId && nowMs - lastSwapRef.current.ts < 140) return;
+      lastSwapRef.current = { pair: pairId, ts: nowMs };
+
+      if (cur.group === 'snapshot') {
+        setLayout(prev => ({
+          ...prev,
+          snapshotOrder: reorderList(prev.snapshotOrder, cur.key, targetKey),
+        }));
+      } else if (cur.group === 'pill' || cur.group === 'card' || cur.group === 'menu-card') {
+        setLayout(prev => ({
+          ...prev,
+          cardOrder: reorderList(prev.cardOrder, cur.key, targetKey),
+        }));
+      } else if (cur.group === 'section' || cur.group === 'menu-section') {
+        setLayout(prev => ({
+          ...prev,
+          sectionOrder: reorderList(prev.sectionOrder, cur.key as ValuationSectionId, targetKey as ValuationSectionId),
+        }));
+      }
+    };
+
+    const handleEnd = () => {
+      const wasStarted = activeDragRef.current?.started;
+      activeDragRef.current = null;
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      setActiveDrag(null);
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleEnd);
+      window.removeEventListener('pointercancel', handleEnd);
+      if (wasStarted) {
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 90);
+      }
+    };
+
+    window.addEventListener('pointermove', handleMove, { passive: true });
+    window.addEventListener('pointerup', handleEnd);
+    window.addEventListener('pointercancel', handleEnd);
+  };
+
   const windowsMenuRef = useRef<HTMLDivElement>(null);
   const presetsMenuRef = useRef<HTMLDivElement>(null);
   const addSnapshotRef = useRef<HTMLDivElement>(null);
@@ -1622,16 +1745,20 @@ export default function StockValuationChartsView({
   const renderSectionChrome = (secId: ValuationSectionId, title: string, idx: number, total: number) => {
     if (!isCustomizeMode) return null;
     return (
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-t-xl bg-indigo-500/10 border-b border-indigo-500/25 text-[11px] font-bold text-indigo-300">
-        <div className="flex items-center gap-1.5 cursor-grab active:cursor-grabbing select-none">
+      <div
+        onPointerDown={e => beginPointerDrag(e, 'section', secId, title, '#6366f1')}
+        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-t-xl bg-indigo-500/10 border-b border-indigo-500/25 text-[11px] font-bold text-indigo-300 cursor-grab active:cursor-grabbing select-none"
+      >
+        <div data-drag-handle="true" className="flex items-center gap-1.5 touch-none">
           <GripVertical className="w-3.5 h-3.5 text-indigo-400" />
           <span>{title}</span>
           <span className="text-[10px] font-normal text-indigo-300/70 hidden sm:inline">{tx('• влачи за разместване', '• drag to reorder')}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1" data-no-drag="true">
           {secId === 'hero' && (
             <button
               type="button"
+              data-no-drag="true"
               onClick={cycleHeroHeight}
               className="px-2 py-0.5 rounded-md border border-indigo-500/35 bg-bg/70 hover:bg-indigo-500/20 text-[10px] font-mono text-indigo-300 cursor-pointer"
               title={tx('Промени височината на главната графика', 'Change main chart height')}
@@ -1641,6 +1768,7 @@ export default function StockValuationChartsView({
           )}
           <button
             type="button"
+            data-no-drag="true"
             disabled={idx === 0}
             onClick={() => moveSectionBy(secId, -1)}
             className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-indigo-500/20 disabled:opacity-35 cursor-pointer"
@@ -1650,6 +1778,7 @@ export default function StockValuationChartsView({
           </button>
           <button
             type="button"
+            data-no-drag="true"
             disabled={idx === total - 1}
             onClick={() => moveSectionBy(secId, 1)}
             className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-indigo-500/20 disabled:opacity-35 cursor-pointer"
@@ -1659,6 +1788,7 @@ export default function StockValuationChartsView({
           </button>
           <button
             type="button"
+            data-no-drag="true"
             onClick={() => toggleSectionVisibility(secId)}
             className="p-1 rounded-md border border-indigo-500/30 bg-bg/70 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
             title={tx('Скрий секцията', 'Hide section')}
@@ -1692,76 +1822,40 @@ export default function StockValuationChartsView({
         <div className={`grid ${snapColsClass} gap-2.5 ${isCustomizeMode ? 'p-2.5 rounded-b-xl border border-t-0 border-border/70 bg-bg/30' : ''}`}>
           {summaryHighlights.map((item, snapIdx) => {
             const isSelected = activeSeries.spec.key === item.spec.key;
-            const isSnapDragging = dragSnapshotKey === item.spec.key;
-            const isSnapTarget = overSnapshotKey === item.spec.key && dragSnapshotKey !== null && dragSnapshotKey !== item.spec.key;
+            const isSnapDragging = activeDrag?.group === 'snapshot' && activeDrag.key === item.spec.key;
             return (
               <div
                 key={item.spec.key}
                 role="button"
                 tabIndex={0}
-                draggable
-                onDragStart={e => {
-                  e.stopPropagation();
-                  setDragSnapshotKey(item.spec.key);
-                  setDragSectionId(null);
-                  setDragCardKey(null);
-                  setDragPillKey(null);
-                  e.dataTransfer.effectAllowed = 'move';
-                  e.dataTransfer.setData('text/plain', item.spec.key);
+                data-dnd-group="snapshot"
+                data-dnd-key={item.spec.key}
+                onPointerDown={e => beginPointerDrag(e, 'snapshot', item.spec.key, item.spec.label, item.spec.color)}
+                onClick={() => {
+                  if (suppressClickRef.current) return;
+                  setSelectedKey(item.spec.key);
                 }}
-                onDragOver={e => {
-                  if (!dragSnapshotKey) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  e.dataTransfer.dropEffect = 'move';
-                  if (overSnapshotKey !== item.spec.key) setOverSnapshotKey(item.spec.key);
-                }}
-                onDragLeave={e => {
-                  e.stopPropagation();
-                  if (overSnapshotKey === item.spec.key) setOverSnapshotKey(null);
-                }}
-                onDrop={e => {
-                  if (!dragSnapshotKey) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (dragSnapshotKey !== item.spec.key) {
-                    setLayout(prev => ({
-                      ...prev,
-                      snapshotOrder: reorderList(prev.snapshotOrder, dragSnapshotKey, item.spec.key),
-                    }));
-                  }
-                  setDragSnapshotKey(null);
-                  setOverSnapshotKey(null);
-                }}
-                onDragEnd={e => {
-                  e.stopPropagation();
-                  setDragSnapshotKey(null);
-                  setOverSnapshotKey(null);
-                }}
-                onClick={() => setSelectedKey(item.spec.key)}
                 onKeyDown={e => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     setSelectedKey(item.spec.key);
                   }
                 }}
-                className={`group relative text-left p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                className={`group relative text-left p-3 rounded-xl border transition-all cursor-grab active:cursor-grabbing select-none ${
                   isSnapDragging
-                    ? 'opacity-45 scale-[0.98] border-indigo-500'
-                    : isSnapTarget
-                      ? 'border-indigo-400 ring-2 ring-indigo-500/60 bg-indigo-500/10'
-                      : isSelected
-                        ? 'bg-indigo-500/10 border-indigo-500/60 ring-1 ring-indigo-500/30'
-                        : 'bg-card border-border/80 hover:border-border hover:bg-card-hover/50'
+                    ? 'opacity-40 scale-[0.97] border-dashed border-indigo-400 bg-indigo-500/15 ring-2 ring-indigo-500/50'
+                    : isSelected
+                      ? 'bg-indigo-500/10 border-indigo-500/60 ring-1 ring-indigo-500/30'
+                      : 'bg-card border-border/80 hover:border-border hover:bg-card-hover/50'
                 }`}
-                title="Кликни за графика · Влачи за разместване"
+                title={tx('Кликни за графика · Влачи за разместване', 'Click for chart · Drag to reorder')}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1 min-w-0">
-                    <GripVertical className="w-3 h-3 text-ink-faint/70 shrink-0 cursor-grab" />
+                  <span data-drag-handle="true" className="flex items-center gap-1 min-w-0 touch-none">
+                    <GripVertical className="w-3 h-3 text-ink-faint/70 group-hover:text-indigo-400 shrink-0 cursor-grab transition-colors" />
                     <span className="text-[11px] font-bold text-ink-muted truncate">{item.spec.label}</span>
                   </span>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0" data-no-drag="true">
                     {isCustomizeMode && (
                       <>
                         <button
@@ -2005,84 +2099,51 @@ export default function StockValuationChartsView({
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             {orderedComputedSeries.map((s, pillIdx) => {
               const active = s.spec.key === activeSeries.spec.key;
-              const isPillDragging = dragPillKey === s.spec.key;
-              const isPillTarget = overPillKey === s.spec.key && dragPillKey !== null && dragPillKey !== s.spec.key;
+              const isPillDragging = activeDrag?.group === 'pill' && activeDrag.key === s.spec.key;
               return (
                 <div
                   key={s.spec.key}
-                  draggable
-                  onDragStart={e => {
-                    e.stopPropagation();
-                    setDragPillKey(s.spec.key);
-                    setDragSectionId(null);
-                    setDragCardKey(null);
-                    setDragSnapshotKey(null);
-                    e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData('text/plain', s.spec.key);
-                  }}
-                  onDragOver={e => {
-                    if (!dragPillKey) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.dataTransfer.dropEffect = 'move';
-                    if (overPillKey !== s.spec.key) setOverPillKey(s.spec.key);
-                  }}
-                  onDragLeave={e => {
-                    e.stopPropagation();
-                    if (overPillKey === s.spec.key) setOverPillKey(null);
-                  }}
-                  onDrop={e => {
-                    if (!dragPillKey) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (dragPillKey !== s.spec.key) {
-                      setLayout(prev => ({
-                        ...prev,
-                        cardOrder: reorderList(prev.cardOrder, dragPillKey, s.spec.key),
-                      }));
-                    }
-                    setDragPillKey(null);
-                    setOverPillKey(null);
-                  }}
-                  onDragEnd={e => {
-                    e.stopPropagation();
-                    setDragPillKey(null);
-                    setOverPillKey(null);
-                  }}
+                  data-dnd-group="pill"
+                  data-dnd-key={s.spec.key}
+                  onPointerDown={e => beginPointerDrag(e, 'pill', s.spec.key, s.spec.label, s.spec.color, true)}
                   className={`inline-flex items-center rounded-lg border transition-all shrink-0 select-none ${
                     isPillDragging
-                      ? 'opacity-45 scale-95 border-indigo-400'
-                      : isPillTarget
-                        ? 'ring-2 ring-indigo-400 border-indigo-400 bg-indigo-500/15'
-                        : active
-                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
-                          : 'bg-bg text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
+                      ? 'opacity-40 scale-95 border-dashed border-indigo-400 bg-indigo-500/15 ring-2 ring-indigo-500/50'
+                      : active
+                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
+                        : 'bg-bg text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
                   }`}
-                  title="Кликни за избор · Влачи за преместване"
+                  title={tx('Кликни за избор · Влачи за преместване', 'Click to select · Drag to reorder')}
                 >
                   {isCustomizeMode && pillIdx > 0 && (
                     <button
                       type="button"
+                      data-no-drag="true"
                       onClick={e => {
                         e.stopPropagation();
                         moveCardBy(s.spec.key, -1);
                       }}
                       className={`pl-1 pr-0.5 py-1 cursor-pointer ${active ? 'text-white/80 hover:text-white' : 'text-ink-faint hover:text-indigo-400'}`}
-                      title="Премести наляво"
+                      title={tx('Премести наляво', 'Move left')}
                     >
                       <ChevronLeft className="w-3 h-3" />
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={() => setSelectedKey(s.spec.key)}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold whitespace-nowrap cursor-grab active:cursor-grabbing"
+                    data-drag-handle="true"
+                    onClick={() => {
+                      if (suppressClickRef.current) return;
+                      setSelectedKey(s.spec.key);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold whitespace-nowrap cursor-grab active:cursor-grabbing touch-none"
                   >
                     <GripVertical className={`w-3 h-3 shrink-0 ${active ? 'text-white/70' : 'text-ink-faint/70'}`} />
                     <span>{s.spec.label}</span>
                   </button>
                   {isCustomizeMode && pillIdx < orderedComputedSeries.length - 1 && (
                     <button
+                      data-no-drag="true"
                       type="button"
                       onClick={e => {
                         e.stopPropagation();
@@ -2475,68 +2536,35 @@ export default function StockValuationChartsView({
               const isWide = wideCardSet.has(series.spec.key);
               const heightPreset: CardHeightPreset = layout.cardHeights[series.spec.key] || 'sm';
               const chartPx = CARD_HEIGHT_PX[heightPreset];
-              const isDraggingThis = dragCardKey === series.spec.key;
-              const isDropTarget = overCardKey === series.spec.key && dragCardKey !== null && dragCardKey !== series.spec.key;
+              const isDraggingThis = activeDrag?.group === 'card' && activeDrag.key === series.spec.key;
 
               return (
                 <div
                   key={series.spec.key}
-                  draggable
-                  onDragStart={e => {
-                    e.stopPropagation();
-                    setDragCardKey(series.spec.key);
-                    setDragSectionId(null);
-                    e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData('text/plain', series.spec.key);
-                  }}
-                  onDragOver={e => {
-                    if (!dragCardKey) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.dataTransfer.dropEffect = 'move';
-                    if (overCardKey !== series.spec.key) setOverCardKey(series.spec.key);
-                  }}
-                  onDragLeave={e => {
-                    e.stopPropagation();
-                    if (overCardKey === series.spec.key) setOverCardKey(null);
-                  }}
-                  onDrop={e => {
-                    if (!dragCardKey) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (dragCardKey !== series.spec.key) {
-                      setLayout(prev => ({
-                        ...prev,
-                        cardOrder: reorderList(prev.cardOrder, dragCardKey, series.spec.key),
-                      }));
-                    }
-                    setDragCardKey(null);
-                    setOverCardKey(null);
-                  }}
-                  onDragEnd={e => {
-                    e.stopPropagation();
-                    setDragCardKey(null);
-                    setOverCardKey(null);
-                  }}
+                  data-dnd-group="card"
+                  data-dnd-key={series.spec.key}
+                  onPointerDown={isCustomizeMode ? e => beginPointerDrag(e, 'card', series.spec.key, series.spec.label, series.spec.color) : undefined}
                   className={`rounded-xl border bg-card p-4 shadow-xs transition-all flex flex-col gap-2.5 ${
                     isWide ? 'col-span-full' : ''
                   } ${
                     isDraggingThis
-                      ? 'opacity-45 scale-[0.99] border-indigo-500'
-                      : isDropTarget
-                        ? 'border-indigo-400 ring-2 ring-indigo-500/50 bg-indigo-500/5'
-                        : isCustomizeMode
-                          ? 'border-dashed border-indigo-500/45 hover:border-indigo-400'
-                          : isHero
-                            ? 'border-indigo-500/60 ring-1 ring-indigo-500/20'
-                            : 'border-border/80 hover:border-border'
+                      ? 'opacity-40 scale-[0.985] border-dashed border-indigo-400 bg-indigo-500/10 ring-2 ring-indigo-500/50'
+                      : isCustomizeMode
+                        ? 'border-dashed border-indigo-500/45 hover:border-indigo-400 cursor-grab active:cursor-grabbing'
+                        : isHero
+                          ? 'border-indigo-500/60 ring-1 ring-indigo-500/20'
+                          : 'border-border/80 hover:border-border'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div
+                    onPointerDown={!isCustomizeMode ? e => beginPointerDrag(e, 'card', series.spec.key, series.spec.label, series.spec.color) : undefined}
+                    className="flex items-start justify-between gap-2 cursor-grab active:cursor-grabbing select-none"
+                  >
                     <div className="flex items-start gap-1.5 min-w-0">
                       <span
-                        className="mt-0.5 p-0.5 -ml-1 rounded text-ink-faint hover:text-indigo-400 cursor-grab active:cursor-grabbing shrink-0"
-                        title="Хвани и премести прозореца"
+                        data-drag-handle="true"
+                        className="mt-0.5 p-0.5 -ml-1 rounded text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/10 cursor-grab active:cursor-grabbing shrink-0 touch-none transition-colors"
+                        title={tx('Хвани и влачи за преподреждане', 'Grab and drag to reorder')}
                       >
                         <GripVertical className="w-3.5 h-3.5" />
                       </span>
@@ -2576,7 +2604,7 @@ export default function StockValuationChartsView({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0" data-no-drag="true">
                       {isCustomizeMode && (
                         <>
                           <button
@@ -2847,26 +2875,38 @@ export default function StockValuationChartsView({
                     )}
                   </div>
                   <div className="space-y-1">
-                    {DEFAULT_SECTION_ORDER.map(secId => {
+                    {layout.sectionOrder.map(secId => {
                       const visible = !hiddenSectionSet.has(secId);
+                      const isMenuSecDragging = activeDrag?.group === 'menu-section' && activeDrag.key === secId;
                       return (
-                        <button
+                        <div
                           key={secId}
-                          type="button"
-                          onClick={() => toggleSectionVisibility(secId)}
-                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                            visible
-                              ? 'bg-indigo-500/10 border-indigo-500/30 text-ink'
-                              : 'bg-bg border-border/60 text-ink-faint hover:text-ink'
+                          data-dnd-group="menu-section"
+                          data-dnd-key={secId}
+                          onPointerDown={e => beginPointerDrag(e, 'menu-section', secId, sectionLabels[secId], '#6366f1', true)}
+                          onClick={() => {
+                            if (suppressClickRef.current) return;
+                            toggleSectionVisibility(secId);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-grab active:cursor-grabbing select-none ${
+                            isMenuSecDragging
+                              ? 'opacity-40 border-dashed border-indigo-400 bg-indigo-500/15'
+                              : visible
+                                ? 'bg-indigo-500/10 border-indigo-500/30 text-ink'
+                                : 'bg-bg border-border/60 text-ink-faint hover:text-ink'
                           }`}
+                          title={tx('Кликни за показване/скриване · Влачи за преподреждане', 'Click to toggle · Drag to reorder')}
                         >
-                          <span className="truncate">{sectionLabels[secId]}</span>
+                          <span className="flex items-center gap-1.5 truncate">
+                            <GripVertical data-drag-handle="true" className="w-3 h-3 text-ink-faint shrink-0 touch-none" />
+                            <span className="truncate">{sectionLabels[secId]}</span>
+                          </span>
                           {visible ? (
                             <Check className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                           ) : (
                             <EyeOff className="w-3.5 h-3.5 text-ink-faint shrink-0" />
                           )}
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -2930,23 +2970,33 @@ export default function StockValuationChartsView({
                   <div className="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto pr-0.5">
                     {orderedComputedSeries.map(s => {
                       const visible = !hiddenCardSet.has(s.spec.key);
+                      const isMenuCardDragging = activeDrag?.group === 'menu-card' && activeDrag.key === s.spec.key;
                       return (
-                        <button
+                        <div
                           key={s.spec.key}
-                          type="button"
-                          onClick={() => toggleCardVisibility(s.spec.key)}
-                          className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-                            visible
-                              ? 'bg-bg border-border/80 text-ink hover:border-indigo-500/40'
-                              : 'bg-bg/40 border-border/40 text-ink-faint line-through opacity-70 hover:opacity-100'
+                          data-dnd-group="menu-card"
+                          data-dnd-key={s.spec.key}
+                          onPointerDown={e => beginPointerDrag(e, 'menu-card', s.spec.key, s.spec.label, s.spec.color, true)}
+                          onClick={() => {
+                            if (suppressClickRef.current) return;
+                            toggleCardVisibility(s.spec.key);
+                          }}
+                          className={`flex items-center justify-between gap-1 px-1.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-grab active:cursor-grabbing select-none ${
+                            isMenuCardDragging
+                              ? 'opacity-40 border-dashed border-indigo-400 bg-indigo-500/15'
+                              : visible
+                                ? 'bg-bg border-border/80 text-ink hover:border-indigo-500/40'
+                                : 'bg-bg/40 border-border/40 text-ink-faint line-through opacity-70 hover:opacity-100'
                           }`}
+                          title={tx('Кликни за показване/скриване · Влачи за преподреждане', 'Click to toggle · Drag to reorder')}
                         >
-                          <span className="flex items-center gap-1.5 truncate">
+                          <span className="flex items-center gap-1 truncate">
+                            <GripVertical data-drag-handle="true" className="w-3 h-3 text-ink-faint/70 shrink-0 touch-none" />
                             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.spec.color }} />
                             <span className="truncate">{s.spec.label}</span>
                           </span>
                           {visible && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -3130,51 +3180,18 @@ export default function StockValuationChartsView({
         {visibleOrderedSections.map((secId, secIdx) => {
           const content = renderSectionContent(secId);
           if (!content) return null;
-          const isSecDragging = dragSectionId === secId;
-          const isSecDropTarget = overSectionId === secId && dragSectionId !== null && dragSectionId !== secId;
+          const isSecDragging = activeDrag?.group === 'section' && activeDrag.key === secId;
           return (
             <div
               key={secId}
-              draggable={isCustomizeMode}
-              onDragStart={e => {
-                if (!isCustomizeMode || dragCardKey || dragPillKey || dragSnapshotKey) return;
-                setDragSectionId(secId);
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', secId);
-              }}
-              onDragOver={e => {
-                if (!dragSectionId || dragCardKey || dragPillKey || dragSnapshotKey) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (overSectionId !== secId) setOverSectionId(secId);
-              }}
-              onDragLeave={() => {
-                if (overSectionId === secId) setOverSectionId(null);
-              }}
-              onDrop={e => {
-                if (!dragSectionId || dragCardKey || dragPillKey || dragSnapshotKey) return;
-                e.preventDefault();
-                if (dragSectionId !== secId) {
-                  setLayout(prev => ({
-                    ...prev,
-                    sectionOrder: reorderList(prev.sectionOrder, dragSectionId, secId),
-                  }));
-                }
-                setDragSectionId(null);
-                setOverSectionId(null);
-              }}
-              onDragEnd={() => {
-                setDragSectionId(null);
-                setOverSectionId(null);
-              }}
+              data-dnd-group="section"
+              data-dnd-key={secId}
               className={`rounded-xl transition-all ${
                 isSecDragging
-                  ? 'opacity-45 scale-[0.995]'
-                  : isSecDropTarget
-                    ? 'ring-2 ring-indigo-500/70'
-                    : isCustomizeMode
-                      ? 'ring-1 ring-indigo-500/25'
-                      : ''
+                  ? 'opacity-40 scale-[0.99] ring-2 ring-indigo-500/60 border border-dashed border-indigo-400'
+                  : isCustomizeMode
+                    ? 'ring-1 ring-indigo-500/25'
+                    : ''
               }`}
             >
               {renderSectionChrome(secId, sectionLabels[secId], secIdx, visibleOrderedSections.length)}
@@ -3183,6 +3200,23 @@ export default function StockValuationChartsView({
           );
         })}
       </div>
+
+      {/* Floating 60fps Drag Preview Badge */}
+      {activeDrag?.started && (
+        <div
+          ref={dragOverlayRef}
+          style={{
+            transform: `translate3d(${activeDrag.curX + 14}px, ${activeDrag.curY - 18}px, 0)`,
+          }}
+          className="fixed left-0 top-0 z-[9999] pointer-events-none inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-600/95 text-white text-xs font-bold shadow-2xl border border-indigo-400/70 backdrop-blur-md"
+        >
+          <GripVertical className="w-3.5 h-3.5 text-white/80 shrink-0" />
+          {activeDrag.color && (
+            <span className="w-2 h-2 rounded-full shrink-0 ring-2 ring-white/50" style={{ backgroundColor: activeDrag.color }} />
+          )}
+          <span>{activeDrag.label}</span>
+        </div>
+      )}
     </div>
   );
 }
