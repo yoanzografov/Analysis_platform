@@ -186,10 +186,11 @@ export async function loadStockCalcCloud(
   return null;
 }
 
-export function openStockCalcWindow(ticker: string): Window | null {
+export function openStockCalcWindow(ticker: string, mode?: 'view' | 'edit'): Window | null {
   const clean = normalizeCalcTicker(ticker);
   if (!clean) return null;
-  const url = `${window.location.origin}${window.location.pathname}#stock-calc?ticker=${encodeURIComponent(clean)}`;
+  const modeParam = mode === 'edit' ? '&mode=edit' : '';
+  const url = `${window.location.origin}${window.location.pathname}#stock-calc?ticker=${encodeURIComponent(clean)}${modeParam}`;
   const winName = `rayves_calc_${clean.replace(/[^A-Z0-9]/g, '_')}`;
   const width = Math.min(1220, Math.max(960, Math.round(window.screen.availWidth * 0.72)));
   const height = Math.min(880, Math.max(700, Math.round(window.screen.availHeight * 0.84)));

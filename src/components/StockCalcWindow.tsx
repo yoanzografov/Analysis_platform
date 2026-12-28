@@ -19,6 +19,7 @@ import {
   Calculator,
   Check,
   Cloud,
+  Edit3,
   FileText,
   Layers,
   Save,
@@ -38,6 +39,18 @@ export interface StockCalcWindowProps {
 }
 
 type CalcTabId = 'pe' | 'dcf';
+
+function detectInitialEditMode(saved: SavedStockCalculation | null): boolean {
+  if (typeof window !== 'undefined') {
+    const raw = window.location.hash || '';
+    const qIdx = raw.indexOf('?');
+    if (qIdx !== -1) {
+      const params = new URLSearchParams(raw.slice(qIdx + 1));
+      if (params.get('mode') === 'edit') return true;
+    }
+  }
+  return !saved;
+}
 
 export default function StockCalcWindow({
   ticker,
@@ -64,18 +77,44 @@ export default function StockCalcWindow({
     const existing = loadSavedStockCalc(cleanTicker);
     return existing?.activeModelId === 'dcf' ? 'dcf' : 'pe';
   });
+  const [isEditing, setIsEditing] = useState<boolean>(() =>
+    detectInitialEditMode(loadSavedStockCalc(cleanTicker))
+  );
+  const [draftFairPrice, setDraftFairPrice] = useState<string>(() => {
+    const existing = loadSavedStockCalc(cleanTicker);
+    return existing?.fairPrice != null ? String(existing.fairPrice) : '';
+  });
+  const [draftPriceOfCalc, setDraftPriceOfCalc] = useState<string>(() => {
+    const existing = loadSavedStockCalc(cleanTicker);
+    return existing?.priceOfCalc != null ? String(existing.priceOfCalc) : '';
+  });
   const [notes, setNotes] = useState<string>(() => loadSavedStockCalc(cleanTicker)?.notes || '');
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [isSavingCloud, setIsSavingCloud] = useState(false);
 
   const activeStock: Stock | null = matchedStock || fetchedStock;
 
-  // Hydrate cloud calculation if signed in
+  // Hydrate saved local + cloud calculation when ticker or user changes
   useEffect(() => {
     if (!cleanTicker) return;
     const local = loadSavedStockCalc(cleanTicker);
     setSavedCalc(local);
     setNotes(local?.notes || '');
+    setDraftFairPrice(
+      local?.fairPrice != null
+        ? String(local.fairPrice)
+        : matchedStock?.fairPrice != null
+          ? String(matchedStock.fairPrice)
+          : ''
+    );
+    setDraftPriceOfCalc(
+      local?.priceOfCalc != null
+        ? String(local.priceOfCalc)
+        : matchedStock?.currentPrice
+          ? String(matchedStock.currentPrice)
+          : ''
+    );
+    setIsEditing(detectInitialEditMode(local));
     if (local?.activeModelId === 'dcf' || local?.activeModelId === 'pe') {
       setActiveTab(local.activeModelId);
     }
@@ -90,6 +129,8 @@ export default function StockCalcWindow({
           saveStockCalcLocal(remote);
           setSavedCalc(remote);
           setNotes(remote.notes || '');
+          setDraftFairPrice(remote.fairPrice != null ? String(remote.fairPrice) : '');
+          setDraftPriceOfCalc(remote.priceOfCalc != null ? String(remote.priceOfCalc) : '');
           if (remote.activeModelId === 'dcf' || remote.activeModelId === 'pe') {
             setActiveTab(remote.activeModelId);
           }
@@ -100,6 +141,16 @@ export default function StockCalcWindow({
       cancelled = true;
     };
   }, [cleanTicker, currentUser?.uid, currentUser?.email]);
+
+  // Fill priceOfCalc default once live price arrives if still empty
+  useEffect(() => {
+    if (activeStock?.currentPrice && activeStock.currentPrice > 0 && !draftPriceOfCalc) {
+      setDraftPriceOfCalc(activeStock.currentPrice.toFixed(2));
+    }
+    if (activeStock?.fairPrice != null && !draftFairPrice && !savedCalc) {
+      setDraftFairPrice(Number(activeStock.fairPrice).toFixed(2));
+    }
+  }, [activeStock?.currentPrice, activeStock?.fairPrice]);
 
   // Fetch live quote/details if stock is not already hydrated in local stocks list
   useEffect(() => {
@@ -148,16 +199,24 @@ export default function StockCalcWindow({
   const persistCalculation = async (
     nextFairPrice: number | null,
     modelId: string,
+    explicitPriceOfCalc?: number | null,
     extraModelState?: Record<string, any>
   ) => {
     const cp = activeStock?.currentPrice || 0;
+    const resolvedPriceOfCalc =
+      explicitPriceOfCalc !== undefined
+        ? explicitPriceOfCalc
+        : cp > 0
+          ? cp
+          : savedCalc?.priceOfCalc ?? null;
+
     const nowIso = new Date().toISOString();
     const record: SavedStockCalculation = {
       ticker: cleanTicker,
       companyName: activeStock?.companyName || cleanTicker,
       activeModelId: modelId,
       fairPrice: nextFairPrice,
-      priceOfCalc: cp > 0 ? cp : savedCalc?.priceOfCalc ?? null,
+      priceOfCalc: resolvedPriceOfCalc,
       notes,
       modelStates: {
         ...(savedCalc?.modelStates || {}),
@@ -168,6 +227,9 @@ export default function StockCalcWindow({
 
     saveStockCalcLocal(record);
     setSavedCalc(record);
+    setDraftFairPrice(nextFairPrice != null ? String(nextFairPrice) : '');
+    setDraftPriceOfCalc(resolvedPriceOfCalc != null ? String(resolvedPriceOfCalc) : '');
+    setIsEditing(false);
     broadcastStockCalcSaved(record);
 
     if (matchedStock && nextFairPrice != null) {
@@ -179,7 +241,7 @@ export default function StockCalcWindow({
       onUpdateStock(matchedStock.ticker, {
         ...matchedStock,
         fairPrice: nextFairPrice,
-        priceOfCalc: matchedStock.currentPrice > 0 ? matchedStock.currentPrice : matchedStock.priceOfCalc,
+        priceOfCalc: resolvedPriceOfCalc ?? (matchedStock.currentPrice > 0 ? matchedStock.currentPrice : matchedStock.priceOfCalc),
         date: `${dd}.${mm}.${yyyy}`,
         difference: diff,
         buySell: status,
@@ -200,19 +262,79 @@ export default function StockCalcWindow({
     window.setTimeout(() => setSaveToast(null), 3500);
   };
 
-  const handleSaveNotesOnly = () => {
+  const handleManualSave = () => {
+    const parsedFair =
+      draftFairPrice.trim() === '' ? null : parseFloat(draftFairPrice.replace(',', '.'));
+    const parsedPoc =
+      draftPriceOfCalc.trim() === '' ? null : parseFloat(draftPriceOfCalc.replace(',', '.'));
+    if (parsedFair !== null && (!Number.isFinite(parsedFair) || parsedFair <= 0)) {
+      alert(tx('Моля, въведете валидна Fair Price стойност.', 'Please enter a valid Fair Price value.'));
+      return;
+    }
+    if (parsedPoc !== null && (!Number.isFinite(parsedPoc) || parsedPoc <= 0)) {
+      alert(tx('Моля, въведете валидна Price of Calc стойност.', 'Please enter a valid Price of Calc value.'));
+      return;
+    }
     void persistCalculation(
-      savedCalc?.fairPrice ?? activeStock?.fairPrice ?? null,
-      activeTab
+      parsedFair !== null ? parseFloat(parsedFair.toFixed(2)) : null,
+      activeTab,
+      parsedPoc !== null ? parseFloat(parsedPoc.toFixed(2)) : undefined
     );
   };
 
+  const handleStartEdit = () => {
+    setDraftFairPrice(
+      savedCalc?.fairPrice != null
+        ? String(savedCalc.fairPrice)
+        : activeStock?.fairPrice != null
+          ? String(activeStock.fairPrice)
+          : ''
+    );
+    setDraftPriceOfCalc(
+      savedCalc?.priceOfCalc != null
+        ? String(savedCalc.priceOfCalc)
+        : activeStock?.currentPrice
+          ? activeStock.currentPrice.toFixed(2)
+          : ''
+    );
+    setNotes(savedCalc?.notes || '');
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setDraftFairPrice(savedCalc?.fairPrice != null ? String(savedCalc.fairPrice) : '');
+    setDraftPriceOfCalc(savedCalc?.priceOfCalc != null ? String(savedCalc.priceOfCalc) : '');
+    setNotes(savedCalc?.notes || '');
+    if (savedCalc) {
+      setIsEditing(false);
+    }
+  };
+
+  // Keyboard shortcuts: Esc cancels edit when saved record exists
+  useEffect(() => {
+    if (!isEditing || !savedCalc) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleCancelEdit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isEditing, savedCalc]);
+
   const displayedFairPrice = savedCalc?.fairPrice ?? activeStock?.fairPrice ?? null;
+  const displayedPriceOfCalc = savedCalc?.priceOfCalc ?? activeStock?.priceOfCalc ?? null;
   const currentPrice = activeStock?.currentPrice ?? 0;
   const upsidePct =
     displayedFairPrice != null && currentPrice > 0
       ? ((displayedFairPrice - currentPrice) / currentPrice) * 100
       : null;
+
+  const modelLabel = (id: string | undefined) => {
+    if (id === 'dcf') return 'DCF Calculator';
+    return 'Fair Value (P/E)';
+  };
 
   return (
     <div className={`min-h-screen bg-bg text-ink flex flex-col antialiased ${isDark ? 'dark' : ''}`}>
@@ -254,13 +376,13 @@ export default function StockCalcWindow({
               <div className="text-[10.5px] text-ink-faint flex items-center gap-2 mt-0.5">
                 <span>
                   {tx(
-                    'Отделен прозорец за калкулация — промените се запазват директно в Interactive Table',
-                    'Separate calculation window — saves sync directly to Interactive Table'
+                    'Отделен прозорец за калкулация — запазва се за компанията и обновява Interactive Table',
+                    'Separate calculation window — saves per company and syncs to Interactive Table'
                   )}
                 </span>
                 {savedCalc?.updatedAt && (
                   <span className="hidden md:inline text-emerald-400/90 font-medium">
-                    · {tx('Последно:', 'Last saved:')}{' '}
+                    · {tx('Запазено:', 'Saved:')}{' '}
                     {new Date(savedCalc.updatedAt).toLocaleDateString(locale, {
                       day: 'numeric',
                       month: 'short',
@@ -272,8 +394,41 @@ export default function StockCalcWindow({
             </div>
           </div>
 
-          {/* Right: Controls */}
+          {/* Right: Primary Save / Edit Action + Controls */}
           <div className="flex items-center gap-2 shrink-0">
+            {isEditing ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleManualSave}
+                  disabled={isSavingCloud}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  title={tx('Запази калкулацията за компанията', 'Save calculation for this company')}
+                >
+                  {currentUser?.uid ? <Cloud className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>{tx('Запази', 'Save')}</span>
+                </button>
+                {savedCalc && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                  >
+                    <span>{tx('Отказ', 'Cancel')}</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartEdit}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                title={tx('Редактирай запазената калкулация', 'Edit saved calculation')}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{tx('Редактирай', 'Edit')}</span>
+              </button>
+            )}
             <LanguageToggle compact />
             <ThemeToggle />
             <button
@@ -328,35 +483,142 @@ export default function StockCalcWindow({
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
-        {/* Per-Company Notes & Quick Save Bar */}
-        <div className="rounded-xl border border-border/80 bg-card/80 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-ink-muted shrink-0">
-            <FileText className="w-3.5 h-3.5 text-indigo-400" />
-            <span>{tx(`Бележка за ${cleanTicker}:`, `Notes for ${cleanTicker}:`)}</span>
+        {/* Per-Company Saved Calculation / Edit Bar */}
+        {isEditing ? (
+          <div className="rounded-xl border border-indigo-500/40 bg-card p-3.5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-indigo-400">
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>
+                  {savedCalc
+                    ? tx(`Редакция на калкулация за ${cleanTicker}`, `Editing Calculation for ${cleanTicker}`)
+                    : tx(`Нова калкулация за ${cleanTicker}`, `New Calculation for ${cleanTicker}`)}
+                </span>
+              </div>
+              <span className="text-[11px] text-ink-faint">
+                {tx(
+                  'Можеш да изчислиш с калкулаторите долу или да въведеш стойностите директно и да натиснеш „Запази“',
+                  'Use the calculators below or enter values directly and click "Save"'
+                )}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div className="sm:col-span-2">
+                <label className="block text-[10.5px] font-bold uppercase text-ink-muted mb-1">
+                  Fair Price ($)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={draftFairPrice}
+                  onChange={e => setDraftFairPrice(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') handleManualSave();
+                  }}
+                  placeholder="0.00"
+                  className="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs font-mono font-bold text-ink focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[10.5px] font-bold uppercase text-ink-muted mb-1">
+                  Price of Calc ($)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={draftPriceOfCalc}
+                  onChange={e => setDraftPriceOfCalc(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') handleManualSave();
+                  }}
+                  placeholder={currentPrice > 0 ? currentPrice.toFixed(2) : '0.00'}
+                  className="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs font-mono font-bold text-ink focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="sm:col-span-5">
+                <label className="block text-[10.5px] font-bold uppercase text-ink-muted mb-1">
+                  {tx('Бележка / Допускания', 'Notes / Assumptions')}
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') handleManualSave();
+                  }}
+                  placeholder={tx(
+                    'Таргет мултипъл, ръст, маржин на безопасност...',
+                    'Target multiple, growth, margin of safety...'
+                  )}
+                  className="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="sm:col-span-3 flex items-center justify-end gap-2">
+                {savedCalc && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    className="px-3 py-1.5 rounded-lg bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                  >
+                    {tx('Отказ', 'Cancel')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleManualSave}
+                  disabled={isSavingCloud}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  {currentUser?.uid ? <Cloud className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>{tx('Запази', 'Save')}</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <input
-            type="text"
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') handleSaveNotesOnly();
-            }}
-            placeholder={tx(
-              'Запиши ключови допускания, таргет мултипъл, рискове...',
-              'Record key assumptions, target multiple, risks...'
-            )}
-            className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-bg border border-border text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500"
-          />
-          <button
-            type="button"
-            onClick={handleSaveNotesOnly}
-            disabled={isSavingCloud}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/35 text-emerald-400 text-xs font-bold transition-colors cursor-pointer shrink-0"
-          >
-            {currentUser?.uid ? <Cloud className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-            <span>{tx('Запази бележка', 'Save Note')}</span>
-          </button>
-        </div>
+        ) : (
+          <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-black uppercase text-emerald-400">
+                <Check className="w-4 h-4" />
+                <span>{tx('Запазена калкулация', 'Saved Calculation')}</span>
+              </span>
+              <div>
+                <span className="text-ink-faint mr-1">Fair Price:</span>
+                <span className="font-mono font-black text-emerald-400">
+                  {displayedFairPrice != null ? `$${displayedFairPrice.toFixed(2)}` : '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-ink-faint mr-1">Price of Calc:</span>
+                <span className="font-mono font-bold text-ink">
+                  {displayedPriceOfCalc != null ? `$${Number(displayedPriceOfCalc).toFixed(2)}` : '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-ink-faint mr-1">{tx('Модел:', 'Model:')}</span>
+                <span className="font-bold text-ink">{modelLabel(savedCalc?.activeModelId)}</span>
+              </div>
+              {savedCalc?.notes && (
+                <div className="inline-flex items-center gap-1 text-ink-muted max-w-md truncate">
+                  <FileText className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <span className="truncate">{savedCalc.notes}</span>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleStartEdit}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>{tx('Редактирай', 'Edit')}</span>
+            </button>
+          </div>
+        )}
 
         {/* Active Calculator */}
         {activeTab === 'pe' ? (
@@ -398,8 +660,8 @@ export default function StockCalcWindow({
               )}
               <span>
                 {tx(
-                  `Всяко запазване автоматично актуализира Fair Price, Difference и статуса на ${cleanTicker} в Interactive Table.`,
-                  `Every save automatically updates Fair Price, Difference, and status for ${cleanTicker} in Interactive Table.`
+                  `Всяко запазване автоматично актуализира Fair Price, Price of Calc, Difference и статуса на ${cleanTicker} в Interactive Table.`,
+                  `Every save automatically updates Fair Price, Price of Calc, Difference, and status for ${cleanTicker} in Interactive Table.`
                 )}
               </span>
             </span>

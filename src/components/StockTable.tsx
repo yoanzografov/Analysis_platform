@@ -1272,6 +1272,19 @@ export default function StockTable({
           <span>Calc</span>
           {hasSavedCalc && <Check className="w-3 h-3 shrink-0" />}
         </button>
+        {hasSavedCalc && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openStockCalcWindow(stock.ticker, 'edit');
+            }}
+            className="inline-flex items-center justify-center p-1 rounded-md bg-bg hover:bg-indigo-500/15 text-ink-faint hover:text-indigo-400 border border-border/70 transition-colors cursor-pointer"
+            title={tx(`Редактирай калкулацията за ${stock.ticker}`, `Edit calculation for ${stock.ticker}`)}
+          >
+            <Edit3 className="w-3 h-3" />
+          </button>
+        )}
         {stock.calcLink && (
           <a
             href={stock.calcLink}
