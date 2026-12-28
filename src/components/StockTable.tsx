@@ -16,6 +16,13 @@ import { getSectorForStock, formatDividend } from '../utils/sectorHelper';
 import { calculateBuySellStatus, calculateSignalStatus, calculateDifference } from '../utils/stockCalculations';
 import { DisplayCurrency, FxRates, getStockNativeCurrency, getCurrencySymbol, convertCurrency, formatCurrencyMarketCap, getCachedFxRates } from '../utils/currencyConverter';
 import { useLanguage } from '../contexts/LanguageContext';
+import {
+  SavedStockCalculation,
+  loadAllSavedStockCalcs,
+  normalizeCalcTicker,
+  openStockCalcWindow,
+  subscribeStockCalcSync,
+} from '../utils/stockCalcStorage';
 
 interface Props {
   stocks: Stock[];
@@ -304,6 +311,15 @@ export default function StockTable({
   const [financialsModalStock, setFinancialsModalStock] = useState<Stock | null>(null);
   const [isFairValueModalOpen, setIsFairValueModalOpen] = useState(false);
   const [fairValueModalStock, setFairValueModalStock] = useState<Stock | null>(null);
+  const [savedCalcsMap, setSavedCalcsMap] = useState<Record<string, SavedStockCalculation>>(() => loadAllSavedStockCalcs());
+  const openCalcAfterAddRef = React.useRef(false);
+
+  useEffect(() => {
+    setSavedCalcsMap(loadAllSavedStockCalcs());
+    return subscribeStockCalcSync(() => {
+      setSavedCalcsMap(loadAllSavedStockCalcs());
+    });
+  }, []);
   const [isDcfModalOpen, setIsDcfModalOpen] = useState(false);
   const [dcfModalStock, setDcfModalStock] = useState<Stock | null>(null);
 
@@ -614,6 +630,11 @@ export default function StockTable({
  onAddStock(newStock);
  setIsAddModalOpen(false);
  setSearch('');
+
+ if (openCalcAfterAddRef.current) {
+   openCalcAfterAddRef.current = false;
+   openStockCalcWindow(tickerUpper);
+ }
 
  // Reset states
  setNewTicker('');
@@ -988,6 +1009,7 @@ export default function StockTable({
      </span>
    </div>
  </th>
+ <th className="py-3 px-4 text-center whitespace-nowrap">Calc</th>
  <th className="py-3 px-4 text-center whitespace-nowrap">Statistics</th>
  <th className="py-3 px-4 text-center whitespace-nowrap">365 Chart</th>
  <th className="py-3 px-4 whitespace-nowrap">Date</th>
@@ -1015,7 +1037,6 @@ export default function StockTable({
  <th className="py-3 px-4 text-right whitespace-nowrap">52 Low{globalHeaderSymbol}</th>
  <th className="py-3 px-4 text-right whitespace-nowrap">52 High{globalHeaderSymbol}</th>
  <th className="py-3 px-4 text-center whitespace-nowrap">{tx('AI Анализ', 'AI Analysis')}</th>
- <th className="py-3 px-4 text-center whitespace-nowrap">{tx('Калк', 'Calc')}</th>
  <th className="py-3 px-4 text-center whitespace-nowrap">{tx('Важни Новини', 'News')}</th>
  </tr>
  </thead>
@@ -1208,7 +1229,67 @@ export default function StockTable({
   )}
   </td>
 
-  {/* 4. STATISTICS */}
+  {/* 4. CALC (Separate Window Calculator — Saved Per Company) */}
+  <td className="py-3 px-4 text-center whitespace-nowrap">
+  {isEditing ? (
+    <input
+      type="text"
+      placeholder={tx('Линк (опц.)...', 'Link (opt.)...')}
+      value={editCalcLink}
+      onChange={e => setEditCalcLink(e.target.value)}
+      className="w-28 bg-bg rounded-lg text-xs text-ink border border-border px-2 py-1 focus:outline-none focus:border-indigo-500 font-sans tabular-nums"
+    />
+  ) : (() => {
+    const savedCalc = savedCalcsMap[normalizeCalcTicker(stock.ticker)];
+    const hasSavedCalc = Boolean(savedCalc || (stock.fairPrice != null && Number.isFinite(Number(stock.fairPrice))));
+    const savedFair = savedCalc?.fairPrice ?? stock.fairPrice;
+    return (
+      <div className="inline-flex items-center justify-center gap-1">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            openStockCalcWindow(stock.ticker);
+          }}
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+            hasSavedCalc
+              ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-400 shadow-2xs'
+              : 'bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-500/35 text-indigo-400'
+          }`}
+          title={
+            hasSavedCalc && savedFair != null
+              ? tx(
+                  `Отвори запазената калкулация за ${stock.ticker} (Fair Price: ${rowSymbol}${Number(savedFair).toFixed(2)}) в отделен прозорец`,
+                  `Open saved calculation for ${stock.ticker} (Fair Price: ${rowSymbol}${Number(savedFair).toFixed(2)}) in a separate window`
+                )
+              : tx(
+                  `Направи калкулация за ${stock.ticker} в отделен прозорец`,
+                  `Run calculation for ${stock.ticker} in a separate window`
+                )
+          }
+        >
+          <Calculator className="w-3 h-3 shrink-0" />
+          <span>Calc</span>
+          {hasSavedCalc && <Check className="w-3 h-3 shrink-0" />}
+        </button>
+        {stock.calcLink && (
+          <a
+            href={stock.calcLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center justify-center p-1 rounded-md bg-bg hover:bg-emerald-500/15 text-ink-faint hover:text-emerald-400 border border-border/70 transition-colors"
+            title={tx('Отвори външен линк за калкулация', 'Open external calculation link')}
+          >
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        )}
+      </div>
+    );
+  })()}
+  </td>
+
+  {/* 5. STATISTICS */}
   <td className="py-3 px-4 text-ink whitespace-nowrap text-center">
     <div className="flex items-center justify-center gap-1.5">
       {stock.ticker && !stock.ticker.startsWith('^') && (
@@ -1578,42 +1659,6 @@ export default function StockTable({
  )}
  </td>
 
- {/* 21. CALC LINK */}
- <td className="py-3 px-4 text-center">
- {isEditing ? (
- <input
- type="text"
- placeholder="Линк..."
- value={editCalcLink}
- onChange={e => setEditCalcLink(e.target.value)}
- className="w-full bg-bg rounded-2xl text-xs text-ink border border-border p-1 focus:outline-none focus:border-indigo-500 font-sans tabular-nums"
- />
- ) : stock.calcLink ? (
- <a
- href={stock.calcLink}
- target="_blank"
- rel="noopener noreferrer"
- className="inline-flex items-center justify-center p-1.5 rounded-full bg-[#10b981]/10 text-[#10b981] hover:bg-[#10b981]/20 transition-colors"
- title="Отвори калкулацията"
- >
- <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
- </a>
- ) : (
- <button
- type="button"
- onClick={(e) => {
-   e.stopPropagation();
-   onSelectStockForAi(stock);
- }}
- className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-400 text-[10.5px] font-bold transition-colors cursor-pointer"
- title={`Стартирай AI Анализ за ${stock.ticker}`}
- >
- <Sparkles className="w-3 h-3" />
- <span>AI</span>
- </button>
- )}
- </td>
-
  {/* 22. AI ANALIS */}
  <td className="py-3 px-4 text-center">
  {isEditing ? (
@@ -1873,7 +1918,7 @@ export default function StockTable({
  </div>
 
  {/* Footer Buttons */}
- <div className="flex items-center justify-end gap-2 border-t border-border/15 pt-3.5 mt-4">
+ <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/15 pt-3.5 mt-4">
  <button
  type="button"
  onClick={() => setIsAddModalOpen(false)}
@@ -1883,9 +1928,19 @@ export default function StockTable({
  </button>
  <button
  type="submit"
+ onClick={() => { openCalcAfterAddRef.current = false; }}
  className="px-4 py-2 font-extrabold uppercase bg-emerald-700 hover:bg-[#10b981] border border-[#10b981]/50 text-ink rounded-md shadow-sm cursor-pointer"
  >
  {tx('Запази & Добави', 'Save & Add')}
+ </button>
+ <button
+ type="submit"
+ onClick={() => { openCalcAfterAddRef.current = true; }}
+ className="inline-flex items-center gap-1.5 px-4 py-2 font-extrabold uppercase bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/50 text-white rounded-md shadow-sm cursor-pointer"
+ title={tx('Добави компанията и веднага отвори калкулатора в отделен прозорец', 'Add company and open calculator in a separate window')}
+ >
+ <Calculator className="w-3.5 h-3.5" />
+ <span>{tx('Добави + Calc', 'Add + Calc')}</span>
  </button>
  </div>
 

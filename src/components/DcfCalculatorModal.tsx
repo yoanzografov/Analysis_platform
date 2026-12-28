@@ -14,6 +14,7 @@ interface Props {
   onUpdateFairPrice?: (ticker: string, fairPrice: number) => void;
   currentUser?: any;
   onSwitchToPeModel?: () => void;
+  standalone?: boolean;
 }
 
 interface InfoTooltipProps {
@@ -99,7 +100,8 @@ export default function DcfCalculatorModal({
   initialStock = null,
   onUpdateFairPrice,
   currentUser,
-  onSwitchToPeModel
+  onSwitchToPeModel,
+  standalone = false,
 }: Props) {
   // Selected stock
   const [selectedStock, setSelectedStock] = useState<Stock | null>(initialStock);
@@ -460,7 +462,7 @@ export default function DcfCalculatorModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen && !standalone) return null;
 
   // Max value for gauge bar scale
   const gaugeMax = Math.max(dcf.rawFairValue * 1.35, dcf.safePrice * 1.35, 150);
@@ -473,8 +475,8 @@ export default function DcfCalculatorModal({
   const maxChartFcf = Math.max(...dcf.yearlyCashFlows.map(y => y.projectedFcf), 1);
 
   return (
-    <div className="fixed inset-0 z-[1000000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 font-sans">
-      <div className="relative w-full max-w-5xl bg-stone-900 border border-stone-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] text-stone-100">
+    <div className={standalone ? 'w-full font-sans' : 'fixed inset-0 z-[1000000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 font-sans'}>
+      <div className={standalone ? 'relative w-full bg-stone-900 border border-stone-800 rounded-2xl shadow-md overflow-hidden flex flex-col text-stone-100' : 'relative w-full max-w-5xl bg-stone-900 border border-stone-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] text-stone-100'}>
         
         {/* Top Header */}
         <div className="p-4 sm:p-5 border-b border-stone-800 flex items-center justify-between gap-3 bg-stone-950/80">

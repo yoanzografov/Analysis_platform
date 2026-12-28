@@ -41,9 +41,11 @@ import WelcomeQuoteModal from './components/WelcomeQuoteModal';
 const StockAnalysisExplorer = lazy(() => import('./components/StockAnalysisExplorer'));
 const StocksHubContainer = lazy(() => import('./components/stocks-hub/StocksHubContainer'));
 const StockComparisonView = lazy(() => import('./components/stocks-hub/StockComparisonView'));
+const StockCalcWindow = lazy(() => import('./components/StockCalcWindow'));
 import type { StocksHubSubView } from './components/stocks-hub/types';
 import StockAnalysisSearchCombobox from './components/StockAnalysisSearchCombobox';
 import { calculateBuySellStatus, calculateSignalStatus, calculateDifference } from './utils/stockCalculations';
+import { subscribeStockCalcSync, normalizeCalcTicker } from './utils/stockCalcStorage';
 import { 
   Home,
   Table,
@@ -174,12 +176,31 @@ export default function App() {
    if (h.includes('inflation-calculator')) return 'inflation';
    return null;
  };
+ const detectStockCalcTicker = (rawHash: string): string | null => {
+   const raw = (rawHash || '').replace(/^#/, '');
+   if (!raw.toLowerCase().startsWith('stock-calc')) return null;
+   const qIdx = raw.indexOf('?');
+   if (qIdx !== -1) {
+     const params = new URLSearchParams(raw.slice(qIdx + 1));
+     const t = params.get('ticker');
+     if (t && t.trim()) return normalizeCalcTicker(t);
+   }
+   const slashParts = raw.split('?')[0].split('/');
+   if (slashParts[1] && slashParts[1].trim()) return normalizeCalcTicker(decodeURIComponent(slashParts[1]));
+   return null;
+ };
+ const [stockCalcTicker, setStockCalcTicker] = useState<string | null>(() =>
+   typeof window !== 'undefined' ? detectStockCalcTicker(window.location.hash) : null
+ );
  const [standaloneTool, setStandaloneTool] = useState<StandaloneToolId | null>(() =>
    typeof window !== 'undefined' ? detectStandaloneTool(window.location.hash) : null
  );
 
  useEffect(() => {
-   const onHash = () => setStandaloneTool(detectStandaloneTool(window.location.hash));
+   const onHash = () => {
+     setStandaloneTool(detectStandaloneTool(window.location.hash));
+     setStockCalcTicker(detectStockCalcTicker(window.location.hash));
+   };
    window.addEventListener('hashchange', onHash);
    return () => window.removeEventListener('hashchange', onHash);
  }, []);
@@ -796,6 +817,30 @@ export default function App() {
     sellThresholdRef.current = sellThreshold; 
     signalThresholdRef.current = signalThreshold;
   }, [buyThreshold, sellThreshold, signalThreshold]);
+
+  // Live cross-window sync: whenever a separate StockCalcWindow saves a calculation,
+  // immediately update the matching row in Interactive Table without requiring a refresh!
+  useEffect(() => {
+    return subscribeStockCalcSync((msg) => {
+      if (!msg?.ticker) return;
+      const targetTicker = normalizeCalcTicker(msg.ticker);
+      setStocks(prev => prev.map(s => {
+        if (normalizeCalcTicker(s.ticker) !== targetTicker) return s;
+        const nextFair = msg.fairPrice !== null && Number.isFinite(msg.fairPrice) ? msg.fairPrice : s.fairPrice;
+        const cp = s.currentPrice;
+        const diff = calculateDifference(cp, nextFair);
+        const status = calculateBuySellStatus(cp, nextFair, buyThresholdRef.current, sellThresholdRef.current);
+        return {
+          ...s,
+          fairPrice: nextFair,
+          priceOfCalc: msg.priceOfCalc ?? (cp > 0 ? cp : s.priceOfCalc),
+          date: msg.date || s.date,
+          difference: diff,
+          buySell: status,
+        };
+      }));
+    });
+  }, []);
 
   const handleUpdateSignalThreshold = (newVal: number) => {
     setSignalThreshold(newVal);
@@ -1990,6 +2035,23 @@ export default function App() {
  link.click();
  document.body.removeChild(link);
  };
+
+  // Dedicated Separate Window for per-company Calc launched from Interactive Table
+  if (stockCalcTicker) {
+    return (
+      <Suspense fallback={<div className={`min-h-screen bg-bg text-ink flex items-center justify-center text-sm font-bold ${isDark ? 'dark' : ''}`}>{tx('Зареждане на калкулатора...', 'Loading calculator...')}</div>}>
+        <StockCalcWindow
+          ticker={stockCalcTicker}
+          stocks={stocks}
+          onUpdateStock={handleUpdateStock}
+          currentUser={currentUser}
+          isDark={isDark}
+          buyThreshold={buyThreshold}
+          sellThreshold={sellThreshold}
+        />
+      </Suspense>
+    );
+  }
 
   // Standalone full-page window for Tools calculators opened in a new tab/window
   if (standaloneTool) {
