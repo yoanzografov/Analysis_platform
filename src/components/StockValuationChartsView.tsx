@@ -1236,6 +1236,7 @@ export default function StockValuationChartsView({
         // Strictly reject synthetic fallback curves — accept only verified live/backup market history
         const isVerifiedChartSource =
           json?.source === 'yahoo-finance-live' ||
+          json?.source === 'eodhd-live' ||
           json?.source === 'cnbc-backup' ||
           json?.source === 'nasdaq-backup' ||
           json?.source === 'twelvedata-backup';

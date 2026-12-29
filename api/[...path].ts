@@ -6,7 +6,7 @@ import handleEarnings from './earnings.js';
 import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildFinancialRatios, getCompanySegments } from '../src/utils/financialStatementsBuilder.js';
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 import { fetchSecAnnualRecords, fetchSecStatements } from '../src/utils/secEdgarParser.js';
-import { fetchBackupChartHistory, fetchBackupLatestQuote } from '../src/utils/backupMarketData.js';
+import { fetchBackupChartHistory, fetchBackupLatestQuote, fetchEodhdStatements, fetchTradingViewGlobalFundamentals } from '../src/utils/backupMarketData.js';
 import { verifyTtmIntegrity } from '../src/utils/ttmVerifier.js';
 import { handleStocksHubRequest } from '../src/utils/stocksHubServer.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
@@ -5395,7 +5395,7 @@ ${JSON.stringify(verifiedData)}
         } catch {}
       }
 
-      // Tier 3-5: Verified free/freemium backup cascade (CNBC Harmony -> NASDAQ Official -> Twelve Data)
+      // Tier 3-6: Verified global backup cascade (EODHD -> CNBC Harmony -> NASDAQ Official -> Twelve Data)
       const backupChart = await fetchBackupChartHistory(yahooSym, range).catch(() => null);
       if (backupChart && backupChart.timestamps.length >= 2) {
         return backupChart;
@@ -5924,7 +5924,54 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
               }
             }
 
-            if (mergedAnnual.length > 0 || secQtrList.length > 0 || secLatestTtm != null) {
+            // Global Tier 2 (Optional EODHD — 70+ exchanges, 20-30Y GAAP/IFRS when EODHD_API_KEY is set)
+            // Activates automatically when Yahoo returned <4 years (or failed on non-US stocks)
+            let eodhdBundle: { annual: any[]; quarterly: any[]; latestBalanceSheet: any; latestTtm: any } | null = null;
+            if (process.env.EODHD_API_KEY && (mergedAnnual.length < 4 || (!isUsStock && yahooAnnList.length === 0))) {
+              eodhdBundle = await withTimeout(fetchEodhdStatements(yahooTargetSym), 6000, null);
+              if (eodhdBundle) {
+                for (const eRec of eodhdBundle.annual) {
+                  const eTime = toEpochMs(eRec.date);
+                  if (!Number.isFinite(eTime)) continue;
+                  const match = mergedAnnual.find((yRec: any) => {
+                    const yTime = toEpochMs(yRec.date);
+                    return Number.isFinite(yTime) && Math.abs(yTime - eTime) < 45 * 24 * 60 * 60 * 1000;
+                  });
+                  if (match) {
+                    for (const [k, v] of Object.entries(eRec)) {
+                      if (k !== 'date' && (match[k] === undefined || match[k] === null) && v !== null && v !== undefined) {
+                        match[k] = v;
+                      }
+                    }
+                  } else {
+                    mergedAnnual.push(eRec);
+                  }
+                }
+                if (!secLatestBs && eodhdBundle.latestBalanceSheet) {
+                  secLatestBs = eodhdBundle.latestBalanceSheet;
+                }
+                if (!secLatestTtm && eodhdBundle.latestTtm) {
+                  secLatestTtm = eodhdBundle.latestTtm;
+                }
+              }
+            }
+
+            // Global Tier 3 (Free TradingView Global Scanner TTM/MRQ snapshot — ~100+ global exchanges incl. Sofia BSE)
+            // Activates ONLY when Yahoo + SEC EDGAR + EODHD all returned zero statements (e.g. Yahoo throttled on non-US stock)
+            let tvGlobalFallbackUsed = false;
+            if (mergedAnnual.length === 0 && secQtrList.length === 0 && !secLatestTtm && !(eodhdBundle && eodhdBundle.quarterly.length > 0)) {
+              const tvGlobal = await withTimeout(fetchTradingViewGlobalFundamentals(rawTicker || yahooTargetSym), 4000, null);
+              if (tvGlobal && tvGlobal.annual.length > 0) {
+                mergedAnnual.push(...tvGlobal.annual);
+                secLatestBs = tvGlobal.latestBalanceSheet;
+                secLatestTtm = tvGlobal.latestTtm;
+                tvGlobalFallbackUsed = true;
+              }
+            }
+
+            const extraQtrList = secQtrList.length > 0 ? secQtrList : (eodhdBundle?.quarterly || []);
+
+            if (mergedAnnual.length > 0 || extraQtrList.length > 0 || secLatestTtm != null) {
               yfAnnual = mergedAnnual;
               const qtrMerged: any[] = Array.isArray(qtr) ? qtr.map((r: any) => ({ ...r })) : [];
               const latestYahooQtrMs = qtrMerged
@@ -5934,11 +5981,11 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
                   return Number.isFinite(t) ? Math.max(mx, t) : mx;
                 }, 0);
 
-              // Merge full SEC standalone quarters (Income Statement + Cash Flow + Balance Sheet)
+              // Merge full SEC/EODHD standalone quarters (Income Statement + Cash Flow + Balance Sheet)
               // into Yahoo quarterly records: backfill missing fields on overlapping quarters, and
               // add any newer (e.g. freshly filed 10-Q) or older quarters so Quarterly & Rolling TTM
               // never show blank "—" for the latest quarter!
-              for (const sRec of secQtrList) {
+              for (const sRec of extraQtrList) {
                 const sMs = toEpochMs(sRec.date);
                 if (!Number.isFinite(sMs)) continue;
                 const match = qtrMerged.find((yRec: any) => {
@@ -5969,7 +6016,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
                 }
               }
 
-              // Fallback: if latest SEC Balance Sheet wasn't already covered by secQtrList, backfill it
+              // Fallback: if latest SEC/backup Balance Sheet wasn't already covered by extraQtrList, backfill it
               if (secLatestBs?.date && secLatestBs.totalAssets != null) {
                 const secMs = toEpochMs(secLatestBs.date);
                 const hasMatch = qtrMerged.some((r: any) => {
@@ -5994,7 +6041,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
                   trlMerged.push({ ...secLatestTtm, _fromSec: true });
                   secTtmUpgraded = true;
                 } else if (latestYahooTtmRec && Math.abs(secTtmMs - latestYahooTtmMs) <= 20 * 86400_000) {
-                  // Same TTM period: backfill any missing cash flow / capex / fcf fields from SEC EDGAR
+                  // Same TTM period: backfill any missing cash flow / capex / fcf fields from SEC/backup
                   for (const [k, v] of Object.entries(secLatestTtm)) {
                     if (k !== 'date' && (latestYahooTtmRec[k] === undefined || latestYahooTtmRec[k] === null) && v !== null && v !== undefined) {
                       latestYahooTtmRec[k] = v;
@@ -6004,7 +6051,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
               }
               yfQuarterly = qtrMerged;
               yfTrailing = trlMerged;
-              if (yahooAnnList.length > 0 || secAnnList.length > 0) {
+              if (yahooAnnList.length > 0 || secAnnList.length > 0 || (eodhdBundle && eodhdBundle.annual.length > 0) || tvGlobalFallbackUsed) {
                 yahooTsCache.set(yahooTargetSym, {
                   annual: yfAnnual,
                   quarterly: yfQuarterly,
@@ -6013,7 +6060,8 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
                   secLatestTtm,
                   secBsUpgraded,
                   secTtmUpgraded,
-                  ts: yahooAnnList.length > 0 ? Date.now() : Date.now() - 10 * 60 * 1000,
+                  // Full TTL for Yahoo/EODHD multi-year; short 5-min TTL for emergency backup-only so Yahoo recovers promptly
+                  ts: (yahooAnnList.length > 0 || (eodhdBundle && eodhdBundle.annual.length >= 4)) ? Date.now() : Date.now() - 10 * 60 * 1000,
                 });
               }
             }
