@@ -5910,6 +5910,16 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
                       match[k] = v;
                     }
                   }
+                  // Keep GAAP Operating Income / EBITDA consistent with SEC TTM when Yahoo strips out GAAP impairments (>15% divergence)
+                  if (
+                    typeof sRec.operatingIncome === 'number' &&
+                    typeof match.operatingIncome === 'number' &&
+                    Math.abs(match.operatingIncome - sRec.operatingIncome) /
+                      Math.max(Math.abs(sRec.operatingIncome), Math.abs(match.operatingIncome), 1) > 0.15
+                  ) {
+                    match.operatingIncome = sRec.operatingIncome;
+                    if (typeof sRec.EBITDA === 'number') match.EBITDA = sRec.EBITDA;
+                  }
                 } else {
                   qtrMerged.push({ ...sRec, _fromSec: true });
                   if (sMs > latestYahooQtrMs + 20 * 86400_000) {
@@ -6361,12 +6371,24 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
         }
       }
 
+      const fy0EpsPre = typeof fy0?.earningsEstimate?.avg === 'number' && Number.isFinite(fy0.earningsEstimate.avg) && fy0.earningsEstimate.avg > 0
+        ? fy0.earningsEstimate.avg / penceDivisor
+        : null;
+      const liveForwardPePre = (fy0EpsPre != null && currentPrice > 0 ? currentPrice / fy0EpsPre : null)
+        ?? (typeof yfSD0?.forwardPE === 'number' && yfSD0.forwardPE > 0 ? yfSD0.forwardPE : null)
+        ?? (typeof yfKS0?.forwardPE === 'number' && yfKS0.forwardPE > 0 ? yfKS0.forwardPE : null)
+        ?? fwdPeVal;
+      const livePegPre = (typeof yfKS0?.pegRatio === 'number' && yfKS0.pegRatio > 0 ? yfKS0.pegRatio : null) ?? pegVal;
+
       const yahooBundle = buildStatementsFromYahoo(yfAnnual, yfQuarterly, yfTrailing, {
         currentPrice: parseFloat(Number(currentPrice).toFixed(2)),
         marketCap: Math.round(mCap),
         employees: tv?.employees ?? null,
         finToTradeFx,
         trailingEps: epsTrailing,
+        forwardPe: liveForwardPePre,
+        pegRatio: livePegPre,
+        dividendYield: divYield,
         historicalPrices,
         stockAnalysisRatios: saHistRatios,
       });

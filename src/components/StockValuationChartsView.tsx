@@ -486,7 +486,7 @@ function evaluateContinuousMetricAtPoint(
   const evalFromSingleSnap = (snap: DatedSnapshot): number | null => {
     const anchorVal = snap.values[spec.key];
     if (typeof anchorVal !== 'number' || !Number.isFinite(anchorVal)) return null;
-    if ((spec.kind === 'multiple' || spec.kind === 'percent') && anchorVal <= 0) return null;
+    if ((spec.kind === 'multiple' || spec.kind === 'currency') && anchorVal <= 0) return null;
     const priceRatio = price / snap.anchorPrice;
     if (!Number.isFinite(priceRatio) || priceRatio <= 0) return null;
 
@@ -521,7 +521,7 @@ function evaluateContinuousMetricAtPoint(
   for (const snap of datedSnapshots) {
     const v = snap.values[spec.key];
     if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    if ((spec.kind === 'multiple' || spec.kind === 'percent') && v <= 0) continue;
+    if ((spec.kind === 'multiple' || spec.kind === 'currency') && v <= 0) continue;
     if (snap.ts <= ts) {
       prevSnap = snap;
     } else {
@@ -610,7 +610,7 @@ function evaluateContinuousMetricAtPoint(
     const mpsB = vB * nextSnap.anchorPrice;
     const mpsAtT = mpsA + w * (mpsB - mpsA);
     const val = mpsAtT / price;
-    return Number.isFinite(val) && val > 0 ? val : null;
+    return Number.isFinite(val) ? val : null;
   }
 
   // Price-based multiple (P/E, P/S, P/FCF, P/B, P/OCF, PEG): ratio = price / fundamentalPerShare
@@ -1347,23 +1347,13 @@ export default function StockValuationChartsView({
     const getLiveTtmValues = (): { period: string; values: Record<string, number | null> } => {
       const periods = annTable?.periods || [];
       const preferred = periods.includes('TTM') ? 'TTM' : periods[0];
+      // Strictly read ONLY the live TTM (or latest) column — NEVER silently backfill a missing
+      // TTM metric (e.g. null PEG or negative-earnings P/E) from 1-10 year old fiscal years!
       const base = preferred && annTable ? extractSnapshotValues(annTable, preferred) : {};
-      for (const p of periods) {
-        if (p === preferred || !annTable) continue;
-        for (const r of annTable.rows || []) {
-          if (!r.key) continue;
-          const v = r.values?.[p];
-          if (typeof v === 'number' && Number.isFinite(v)) {
-            if (base[r.key] == null) base[r.key] = v;
-            if (r.key === 'forward_pe' && base['pe_forward'] == null) base['pe_forward'] = v;
-            if (r.key === 'mcap' && base['market_cap'] == null) base['market_cap'] = v;
-          }
-        }
-      }
       return { period: preferred || 'TTM', values: base };
     };
 
-    const buildDatedSnapshots = (pts: PricePoint[]): DatedSnapshot[] => {
+    const buildDatedSnapshots = (pts: PricePoint[], fallbackPts?: PricePoint[] | null): DatedSnapshot[] => {
       const snaps: DatedSnapshot[] = [];
       const seenTs: number[] = [];
       const addTableSnapshots = (tbl: FinancialStatementTable | null | undefined) => {
@@ -1373,7 +1363,9 @@ export default function StockValuationChartsView({
           const ts = parsePeriodEndTimestamp(tbl.periodEndDates[p]);
           if (!ts) continue;
           if (seenTs.some(prevTs => Math.abs(prevTs - ts) < 25 * 86400)) continue;
-          const anchorPrice = findNearestPrice(pts, ts, 21);
+          const anchorPrice =
+            findNearestPrice(pts, ts, 21) ??
+            (fallbackPts && fallbackPts.length >= 2 ? findNearestPrice(fallbackPts, ts, 21) : null);
           if (!anchorPrice || anchorPrice <= 0) continue;
           seenTs.push(ts);
           snaps.push({
@@ -1420,7 +1412,7 @@ export default function StockValuationChartsView({
       if (!Number.isFinite(lastPoint.price) || lastPoint.price <= 0) return [];
 
       const liveTtm = getLiveTtmValues();
-      const datedSnapshots = isContinuousRange ? buildDatedSnapshots(pricePoints) : [];
+      const datedSnapshots = isContinuousRange ? buildDatedSnapshots(pricePoints, weeklyMaxPrices) : [];
 
       const liveSnapshot: DatedSnapshot = {
         period: liveTtm.period,
@@ -1594,6 +1586,7 @@ export default function StockValuationChartsView({
     isContinuousRange,
     isWeeklyRange,
     pricePoints,
+    weeklyMaxPrices,
     isQuarterly,
   ]);
 

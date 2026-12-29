@@ -143,6 +143,9 @@ export function buildStatementsFromYahoo(
     employees?: number | null;
     finToTradeFx?: number;
     trailingEps?: number | null;
+    forwardPe?: number | null;
+    pegRatio?: number | null;
+    dividendYield?: number | null;
     historicalPrices?: Array<{ dateMs: number; close: number }>;
     stockAnalysisRatios?: {
       annual?: Record<string, Record<string, number | null>>;
@@ -735,6 +738,9 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const sa = saVal(p, 'peForward');
+        if (isLivePeriod(p) && typeof marketCtx.forwardPe === 'number' && Number.isFinite(marketCtx.forwardPe) && marketCtx.forwardPe > 0) {
+          return [p, parseFloat(marketCtx.forwardPe.toFixed(2))];
+        }
         return [p, sa !== null && sa > 0 ? parseFloat(sa.toFixed(2)) : null];
       })),
     };
@@ -810,6 +816,9 @@ export function buildStatementsFromYahoo(
       format: 'number',
       values: Object.fromEntries(periods.map(p => {
         const sa = saVal(p, 'pegRatio');
+        if (isLivePeriod(p) && typeof marketCtx.pegRatio === 'number' && Number.isFinite(marketCtx.pegRatio) && marketCtx.pegRatio > 0) {
+          return [p, parseFloat(marketCtx.pegRatio.toFixed(2))];
+        }
         return [p, sa !== null && sa > 0 ? parseFloat(sa.toFixed(2)) : null];
       })),
     };
@@ -1010,9 +1019,9 @@ export function buildStatementsFromYahoo(
       format: 'percent',
       values: Object.fromEntries(periods.map(p => {
         const sa = saPct(p, 'earningsyield', 2);
-        if (sa !== null) return [p, sa];
         const pe = peRow.values[p];
-        return [p, pe !== null && pe > 0 ? parseFloat(((1 / pe) * 100).toFixed(2)) : null];
+        const live = pe !== null && pe > 0 ? parseFloat(((1 / pe) * 100).toFixed(2)) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -1022,10 +1031,10 @@ export function buildStatementsFromYahoo(
       format: 'percent',
       values: Object.fromEntries(periods.map((p, idx) => {
         const sa = saPct(p, 'fcfyield', 2);
-        if (sa !== null) return [p, sa];
         const fcf = getAnnualizedFlow(idx, calcFcf);
         const mc = mCapByPeriod[p];
-        return [p, fcf !== null && mc !== null && mc > 0 ? parseFloat(((fcf / mc) * 100).toFixed(2)) : null];
+        const live = fcf !== null && mc !== null && mc > 0 ? parseFloat(((fcf / mc) * 100).toFixed(2)) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
       })),
     };
 
@@ -1033,7 +1042,16 @@ export function buildStatementsFromYahoo(
       name: 'Dividend Yield',
       key: 'dividend_yield',
       format: 'percent',
-      values: Object.fromEntries(periods.map(p => [p, saPct(p, 'dividendyield', 2)])),
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saPct(p, 'dividendyield', 2);
+        if (isLivePeriod(p) && typeof marketCtx.dividendYield === 'number' && Number.isFinite(marketCtx.dividendYield) && marketCtx.dividendYield >= 0) {
+          return [p, parseFloat(marketCtx.dividendYield.toFixed(2))];
+        }
+        const divPaid = getAnnualizedFlow(idx, r => num(r, 'cashDividendsPaid', 'commonStockDividendPaid'));
+        const mc = mCapByPeriod[p];
+        const live = divPaid !== null && mc !== null && mc > 0 ? parseFloat(((Math.abs(divPaid) / mc) * 100).toFixed(2)) : null;
+        return [p, preferLiveOrSa(p, live, sa)];
+      })),
     };
 
     const payoutRow: FinancialStatementRow = {
@@ -1047,7 +1065,13 @@ export function buildStatementsFromYahoo(
       name: 'Buyback Yield',
       key: 'buyback_yield',
       format: 'percent',
-      values: Object.fromEntries(periods.map(p => [p, saPct(p, 'buybackyield', 2)])),
+      values: Object.fromEntries(periods.map((p, idx) => {
+        const sa = saPct(p, 'buybackyield', 2);
+        const buybacks = getAnnualizedFlow(idx, r => num(r, 'repurchaseOfCapitalStock', 'commonStockPayments'));
+        const mc = mCapByPeriod[p];
+        const live = buybacks !== null && mc !== null && mc > 0 ? parseFloat(((Math.abs(buybacks) / mc) * 100).toFixed(2)) : null;
+        return [p, sa !== null ? sa : live];
+      })),
     };
 
     const hasAnyValue = (row: FinancialStatementRow) =>
