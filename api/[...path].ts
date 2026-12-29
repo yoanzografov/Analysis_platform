@@ -6,6 +6,7 @@ import handleEarnings from './earnings.js';
 import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildFinancialRatios, getCompanySegments } from '../src/utils/financialStatementsBuilder.js';
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 import { fetchSecAnnualRecords, fetchSecStatements } from '../src/utils/secEdgarParser.js';
+import { fetchBackupChartHistory, fetchBackupLatestQuote } from '../src/utils/backupMarketData.js';
 import { verifyTtmIntegrity } from '../src/utils/ttmVerifier.js';
 import { handleStocksHubRequest } from '../src/utils/stocksHubServer.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
@@ -5393,6 +5394,13 @@ ${JSON.stringify(verifiedData)}
           }
         } catch {}
       }
+
+      // Tier 3-5: Verified free/freemium backup cascade (CNBC Harmony -> NASDAQ Official -> Twelve Data)
+      const backupChart = await fetchBackupChartHistory(yahooSym, range).catch(() => null);
+      if (backupChart && backupChart.timestamps.length >= 2) {
+        return backupChart;
+      }
+
       return null;
     };
 
@@ -5770,6 +5778,16 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
             if (chartData?.events?.dividends) {
               chartEventsDividends = chartData.events.dividends;
             }
+            // Backup 10Y+ weekly prices via CNBC/NASDAQ/TwelveData if Yahoo Chart failed/throttled
+            if (histPricesRaw.length < 10) {
+              const backupHist = await fetchBackupChartHistory(yahooTargetSym, 'max').catch(() => null);
+              if (backupHist && backupHist.timestamps.length >= 10) {
+                histPricesRaw = backupHist.timestamps.map((ts, idx) => ({
+                  dateMs: ts * 1000,
+                  close: backupHist.prices[idx],
+                }));
+              }
+            }
           } catch {}
         })(),
         (async () => {
@@ -5842,14 +5860,37 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
           }
           try {
             const isUsStock = !parsed.isEuropean && !parsed.isBulgarian && !yahooTargetSym.includes('.');
-            const tsPromise = Promise.all([
-              yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2016-01-01', type: 'annual', module: 'all' }, { validateResult: false }).catch(() => []),
-              yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'quarterly', module: 'all' }, { validateResult: false }).catch(() => []),
-              yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'trailing', module: 'all' }, { validateResult: false }).catch(() => []),
-              isUsStock ? fetchSecStatements(yahooTargetSym).catch(() => ({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null })) : Promise.resolve({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null })
+            const withTimeout = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
+              Promise.race([
+                p.catch(() => fallback),
+                new Promise<T>(resolve => setTimeout(() => resolve(fallback), ms)),
+              ]);
+
+            // Isolate timeouts per provider so a slow/blocked Yahoo NEVER cancels official SEC EDGAR!
+            const [ann, qtr, trl, secBundle] = await Promise.all([
+              withTimeout(
+                yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2016-01-01', type: 'annual', module: 'all' }, { validateResult: false }),
+                4200,
+                [] as any[]
+              ),
+              withTimeout(
+                yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'quarterly', module: 'all' }, { validateResult: false }),
+                4200,
+                [] as any[]
+              ),
+              withTimeout(
+                yahooFinance.fundamentalsTimeSeries(yahooTargetSym, { period1: '2023-01-01', type: 'trailing', module: 'all' }, { validateResult: false }),
+                4200,
+                [] as any[]
+              ),
+              isUsStock
+                ? withTimeout(
+                    fetchSecStatements(yahooTargetSym),
+                    5500,
+                    { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }
+                  )
+                : Promise.resolve({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }),
             ]);
-            const timeoutPromise = new Promise<[any[], any[], any[], { annual: any[]; quarterly: any[]; latestBalanceSheet: any; latestTtm: any }]>((resolve) => setTimeout(() => resolve([[], [], [], { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }]), 5000));
-            const [ann, qtr, trl, secBundle] = await Promise.race([tsPromise, timeoutPromise]);
             const yahooAnnList = Array.isArray(ann) ? ann : [];
             const secAnnList = Array.isArray(secBundle?.annual) ? secBundle.annual : [];
             const secQtrList = Array.isArray(secBundle?.quarterly) ? secBundle.quarterly : [];
@@ -5883,7 +5924,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
               }
             }
 
-            if (mergedAnnual.length > 0) {
+            if (mergedAnnual.length > 0 || secQtrList.length > 0 || secLatestTtm != null) {
               yfAnnual = mergedAnnual;
               const qtrMerged: any[] = Array.isArray(qtr) ? qtr.map((r: any) => ({ ...r })) : [];
               const latestYahooQtrMs = qtrMerged
@@ -5963,7 +6004,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
               }
               yfQuarterly = qtrMerged;
               yfTrailing = trlMerged;
-              if (yahooAnnList.length > 0) {
+              if (yahooAnnList.length > 0 || secAnnList.length > 0) {
                 yahooTsCache.set(yahooTargetSym, {
                   annual: yfAnnual,
                   quarterly: yfQuarterly,
@@ -5972,7 +6013,7 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
                   secLatestTtm,
                   secBsUpgraded,
                   secTtmUpgraded,
-                  ts: Date.now(),
+                  ts: yahooAnnList.length > 0 ? Date.now() : Date.now() - 10 * 60 * 1000,
                 });
               }
             }
@@ -5997,6 +6038,14 @@ function parseStockExchangeAndMarket(rawTickerInput: string) {
       let currentPrice = priceConsensus.price > 0
         ? priceConsensus.price
         : (fhMetrics?.['52WeekHigh'] && fhMetrics?.['52WeekLow'] ? (fhMetrics['52WeekHigh'] + fhMetrics['52WeekLow']) / 2 : 0);
+
+      // Emergency CNBC/NASDAQ latest quote backup if Yahoo, TradingView & Finnhub all failed
+      if (!(currentPrice > 0)) {
+        const backupQuote = await fetchBackupLatestQuote(yahooTargetSym).catch(() => null);
+        if (backupQuote && backupQuote.price > 0) {
+          currentPrice = backupQuote.price;
+        }
+      }
 
       let prevClose = (yfQPrev && yfQPrev > 0)
         ? yfQPrev

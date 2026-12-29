@@ -1233,10 +1233,15 @@ export default function StockValuationChartsView({
     return fetch(`/api/chart-history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(fetchRange)}${rawCloseParam}`)
       .then(r => (r.ok ? r.json() : null))
       .then(json => {
-        // Strictly reject synthetic fallback curves — only render live Yahoo Finance history
+        // Strictly reject synthetic fallback curves — accept only verified live/backup market history
+        const isVerifiedChartSource =
+          json?.source === 'yahoo-finance-live' ||
+          json?.source === 'cnbc-backup' ||
+          json?.source === 'nasdaq-backup' ||
+          json?.source === 'twelvedata-backup';
         if (
           json &&
-          json.source === 'yahoo-finance-live' &&
+          isVerifiedChartSource &&
           Array.isArray(json.prices) &&
           Array.isArray(json.timestamps) &&
           json.prices.length >= 2
