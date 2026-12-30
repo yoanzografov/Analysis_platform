@@ -159,13 +159,18 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                       {theme.subtitleBg}
                     </p>
                   </div>
-                  <div className="text-right tabular-nums">
+                  <div className="text-right tabular-nums min-w-0 shrink-0">
                     <div className="text-[10px] uppercase tracking-wider text-ink dark:text-white font-bold">
                       Intrinsic Value
                     </div>
-                    <div className={`text-xl font-mono font-extrabold tabular-nums ${theme.accentText}`}>
+                    <div
+                      title={`${prefix}${fmtNum(res.intrinsicValue, decimals)}`}
+                      className={`text-xl font-mono font-extrabold tabular-nums truncate ${theme.accentText}`}
+                    >
                       {prefix}
-                      {fmtNum(res.intrinsicValue, decimals)}
+                      {Math.abs(v(res.intrinsicValue)) >= 1_000_000
+                        ? fmtCompact(res.intrinsicValue)
+                        : fmtNum(res.intrinsicValue, decimals)}
                     </div>
                   </div>
                 </div>

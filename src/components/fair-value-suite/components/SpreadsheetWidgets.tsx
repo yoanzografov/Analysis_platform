@@ -509,13 +509,27 @@ export const HeroValuationCard: React.FC<{
   const prefix = isCurrency ? '$' : '';
   const diffAbs = fv - mp;
 
+  const fmtHero = (val: Num | undefined) => {
+    if (!isNum(val)) return '—';
+    return Math.abs(val) >= 1_000_000 ? fmtCompact(val) : fmtNum(val, decimals);
+  };
+  const fvStr = `${prefix}${fmtHero(fv)}`;
+  const mpStr = `${prefix}${fmtHero(marketBenchmark)}`;
+  const maxValLen = Math.max(fvStr.length, mpStr.length);
+  const heroNumSize =
+    maxValLen >= 13
+      ? 'text-base sm:text-lg'
+      : maxValLen >= 10
+      ? 'text-lg sm:text-xl'
+      : 'text-xl sm:text-2xl';
+
   return (
-    <div className="bg-gradient-to-br from-card via-card to-indigo-950/10 border border-border rounded-2xl p-4 sm:p-5 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+    <div className="bg-gradient-to-br from-card via-card to-indigo-950/10 border border-border rounded-2xl p-4 sm:p-5 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch overflow-hidden">
       {/* Left 7 Cols: Title + 3 Symmetrical Valuation Cards + Visual Gauge */}
-      <div className="lg:col-span-7 flex flex-col justify-between gap-3.5">
+      <div className="lg:col-span-7 min-w-0 flex flex-col justify-between gap-3.5">
         {/* Clean Header Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-border/60">
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span className="text-xs font-extrabold uppercase tracking-wider text-ink">
               {title}
             </span>
@@ -526,7 +540,7 @@ export const HeroValuationCard: React.FC<{
             )}
           </div>
           <span
-            className={`px-3 py-1 rounded-lg font-extrabold text-xs tracking-widest border ${
+            className={`px-3 py-1 rounded-lg font-extrabold text-xs tracking-widest border shrink-0 ${
               isBuy
                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                 : 'bg-rose-500/15 border-rose-500/40 text-rose-400'
@@ -539,42 +553,46 @@ export const HeroValuationCard: React.FC<{
         {/* 3 Equal, Symmetrical Metric Cards: Fair Value | Current Price | Upside/Downside */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
           {/* Card 1: Fair Value */}
-          <div className="bg-bg/80 border border-emerald-500/30 rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
+          <div className="min-w-0 overflow-hidden bg-bg/80 border border-emerald-500/30 rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 truncate">
                 Справедлива цена
               </span>
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink leading-tight tracking-tight">
-              {prefix}
-              {fmtNum(fv, decimals)}
+            <div
+              title={`${prefix}${fmtNum(fv, decimals)}`}
+              className={`${heroNumSize} font-mono font-extrabold tabular-nums text-ink leading-tight tracking-tight truncate`}
+            >
+              {fvStr}
             </div>
-            <div className="text-xs font-medium text-ink-faint">
+            <div className="text-xs font-medium text-ink-faint truncate">
               Fair Value (Претеглена)
             </div>
           </div>
 
           {/* Card 2: Current / Market Price */}
-          <div className="bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
+          <div className="min-w-0 overflow-hidden bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink dark:text-white">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink dark:text-white truncate">
                 {marketBenchmarkLabel}
               </span>
               <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink leading-tight tracking-tight">
-              {prefix}
-              {fmtNum(marketBenchmark, decimals)}
+            <div
+              title={`${prefix}${fmtNum(marketBenchmark, decimals)}`}
+              className={`${heroNumSize} font-mono font-extrabold tabular-nums text-ink leading-tight tracking-tight truncate`}
+            >
+              {mpStr}
             </div>
-            <div className="text-xs font-medium text-ink-faint">
+            <div className="text-xs font-medium text-ink-faint truncate">
               Текуща цена на оценка
             </div>
           </div>
 
           {/* Card 3: Difference % & Verdict */}
           <div
-            className={`rounded-xl p-3.5 border flex flex-col justify-between gap-1.5 ${
+            className={`min-w-0 overflow-hidden rounded-xl p-3.5 border flex flex-col justify-between gap-1.5 ${
               isBuy
                 ? 'bg-emerald-500/10 border-emerald-500/35'
                 : 'bg-rose-500/10 border-rose-500/35'
@@ -582,7 +600,7 @@ export const HeroValuationCard: React.FC<{
           >
             <div className="flex items-center justify-between gap-1">
               <span
-                className={`text-[11px] font-extrabold uppercase tracking-wider ${
+                className={`text-[11px] font-extrabold uppercase tracking-wider truncate ${
                   isBuy ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
@@ -595,31 +613,34 @@ export const HeroValuationCard: React.FC<{
               )}
             </div>
             <div
-              className={`text-xl sm:text-2xl font-mono font-extrabold tabular-nums leading-tight tracking-tight ${
+              className={`${heroNumSize} font-mono font-extrabold tabular-nums leading-tight tracking-tight truncate ${
                 isBuy ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
               {diffPct >= 0 ? `+${diffPct.toFixed(2)}%` : `${diffPct.toFixed(2)}%`}
             </div>
-            <div className="text-xs font-bold text-ink-muted">
+            <div
+              title={`${diffAbs >= 0 ? '+' : '-'}${prefix}${fmtNum(Math.abs(diffAbs), decimals)}`}
+              className="text-xs font-bold text-ink-muted truncate"
+            >
               Разлика:{' '}
               <span className={isBuy ? 'text-emerald-400' : 'text-rose-400'}>
                 {diffAbs >= 0 ? '+' : '-'}
                 {prefix}
-                {fmtNum(Math.abs(diffAbs), decimals)}
+                {fmtHero(Math.abs(diffAbs))}
               </span>
             </div>
           </div>
         </div>
 
         {/* Visual Gauge Bar */}
-        <div className="bg-bg/80 border border-border/80 rounded-xl p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between text-[11px] text-ink-faint">
+        <div className="bg-bg/80 border border-border/80 rounded-xl p-3.5 space-y-2.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-ink-faint">
             <span className="font-semibold">Диапазон на справедливата стойност по 3-те сценария</span>
-            <span className="font-bold tabular-nums text-ink-muted">
+            <span className="font-bold font-mono tabular-nums text-ink-muted">
               Worst: {prefix}
-              {fmtNum(wstIv, decimals)} → Opt: {prefix}
-              {fmtNum(optIv, decimals)}
+              {fmtHero(wstIv)} → Opt: {prefix}
+              {fmtHero(optIv)}
             </span>
           </div>
 
@@ -646,30 +667,34 @@ export const HeroValuationCard: React.FC<{
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 text-emerald-400 font-bold">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />
-                Fair Value: {prefix}
-                {fmtNum(fv, decimals)}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                title={`Fair Value: ${prefix}${fmtNum(fv, decimals)}`}
+                className="inline-flex items-center gap-1.5 text-emerald-400 font-bold"
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block shrink-0" />
+                Fair Value: {fvStr}
               </span>
               {mp > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-rose-400 font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
-                  Пазар: {prefix}
-                  {fmtNum(mp, decimals)}
+                <span
+                  title={`${marketBenchmarkLabel}: ${prefix}${fmtNum(mp, decimals)}`}
+                  className="inline-flex items-center gap-1.5 text-rose-400 font-bold"
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block shrink-0" />
+                  Пазар: {mpStr}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-3 text-ink-faint">
-              <span>
-                Worst: <strong className="text-rose-400">{prefix}{fmtNum(wstIv, decimals)}</strong>
+            <div className="flex flex-wrap items-center gap-3 text-ink-faint">
+              <span title={`${prefix}${fmtNum(wstIv, decimals)}`}>
+                Worst: <strong className="text-rose-400">{prefix}{fmtHero(wstIv)}</strong>
               </span>
-              <span>
-                Avg: <strong className="text-emerald-400">{prefix}{fmtNum(avgIv, decimals)}</strong>
+              <span title={`${prefix}${fmtNum(avgIv, decimals)}`}>
+                Avg: <strong className="text-emerald-400">{prefix}{fmtHero(avgIv)}</strong>
               </span>
-              <span>
-                Opt: <strong className="text-blue-400">{prefix}{fmtNum(optIv, decimals)}</strong>
+              <span title={`${prefix}${fmtNum(optIv, decimals)}`}>
+                Opt: <strong className="text-blue-400">{prefix}{fmtHero(optIv)}</strong>
               </span>
             </div>
           </div>
@@ -677,14 +702,14 @@ export const HeroValuationCard: React.FC<{
       </div>
 
       {/* Right 5 Cols: Interactive Scenario Weights Table */}
-      <div className="lg:col-span-5 bg-bg/70 border border-border rounded-xl p-3.5">
-        <div className="flex items-center justify-between border-b border-border/70 pb-2 mb-2.5">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-ink dark:text-white flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-indigo-400" />
+      <div className="lg:col-span-5 min-w-0 overflow-hidden bg-bg/70 border border-border rounded-xl p-3.5">
+        <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2 mb-2.5">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-ink dark:text-white flex items-center gap-1.5 truncate">
+            <Layers className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
             Тегла на сценариите
           </span>
           <span
-            className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md border ${
+            className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md border shrink-0 ${
               Math.abs(table.totalWeight - 1) > 0.001
                 ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
                 : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
@@ -705,16 +730,16 @@ export const HeroValuationCard: React.FC<{
             return (
               <div
                 key={r.key}
-                className="grid grid-cols-12 items-center gap-2 text-xs bg-card border border-border/70 rounded-xl px-2.5 py-1.5"
+                className="flex items-center gap-2 text-xs bg-card border border-border/70 rounded-xl px-2.5 py-1.5 min-w-0"
               >
-                <div className="col-span-4 flex items-center gap-1.5">
+                <div className="w-[84px] shrink-0 flex items-center">
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${badgeColor}`}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${badgeColor}`}
                   >
                     {r.label}
                   </span>
                 </div>
-                <div className="col-span-4">
+                <div className="w-[82px] shrink-0">
                   {onWeightChange ? (
                     <YellowPercentInput
                       value={r.weight}
@@ -727,14 +752,20 @@ export const HeroValuationCard: React.FC<{
                     </span>
                   )}
                 </div>
-                <div className="col-span-4 text-right tabular-nums">
-                  <div className="font-mono font-extrabold text-ink">
+                <div className="flex-1 min-w-0 text-right tabular-nums">
+                  <div
+                    title={`${prefix}${fmtNum(r.intrinsicValue, decimals)}`}
+                    className="font-mono font-extrabold text-ink truncate"
+                  >
                     {prefix}
-                    {fmtNum(r.intrinsicValue, decimals)}
+                    {fmtHero(r.intrinsicValue)}
                   </div>
-                  <div className="text-[10px] text-ink-faint">
+                  <div
+                    title={`Принос: ${prefix}${fmtNum(r.weightedValue, decimals)}`}
+                    className="text-[10px] font-mono text-ink-faint truncate"
+                  >
                     Принос: {prefix}
-                    {fmtNum(r.weightedValue, decimals)}
+                    {fmtHero(r.weightedValue)}
                   </div>
                 </div>
               </div>
