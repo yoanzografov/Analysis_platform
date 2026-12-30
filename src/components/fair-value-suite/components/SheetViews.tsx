@@ -1111,6 +1111,18 @@ export const EvEbitdaView: React.FC<{
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
   const res = computeEvEbitda(state);
+  const missingMultipleScenarios = (
+    [
+      ['optimistic', 'Optimistic'],
+      ['average', 'Average'],
+      ['worst', 'Worst'],
+    ] as const
+  )
+    .filter(([k]) => {
+      const m = state.scenarios[k]?.terminalParam;
+      return m === null || m === undefined || m <= 0;
+    })
+    .map(([, label]) => label);
 
   return (
     <div className="space-y-5">
@@ -1131,6 +1143,18 @@ export const EvEbitdaView: React.FC<{
         onDateChange={(dataDate) => onChange({ ...state, dataDate })}
         onResetSheet={onReset}
       />
+
+      {missingMultipleScenarios.length > 0 && (
+        <div className="flex items-start sm:items-center gap-3 px-4 py-3 rounded-2xl bg-rose-500/12 border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-bold shadow-xs">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 animate-pulse" />
+          <div className="flex-1">
+            <span>
+              Сигнал: Полето <strong>„EBITDA Multiple (EV/EBITDA)“</strong> не е попълнено в{' '}
+              <strong>{missingMultipleScenarios.join(', ')}</strong>. Въведете стойност по-голяма от 0 (напр. 12x – 25x), иначе оценката е непълна!
+            </span>
+          </div>
+        </div>
+      )}
 
       <HeroValuationCard
         title="Справедлива Цена на Акция (EV/EBITDA Fair Value)"

@@ -320,58 +320,82 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 </div>
 
                 {/* 4. Terminal Parameter */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-ink dark:text-white flex items-center">
-                      {terminalLabel}
-                      <InfoBadge
-                        title={terminalLabel}
-                        textBg={terminalComment}
-                      />
-                    </span>
-                    {terminalIsPercent ? (
-                      <YellowPercentInput
-                        value={inp.terminalParam}
-                        onChange={(terminalParam) => update({ terminalParam })}
-                        className="w-24"
-                      />
-                    ) : (
-                      <YellowNumberInput
-                        value={inp.terminalParam}
-                        onChange={(terminalParam) => update({ terminalParam })}
-                        suffix="x"
-                        className="w-24"
-                      />
-                    )}
-                  </div>
-                  {terminalIsPercent ? (
-                    <input
-                      type="range"
-                      min={0}
-                      max={8}
-                      step={0.25}
-                      value={Number((v(inp.terminalParam) * 100).toFixed(2))}
-                      onChange={(e) =>
-                        update({
-                          terminalParam: parseFloat(e.target.value) / 100,
-                        })
-                      }
-                      className={`w-full h-1.5 bg-card-hover rounded-lg cursor-pointer ${theme.sliderAccent}`}
-                    />
-                  ) : (
-                    <input
-                      type="range"
-                      min={1}
-                      max={50}
-                      step={0.5}
-                      value={v(inp.terminalParam)}
-                      onChange={(e) =>
-                        update({ terminalParam: parseFloat(e.target.value) })
-                      }
-                      className={`w-full h-1.5 bg-card-hover rounded-lg cursor-pointer ${theme.sliderAccent}`}
-                    />
-                  )}
-                </div>
+                {(() => {
+                  const isMissingEvEbitdaMultiple =
+                    sheetId === 'evEbitda' &&
+                    !terminalIsPercent &&
+                    (inp.terminalParam === null ||
+                      inp.terminalParam === undefined ||
+                      inp.terminalParam <= 0);
+                  return (
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-bold text-ink dark:text-white flex items-center gap-1 flex-wrap">
+                          <span>{terminalLabel}</span>
+                          <InfoBadge
+                            title={terminalLabel}
+                            textBg={terminalComment}
+                          />
+                          {isMissingEvEbitdaMultiple && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500/15 text-rose-500 dark:text-rose-400 border border-rose-500/40 animate-pulse">
+                              ⚠️ Попълни
+                            </span>
+                          )}
+                        </span>
+                        {terminalIsPercent ? (
+                          <YellowPercentInput
+                            value={inp.terminalParam}
+                            onChange={(terminalParam) => update({ terminalParam })}
+                            className="w-24 shrink-0"
+                          />
+                        ) : (
+                          <YellowNumberInput
+                            value={inp.terminalParam}
+                            onChange={(terminalParam) => update({ terminalParam })}
+                            suffix="x"
+                            className={`w-24 shrink-0 ${
+                              isMissingEvEbitdaMultiple
+                                ? 'border-rose-500! ring-2 ring-rose-500/35 bg-rose-50/80! dark:bg-rose-500/15!'
+                                : ''
+                            }`}
+                          />
+                        )}
+                      </div>
+                      {terminalIsPercent ? (
+                        <input
+                          type="range"
+                          min={0}
+                          max={8}
+                          step={0.25}
+                          value={Number((v(inp.terminalParam) * 100).toFixed(2))}
+                          onChange={(e) =>
+                            update({
+                              terminalParam: parseFloat(e.target.value) / 100,
+                            })
+                          }
+                          className={`w-full h-1.5 bg-card-hover rounded-lg cursor-pointer ${theme.sliderAccent}`}
+                        />
+                      ) : (
+                        <input
+                          type="range"
+                          min={1}
+                          max={50}
+                          step={0.5}
+                          value={v(inp.terminalParam)}
+                          onChange={(e) =>
+                            update({ terminalParam: parseFloat(e.target.value) })
+                          }
+                          className={`w-full h-1.5 bg-card-hover rounded-lg cursor-pointer ${theme.sliderAccent}`}
+                        />
+                      )}
+                      {isMissingEvEbitdaMultiple && (
+                        <div className="mt-2 p-2 rounded-xl bg-rose-500/12 border border-rose-500/40 text-rose-600 dark:text-rose-400 text-[11px] font-bold leading-snug">
+                          ⚠️ Сигнал: Полето „{terminalLabel}“ не е попълнено! Въведете стойност (напр. 12x – 25x), за да се изчисли терминалната стойност.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* 5. Margin of Safety */}
                 <div>

@@ -1226,11 +1226,22 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
+                const hasEvEbitdaMissingMultiple =
+                  t.id === 'evEbitda' &&
+                  (['optimistic', 'average', 'worst'] as const).some((k) => {
+                    const m = state.evEbitda.scenarios[k]?.terminalParam;
+                    return m === null || m === undefined || m <= 0;
+                  });
                 return (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
+                    title={
+                      hasEvEbitdaMissingMultiple
+                        ? 'Сигнал: Полето EBITDA Multiple (EV/EBITDA) не е попълнено!'
+                        : undefined
+                    }
                     className={`px-3 py-1.5 rounded-xl text-xs uppercase font-sans transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 group ${
                       active
                         ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30 font-extrabold'
@@ -1245,6 +1256,12 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       }`}
                     />
                     <span className="whitespace-nowrap">{t.shortTitle}</span>
+                    {hasEvEbitdaMissingMultiple && (
+                      <span
+                        className="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-rose-500/30 animate-pulse shrink-0"
+                        aria-label="Липсва EBITDA Multiple"
+                      />
+                    )}
                   </button>
                 );
               })}
