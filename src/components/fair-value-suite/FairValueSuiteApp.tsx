@@ -95,20 +95,20 @@ const TABS: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   {
-    id: 'checklist',
-    title: 'Stock Check List',
-    shortTitle: 'Stock Check List',
-    subtitle: 'Качествен и фундаментален чеклист преди оценка',
-    iconColor: 'text-cyan-400',
-    icon: CheckSquare,
-  },
-  {
     id: 'overview',
     title: 'Overview & 10Y Price',
     shortTitle: 'Overview',
     subtitle: 'Пазарен профил и 10-годишна графика на цената',
     iconColor: 'text-emerald-400',
     icon: Activity,
+  },
+  {
+    id: 'checklist',
+    title: 'Check List',
+    shortTitle: 'Check List',
+    subtitle: 'Качествен и фундаментален чеклист преди оценка',
+    iconColor: 'text-cyan-400',
+    icon: CheckSquare,
   },
   {
     id: 'dcf10',
