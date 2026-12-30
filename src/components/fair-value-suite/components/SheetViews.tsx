@@ -9,7 +9,6 @@ import {
   RotateCcw,
   Plus,
   Trash2,
-  Activity,
   Award,
   DollarSign,
   PieChart,
@@ -118,10 +117,6 @@ export const OverviewView: React.FC<{
   onLiveTickerLoaded?: (data: LiveTickerData) => void;
 }> = ({ state, onChange, onReset, onLiveTickerLoaded }) => {
   const res = computeOverview(state);
-  const [showOhlcvTable, setShowOhlcvTable] = useState(false);
-  const [page, setPage] = useState(0);
-  const [filter, setFilter] = useState('');
-  const pageSize = 40;
 
   const [lookupStatus, setLookupStatus] = useState<
     'idle' | 'loading' | 'success' | 'error'
@@ -263,12 +258,6 @@ export const OverviewView: React.FC<{
     high52 > low52
       ? Math.min(100, Math.max(0, ((curP - low52) / (high52 - low52)) * 100))
       : 50;
-
-  const filteredBars = filter.trim()
-    ? state.priceHistory.filter((b) => b.date.includes(filter.trim()))
-    : state.priceHistory;
-  const totalPages = Math.max(1, Math.ceil(filteredBars.length / pageSize));
-  const pageBars = filteredBars.slice(page * pageSize, (page + 1) * pageSize);
 
   return (
     <div className="space-y-5">
@@ -765,48 +754,17 @@ export const OverviewView: React.FC<{
         })()}
       </div>
 
-      {/* Interactive Price Chart (1:1 RayVes #stocks GoogleFinanceChart) + ROI Calculator */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left 8 Cols: Interactive Timeframe Price Chart (StockAnalysis / RayVes #stocks 1:1) */}
-        <div className="lg:col-span-8 bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <Activity className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-ink">
-                  Историческо Движение на Цената ({state.symbol})
-                </h3>
-                <p className="text-[11px] text-ink-faint">
-                  Плъзни с мишката върху графиката, за да измериш % доходност между две дати • 10Y средна:{' '}
-                  <strong className="text-emerald-400">${fmtNum(res.averagePrice, 2)}</strong>
-                </p>
-              </div>
-            </div>
-          </div>
-
+      {/* Interactive Price Chart (1:1 RayVes #stocks Overview GoogleFinanceChart) + ROI Calculator */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left 8 Cols: Interactive Timeframe Price Chart (1:1 Stocks Overview) */}
+        <div className="lg:col-span-8 bg-card border border-border rounded-2xl p-2 sm:p-3 shadow-xs flex flex-col justify-between">
           <GoogleFinanceChart
             ticker={state.symbol}
             companyName={state.companyName}
             currentPrice={v(state.currentPrice)}
             currency="USD"
-            initialTimeframe="1Y"
-            height={265}
+            height={235}
           />
-
-          <div className="flex items-center justify-between pt-2 border-t border-border/70 text-xs">
-            <span className="text-ink-faint">
-              Общо {state.priceHistory.length.toLocaleString('en-US')} дневни OHLCV записа в модела
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowOhlcvTable((p) => !p)}
-              className="px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-ink-muted hover:text-ink font-bold cursor-pointer"
-            >
-              {showOhlcvTable ? 'Скрий дневната таблица' : 'Покажи дневните цени (OHLCV)'}
-            </button>
-          </div>
         </div>
 
         {/* Right 4 Cols: ROI Calculator */}
@@ -819,77 +777,6 @@ export const OverviewView: React.FC<{
           />
         </div>
       </div>
-
-      {/* Optional Expandable Daily OHLCV Table */}
-      {showOhlcvTable && (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-          <div className="bg-bg/70 px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-extrabold text-ink">
-              Дневна История на Цените ({filteredBars.length.toLocaleString('en-US')} дни)
-            </span>
-            <div className="flex items-center gap-2 text-xs">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-ink-faint absolute left-2.5 top-2" />
-                <input
-                  type="text"
-                  value={filter}
-                  onChange={(e) => {
-                    setFilter(e.target.value);
-                    setPage(0);
-                  }}
-                  placeholder="Филтър по дата (напр. 2024)..."
-                  className="bg-bg border border-border rounded-xl pl-8 pr-2.5 py-1 text-xs text-ink focus:outline-none focus:border-amber-400"
-                />
-              </div>
-              <button
-                type="button"
-                disabled={page <= 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="px-2.5 py-1 rounded bg-bg hover:bg-card-hover border border-border disabled:opacity-40 text-ink-muted cursor-pointer"
-              >
-                Предишна
-              </button>
-              <span className="text-ink-faint">
-                Стр. {page + 1} / {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page >= totalPages - 1}
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                className="px-2.5 py-1 rounded bg-bg hover:bg-card-hover border border-border disabled:opacity-40 text-ink-muted cursor-pointer"
-              >
-                Следваща
-              </button>
-            </div>
-          </div>
-          <div className="overflow-x-auto max-h-96">
-            <table className="w-full text-xs border-collapse">
-              <thead className="bg-bg text-ink-faint sticky top-0">
-                <tr>
-                  <th className="px-3 py-2 text-left">Date</th>
-                  <th className="px-3 py-2 text-right">Open</th>
-                  <th className="px-3 py-2 text-right">High</th>
-                  <th className="px-3 py-2 text-right">Low</th>
-                  <th className="px-3 py-2 text-right">Close</th>
-                  <th className="px-3 py-2 text-right">Volume</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageBars.map((b, i) => (
-                  <tr key={i} className="border-b border-border/60 hover:bg-card-hover/50">
-                    <td className="px-3 py-1.5 font-mono text-ink-muted">{b.date}</td>
-                    <td className="px-3 py-1.5 text-right text-ink-muted">{fmtNum(b.open, 2)}</td>
-                    <td className="px-3 py-1.5 text-right text-emerald-400">{fmtNum(b.high, 2)}</td>
-                    <td className="px-3 py-1.5 text-right text-rose-400">{fmtNum(b.low, 2)}</td>
-                    <td className="px-3 py-1.5 text-right font-bold text-ink">{fmtNum(b.close, 2)}</td>
-                    <td className="px-3 py-1.5 text-right text-ink-faint">{fmtNum(b.volume, 0)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
