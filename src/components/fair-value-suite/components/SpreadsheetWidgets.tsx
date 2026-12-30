@@ -247,10 +247,10 @@ export const YellowNumberInput: React.FC<YellowNumberInputProps> = ({
   return (
     <div
       title={title || 'Жълто поле за ръчно въвеждане'}
-      className={`inline-flex items-center gap-1 bg-gradient-to-b from-[#fef9c3] to-[#fef08a] hover:from-[#fef08a] hover:to-[#fde047]/80 dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] dark:hover:from-[#facc15]/[0.24] dark:hover:to-[#eab308]/[0.18] border border-[#eab308]/60 dark:border-[#facc15]/45 focus-within:from-[#fef9c3] focus-within:to-[#fde047]/75 dark:focus-within:from-[#facc15]/[0.26] dark:focus-within:to-[#eab308]/[0.20] focus-within:border-[#ca8a04] dark:focus-within:border-[#fde047] focus-within:ring-2 focus-within:ring-[#facc15]/45 dark:focus-within:ring-[#facc15]/30 rounded-xl px-2.5 py-1.5 transition-all shadow-2xs ${className}`}
+      className={`inline-flex items-center gap-1 bg-[#fffbeb] hover:bg-[#fef3c7]/70 dark:bg-[#fbbf24]/[0.09] dark:hover:bg-[#fbbf24]/[0.15] border border-[#f59e0b]/45 border-l-[3px] border-l-[#f59e0b] dark:border-[#fbbf24]/30 dark:border-l-[#fbbf24] hover:border-[#f59e0b]/70 dark:hover:border-[#fbbf24]/55 focus-within:bg-white dark:focus-within:bg-[#fbbf24]/[0.18] focus-within:border-[#f59e0b] dark:focus-within:border-[#fcd34d] focus-within:ring-[3px] focus-within:ring-[#f59e0b]/25 dark:focus-within:ring-[#fbbf24]/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(245,158,11,0.08)] dark:shadow-none ${className}`}
     >
       {prefix && (
-        <span className="text-xs font-bold text-amber-700/80 dark:text-amber-400/80 select-none">
+        <span className="text-xs font-bold text-[#d97706] dark:text-[#fbbf24] select-none">
           {prefix}
         </span>
       )}
@@ -265,7 +265,7 @@ export const YellowNumberInput: React.FC<YellowNumberInputProps> = ({
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         onChange={handleChange}
-        className={`w-full bg-transparent text-xs font-mono font-bold tabular-nums text-amber-950 dark:text-amber-100 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none ${
+        className={`w-full bg-transparent text-xs font-mono font-bold tabular-nums text-slate-900 dark:text-amber-50 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none ${
           align === 'right'
             ? 'text-right'
             : align === 'center'
@@ -274,7 +274,7 @@ export const YellowNumberInput: React.FC<YellowNumberInputProps> = ({
         }`}
       />
       {suffix && (
-        <span className="text-xs font-bold text-amber-700/80 dark:text-amber-400/80 select-none">
+        <span className="text-xs font-bold text-[#d97706] dark:text-[#fbbf24] select-none">
           {suffix}
         </span>
       )}
@@ -325,14 +325,14 @@ export const YellowTextInput: React.FC<YellowTextInputProps> = ({
 }) => (
   <div
     title="Жълто поле за ръчно въвеждане"
-    className={`inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] hover:from-[#fef08a] hover:to-[#fde047]/80 dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] dark:hover:from-[#facc15]/[0.24] dark:hover:to-[#eab308]/[0.18] border border-[#eab308]/60 dark:border-[#facc15]/45 focus-within:from-[#fef9c3] focus-within:to-[#fde047]/75 dark:focus-within:from-[#facc15]/[0.26] dark:focus-within:to-[#eab308]/[0.20] focus-within:border-[#ca8a04] dark:focus-within:border-[#fde047] focus-within:ring-2 focus-within:ring-[#facc15]/45 dark:focus-within:ring-[#facc15]/30 rounded-xl px-2.5 py-1.5 transition-all shadow-2xs ${className}`}
+    className={`inline-flex items-center bg-[#fffbeb] hover:bg-[#fef3c7]/70 dark:bg-[#fbbf24]/[0.09] dark:hover:bg-[#fbbf24]/[0.15] border border-[#f59e0b]/45 border-l-[3px] border-l-[#f59e0b] dark:border-[#fbbf24]/30 dark:border-l-[#fbbf24] hover:border-[#f59e0b]/70 dark:hover:border-[#fbbf24]/55 focus-within:bg-white dark:focus-within:bg-[#fbbf24]/[0.18] focus-within:border-[#f59e0b] dark:focus-within:border-[#fcd34d] focus-within:ring-[3px] focus-within:ring-[#f59e0b]/25 dark:focus-within:ring-[#fbbf24]/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(245,158,11,0.08)] dark:shadow-none ${className}`}
   >
     <input
       type="text"
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className={`w-full bg-transparent text-xs font-bold text-amber-950 dark:text-amber-100 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none ${
+      className={`w-full bg-transparent text-xs font-bold text-slate-900 dark:text-amber-50 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none ${
         align === 'right'
           ? 'text-right'
           : align === 'center'
@@ -396,8 +396,8 @@ export const SheetTopBanner: React.FC<{
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-gradient-to-b from-[#fef9c3] to-[#fef08a] dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] border border-[#eab308]/60 dark:border-[#facc15]/45 text-amber-950 dark:text-[#fef08a]">
-            <span className="w-2 h-2 rounded-full bg-[#eab308] dark:bg-[#facc15] inline-block shadow-2xs" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-[#fffbeb] dark:bg-[#fbbf24]/[0.10] border border-[#f59e0b]/45 border-l-[3px] border-l-[#f59e0b] dark:border-[#fbbf24]/30 dark:border-l-[#fbbf24] text-slate-900 dark:text-amber-50 shadow-[0_1px_2px_rgba(245,158,11,0.08)] dark:shadow-none">
+            <span className="w-2 h-2 rounded-full bg-[#f59e0b] dark:bg-[#fbbf24] inline-block" />
             Полета за попълване
           </span>
           {onResetSheet && (

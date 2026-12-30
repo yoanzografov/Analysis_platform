@@ -284,7 +284,7 @@ export const OverviewView: React.FC<{
                 <div className="flex items-center gap-1.5">
                   <div
                     title="Въведете тикър (напр. META, AAPL, MSFT) и данните ще се заредят автоматично"
-                    className="inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] hover:from-[#fef08a] hover:to-[#fde047]/80 dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] dark:hover:from-[#facc15]/[0.24] dark:hover:to-[#eab308]/[0.18] border border-[#eab308]/60 dark:border-[#facc15]/45 focus-within:from-[#fef9c3] focus-within:to-[#fde047]/75 dark:focus-within:from-[#facc15]/[0.26] dark:focus-within:to-[#eab308]/[0.20] focus-within:border-[#ca8a04] dark:focus-within:border-[#fde047] focus-within:ring-2 focus-within:ring-[#facc15]/45 dark:focus-within:ring-[#facc15]/30 rounded-xl px-2.5 py-1.5 transition-all shadow-2xs w-24"
+                    className="inline-flex items-center bg-[#fffbeb] hover:bg-[#fef3c7]/70 dark:bg-[#fbbf24]/[0.09] dark:hover:bg-[#fbbf24]/[0.15] border border-[#f59e0b]/45 border-l-[3px] border-l-[#f59e0b] dark:border-[#fbbf24]/30 dark:border-l-[#fbbf24] hover:border-[#f59e0b]/70 dark:hover:border-[#fbbf24]/55 focus-within:bg-white dark:focus-within:bg-[#fbbf24]/[0.18] focus-within:border-[#f59e0b] dark:focus-within:border-[#fcd34d] focus-within:ring-[3px] focus-within:ring-[#f59e0b]/25 dark:focus-within:ring-[#fbbf24]/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(245,158,11,0.08)] dark:shadow-none w-24"
                   >
                     <input
                       type="text"
@@ -301,7 +301,7 @@ export const OverviewView: React.FC<{
                           triggerTickerLookup(state.symbol);
                         }
                       }}
-                      className="w-full bg-transparent text-xs font-bold uppercase text-amber-950 dark:text-amber-100 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none"
+                      className="w-full bg-transparent text-xs font-mono font-bold uppercase text-slate-900 dark:text-amber-50 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none"
                     />
                   </div>
                   <button
@@ -2594,7 +2594,7 @@ export const MultipleModelsView: React.FC<{
                   <tr className="bg-indigo-500/[0.08] dark:bg-indigo-500/[0.14]">
                     <td className="py-1.5 px-1.5 whitespace-nowrap border-l-2 border-l-indigo-500">
                       <div className="flex items-center gap-1">
-                        <div className="inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] border border-[#eab308]/60 dark:border-[#facc15]/45 rounded-md px-1 py-0.5 w-[44px]">
+                        <div className="inline-flex items-center bg-[#fffbeb] hover:bg-[#fef3c7]/70 dark:bg-[#fbbf24]/[0.10] dark:hover:bg-[#fbbf24]/[0.16] border border-[#f59e0b]/50 dark:border-[#fbbf24]/35 focus-within:bg-white dark:focus-within:bg-[#fbbf24]/[0.18] focus-within:border-[#f59e0b] dark:focus-within:border-[#fcd34d] rounded-md px-1 py-0.5 w-[44px] transition-all">
                           <input
                             type="text"
                             value={state.targetTicker}
@@ -2611,7 +2611,7 @@ export const MultipleModelsView: React.FC<{
                                 fetchTargetLive();
                               }
                             }}
-                            className="w-full bg-transparent text-[10.5px] font-extrabold uppercase text-amber-950 dark:text-amber-100 focus:outline-none"
+                            className="w-full bg-transparent text-[10.5px] font-mono font-extrabold uppercase text-slate-900 dark:text-amber-50 focus:outline-none"
                           />
                         </div>
                         <button
@@ -2790,7 +2790,7 @@ export const MultipleModelsView: React.FC<{
                       >
                         <td className="py-1.5 px-1.5 whitespace-nowrap">
                           <div className="flex items-center gap-1">
-                            <div className="inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] border border-[#eab308]/60 dark:border-[#facc15]/45 rounded-md px-1 py-0.5 w-[44px]">
+                            <div className="inline-flex items-center bg-[#fffbeb] hover:bg-[#fef3c7]/70 dark:bg-[#fbbf24]/[0.10] dark:hover:bg-[#fbbf24]/[0.16] border border-[#f59e0b]/50 dark:border-[#fbbf24]/35 focus-within:bg-white dark:focus-within:bg-[#fbbf24]/[0.18] focus-within:border-[#f59e0b] dark:focus-within:border-[#fcd34d] rounded-md px-1 py-0.5 w-[44px] transition-all">
                               <input
                                 type="text"
                                 value={p.ticker}
@@ -2806,7 +2806,7 @@ export const MultipleModelsView: React.FC<{
                                     fetchPeerLive(idx, p.ticker);
                                   }
                                 }}
-                                className="w-full bg-transparent text-[10.5px] font-bold uppercase text-amber-950 dark:text-amber-100 focus:outline-none"
+                                className="w-full bg-transparent text-[10.5px] font-mono font-bold uppercase text-slate-900 dark:text-amber-50 focus:outline-none"
                               />
                             </div>
                             <button
