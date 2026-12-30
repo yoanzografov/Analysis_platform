@@ -2692,7 +2692,6 @@ export default function App() {
                 <Scale className={`w-4 h-4 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-blue-400 group-hover:scale-110 transition-transform'}`} />
                 <span className="truncate">Fair Value platform</span>
               </div>
-              <ExternalLink className={`w-3 h-3 shrink-0 transition-colors ${activeMainTab === 'fair-value-suite' ? 'text-white/80' : 'text-ink-faint group-hover:text-blue-400'}`} />
             </a>
 
             {/* 10. Tools */}

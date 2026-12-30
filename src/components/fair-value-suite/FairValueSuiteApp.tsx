@@ -22,7 +22,6 @@ import {
   Search,
   Loader2,
   Save,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
   CheckSquare,
@@ -855,19 +854,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   <Save className="w-3.5 h-3.5" />
                   <span>Запази в таблицата</span>
                 </button>
-              )}
-
-              {embedded && !onSaveFairValue && (
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#fair-value-suite${state.overview.symbol ? `?ticker=${encodeURIComponent(state.overview.symbol)}` : ''}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-9 px-3 rounded-xl bg-card hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-indigo-400 flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  title="Отвори Fair Value platform в отделен прозорец"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Нов прозорец</span>
-                </a>
               )}
 
               {/* Quick Company Sync Button */}
