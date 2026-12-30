@@ -2339,7 +2339,8 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
       onClick={e => e.stopPropagation()}
     >
       
-      {/* Clean App Header Bar - Fully Responsive */}
+      {/* Clean App Header Bar — standalone modal mode or restore-returns bar only */}
+      {(!embedded || !showReturnsBar) && (
       <div className="bg-bg-card border-b border-border px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col gap-2 shrink-0 shadow-md">
         
         {/* Top Row: Title, Ticker, Primary Actions & Close Button (standalone modal mode only) */}
@@ -2478,144 +2479,8 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
         </div>
         )}
 
-        {/* Bottom Row: Ticker Search Bar + View Mode Switcher + Secondary Actions */}
-        <div className="flex items-center gap-2 w-full flex-wrap sm:flex-nowrap">
-          {embedded && selectedTicker && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-mono font-extrabold text-xs px-2 py-1 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                {selectedTicker}
-              </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20">
-                <Check className="w-3 h-3" />
-                Запазено
-              </span>
-            </div>
-          )}
-          {/* Ticker Search Bar with Instant Autocomplete */}
-          <div 
-            ref={searchDropdownRef}
-            className="relative flex-1 min-w-[180px] flex items-center gap-2 bg-bg px-3 py-1.5 rounded-xl border border-border focus-within:border-indigo-500/50 transition-colors shadow-xs"
-          >
-            <Search className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-            <input
-              type="text"
-              value={tickerSearchQuery}
-              placeholder="Търси по тикър (AAPL, NVDA...)"
-              onChange={(e) => {
-                const val = e.target.value;
-                setTickerSearchQuery(val);
-                setIsSearchDropdownOpen(true);
-              }}
-              onFocus={() => setIsSearchDropdownOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  if (filteredStocks.length > 0) {
-                    const chosen = filteredStocks[0].ticker;
-                    void handleSelectTicker(chosen);
-                  } else if (tickerSearchQuery.trim()) {
-                    void handleSelectTicker(tickerSearchQuery.trim().toUpperCase());
-                  }
-                  setIsSearchDropdownOpen(false);
-                } else if (e.key === 'Escape') {
-                  setIsSearchDropdownOpen(false);
-                }
-              }}
-              className="w-full bg-transparent text-ink font-mono font-bold text-xs outline-none uppercase placeholder:normal-case placeholder:font-sans placeholder:text-ink-faint placeholder:font-medium"
-            />
-
-            {tickerSearchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTickerSearchQuery('');
-                  handleClearAll();
-                }}
-                className="p-0.5 rounded-md hover:bg-card-hover text-ink-faint hover:text-ink cursor-pointer transition-colors"
-                title="Изчисти"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            {isFetchingQuote && (
-              <span className="text-[10px] text-indigo-400 font-bold animate-pulse flex items-center gap-1 shrink-0">
-                <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                </svg>
-                Live…
-              </span>
-            )}
-
-            {/* Dropdown Suggestions Menu */}
-            {isSearchDropdownOpen && (
-              <div 
-                className="absolute left-0 top-full mt-2 w-full sm:w-80 max-w-[calc(100vw-2rem)] bg-card border border-border rounded-xl shadow-2xl p-1.5 z-[1000002] flex flex-col gap-0.5 max-h-72 overflow-y-auto origin-top-left animate-in fade-in zoom-in-95 duration-100 custom-scrollbar"
-              >
-                <div className="px-2 py-1 text-[10px] uppercase font-bold text-ink-faint border-b border-border/40 flex items-center justify-between">
-                  <span>Търсене по тикър символ</span>
-                  <span>{filteredStocks.length} намерени</span>
-                </div>
-
-                {filteredStocks.map(s => (
-                  <button
-                    key={s.ticker}
-                    type="button"
-                    onClick={() => {
-                      void handleSelectTicker(s.ticker);
-                      setIsSearchDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between rounded-lg cursor-pointer transition-colors group ${
-                      selectedTicker === s.ticker 
-                        ? 'bg-indigo-500/15 text-indigo-300' 
-                        : 'hover:bg-card-hover text-ink'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono font-black text-indigo-400 group-hover:text-indigo-300 text-xs bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20 shrink-0">
-                        {s.ticker}
-                      </span>
-                      <span className="text-ink font-semibold truncate text-[11px]">{s.companyName}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                      {s.hasSavedChecklist && (
-                        <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded flex items-center gap-1">
-                          <Check className="w-2.5 h-2.5" /> Попълнен
-                        </span>
-                      )}
-                      {s.price ? (
-                        <span className="text-ink-faint font-mono text-[11px]">${s.price.toFixed(2)}</span>
-                      ) : null}
-                    </div>
-                  </button>
-                ))}
-
-                {filteredStocks.length === 0 && (
-                  <div className="px-3 py-3 text-center text-xs text-ink-faint">
-                    Няма намерен локален актив за &quot;{tickerSearchQuery}&quot;
-                  </div>
-                )}
-
-                {tickerSearchQuery.trim() && !allAvailableStocks.some(s => s.ticker === tickerSearchQuery.trim().toUpperCase()) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleSelectTicker(tickerSearchQuery.trim().toUpperCase());
-                      setIsSearchDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-2 text-xs flex items-center justify-between hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 rounded-lg cursor-pointer transition-colors border-t border-border/40 text-emerald-400 font-bold"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Search className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">Зареди &quot;{tickerSearchQuery.trim().toUpperCase()}&quot; (SEC / Yahoo / Global)</span>
-                    </div>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
+        {/* Bottom Row: View Mode Switcher + Secondary Actions (search bar removed — ticker loads from Overview) */}
+        <div className="flex items-center justify-end gap-2 w-full flex-wrap sm:flex-nowrap">
           {/* View Mode Switcher [ 📱 Карти | 📊 Таблица ] (moved to bottom bar when embedded) */}
           {!embedded && (
             <div className="flex items-center bg-bg border border-border rounded-xl p-0.5 text-xs font-bold shrink-0 shadow-2xs">
@@ -2692,6 +2557,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
           </div>
         </div>
       </div>
+      )}
 
       {/* Toast Notification Banner */}
       {savedSuccessMsg && (
