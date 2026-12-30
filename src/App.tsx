@@ -2676,75 +2676,25 @@ export default function App() {
               </div>
             </a>
 
-            {/* 9. Fair Value Calculators */}
-            <div className="shrink-0 lg:w-full space-y-1">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !isSidebarFairValueOpen;
-                  setIsSidebarFairValueOpen(next);
-                  if (next && typeof window !== 'undefined' && window.innerWidth < 1024) {
-                    setIsStocksMenuOpen(false);
-                    setIsSidebarToolsOpen(false);
-                    setIsSettingsMenuOpen(false);
-                    setIsSidebarOtherOpen(false);
-                  }
-                }}
-                className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
-                  isSidebarFairValueOpen
-                    ? 'bg-card-hover text-ink border-border font-black'
-                    : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
-                }`}
-                title="Отвори / затвори падащо меню Fair Value Calculators"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Scale className="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform shrink-0" />
-                  <span className="truncate">Fair Value Calculators</span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-mono font-bold">
-                    3
-                  </span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSidebarFairValueOpen ? 'rotate-180 text-blue-400' : ''}`} />
-                </div>
-              </button>
-
-              {isSidebarFairValueOpen && (
-                <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
-                  <button
-                    type="button"
-                    onClick={() => switchTab('fair-value-suite')}
-                    className={`w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
-                      activeMainTab === 'fair-value-suite'
-                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs'
-                        : 'text-ink-muted hover:text-ink hover:bg-card-hover'
-                    }`}
-                    title="Отвори Fair Value platform (10 калкулатора)"
-                  >
-                    <Scale className={`w-3.5 h-3.5 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-indigo-400'}`} />
-                    <span className="truncate">Fair Value platform</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowDcfModal(true)}
-                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                    title="Отвори DCF Calculator"
-                  >
-                    <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span className="truncate">DCF Calculator</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowFairValueModal(true)}
-                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                    title="Отвори Fair Value (P/E)"
-                  >
-                    <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                    <span className="truncate">Fair Value (P/E)</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            {/* 9. Fair Value platform (direct 1-click navigation button) */}
+            <a
+              href="#fair-value-suite"
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('fair-value-suite');
+              }}
+              className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
+                activeMainTab === 'fair-value-suite'
+                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
+                  : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
+              }`}
+              title="Отвори Fair Value platform (10 калкулатора)"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Scale className={`w-4 h-4 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-blue-400 group-hover:scale-110 transition-transform'}`} />
+                <span className="truncate">Fair Value platform</span>
+              </div>
+            </a>
 
             {/* 10. Tools */}
             <div className="shrink-0 lg:w-full space-y-1">
@@ -2773,7 +2723,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-mono font-bold">
-                    6
+                    8
                   </span>
                   <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSidebarToolsOpen ? 'rotate-180 text-emerald-400' : ''}`} />
                 </div>
@@ -2859,6 +2809,24 @@ export default function App() {
                     </span>
                     <ExternalLink className="w-3 h-3 text-ink-faint group-hover:text-rose-400 transition-colors shrink-0" />
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => setShowDcfModal(true)}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                    title="Отвори DCF Calculator"
+                  >
+                    <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                    <span className="truncate">DCF Calculator</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFairValueModal(true)}
+                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+                    title="Отвори Fair Value (P/E)"
+                  >
+                    <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <span className="truncate">Fair Value (P/E)</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -3049,40 +3017,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Mobile Fair Value Calculators Submenu */}
-          {isSidebarFairValueOpen && (
-            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
-              <button
-                type="button"
-                onClick={() => { switchTab('fair-value-suite'); setIsSidebarFairValueOpen(false); }}
-                className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                  activeMainTab === 'fair-value-suite'
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-xs'
-                    : 'bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover'
-                }`}
-              >
-                <Scale className={`w-3.5 h-3.5 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-indigo-400'}`} />
-                <span className="truncate">Fair Value platform</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowDcfModal(true); setIsSidebarFairValueOpen(false); }}
-                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-              >
-                <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span className="truncate">DCF Calculator</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowFairValueModal(true); setIsSidebarFairValueOpen(false); }}
-                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-              >
-                <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                <span className="truncate">Fair Value (P/E)</span>
-              </button>
-            </div>
-          )}
-
           {/* Mobile Tools Submenu */}
           {isSidebarToolsOpen && (
             <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
@@ -3164,6 +3098,22 @@ export default function App() {
                 </span>
                 <ExternalLink className="w-3 h-3 text-ink-faint shrink-0" />
               </a>
+              <button
+                type="button"
+                onClick={() => { setShowDcfModal(true); setIsSidebarToolsOpen(false); }}
+                className="flex items-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                <span className="truncate">DCF Calculator</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowFairValueModal(true); setIsSidebarToolsOpen(false); }}
+                className="flex items-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
+              >
+                <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="truncate">Fair Value (P/E)</span>
+              </button>
             </div>
           )}
 
