@@ -789,11 +789,42 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   };
 
   return (
-    <div className={`${embedded ? 'min-h-0 rounded-2xl border border-border/70' : 'min-h-screen'} bg-bg text-ink flex flex-col font-sans selection:bg-indigo-600/25 selection:text-slate-950 dark:selection:bg-indigo-500/40 dark:selection:text-white`}>
-      <div className={`w-full max-w-[1680px] mx-auto ${embedded ? 'px-3 md:px-5 pt-3 pb-6' : 'px-4 md:px-6 pt-4 pb-8'} flex-1 flex flex-col`}>
-        {/* 1. COMPACT ACTION BAR */}
-        <header className="flex flex-col gap-3 border-b border-border pb-3 mb-4">
-          <div className="flex items-center justify-end w-full flex-wrap gap-2">
+    <div className={`${embedded ? 'min-h-0' : 'min-h-screen'} bg-bg text-ink flex flex-col font-sans selection:bg-indigo-600/25 selection:text-slate-950 dark:selection:bg-indigo-500/40 dark:selection:text-white`}>
+      <div className={`w-full max-w-[1680px] mx-auto ${embedded ? 'px-0 pt-0 pb-6' : 'px-4 md:px-6 pt-4 pb-8'} flex-1 flex flex-col space-y-3`}>
+        {/* 1. TOP ACTION BAR (replaces Index Markets strip in embedded mode) */}
+        <header className="flex flex-col gap-3">
+          <div className="bg-card border border-border rounded-2xl px-3.5 py-2.5 shadow-xs flex items-center justify-between w-full flex-wrap gap-2.5">
+            {/* Compact Live Composite Fair Value Pill */}
+            <div className="flex items-center gap-2.5 flex-wrap text-xs tabular-nums">
+              <span className="inline-flex items-center gap-1.5 font-black uppercase tracking-wider text-[11px] text-ink-faint">
+                <Scale className="w-3.5 h-3.5 text-indigo-400" />
+                <span>{state.overview.symbol || '—'}</span>
+              </span>
+              <span className="text-border">|</span>
+              <span className="text-ink-faint text-[11px] font-semibold">Composite Fair Value:</span>
+              <span className="text-sm font-black text-ink">
+                ${fmtNum(liveSummary.master.averageFairValue, 2)}
+              </span>
+              <span
+                className={`text-xs font-extrabold ${
+                  (liveSummary.master.underOverValued ?? 0) >= 0
+                    ? 'text-emerald-400'
+                    : 'text-rose-400'
+                }`}
+              >
+                {fmtPct(liveSummary.master.underOverValued, 2)}
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                  liveSummary.master.buySell === 'BUY'
+                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                }`}
+              >
+                {liveSummary.master.buySell}
+              </span>
+            </div>
+
             {/* Action Controls */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {onSaveFairValue && (
@@ -829,7 +860,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   title="Отвори Fair Value platform в отделен прозорец"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Нов прозорец</span>
+                  <span className="hidden sm:inline">Нов прозорец</span>
                 </a>
               )}
 
@@ -894,7 +925,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 ) : (
                   <Maximize2 className="w-3.5 h-3.5" />
                 )}
-                <span className="hidden xl:inline">
+                <span className="hidden sm:inline">
                   {isFullscreen ? 'Изход' : 'Цял екран'}
                 </span>
               </button>
@@ -1131,110 +1162,67 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               <span>{syncToast}</span>
             </div>
           )}
-        </header>
 
-        {/* 2. RAYVES CAPITAL MAIN BODY: LEFT SIDEBAR + RIGHT CONTENT AREA */}
-        <div className="flex flex-col lg:flex-row items-stretch w-full gap-0 flex-1">
-          {/* LEFT SIDEBAR NAVIGATION (1:1 with RayVes Capital App.tsx Sidebar) */}
-          <aside className="w-full lg:w-64 xl:w-72 shrink-0 z-30 flex flex-col gap-3 lg:pr-5 lg:self-start lg:sticky lg:top-4 mb-4 lg:mb-0">
-            <div className="bg-transparent border border-border rounded-2xl p-2 sm:p-3 lg:p-3.5 shadow-xs flex flex-col gap-1.5 lg:gap-2">
-              {/* Sidebar Header */}
-              <div className="px-2 py-1.5 flex items-center justify-between border-b border-border/50 text-[11px] font-black uppercase tracking-wider text-ink-muted">
-                <span className="flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Калкулатори</span>
-                </span>
+          {/* 2. HORIZONTAL CALCULATORS BAR (10 models left-to-right) */}
+          <div className="bg-card border border-border rounded-2xl p-2.5 shadow-xs flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-black uppercase tracking-wider text-ink-muted">
+              <span className="flex items-center gap-1.5">
+                <Compass className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Калкулатори</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-mono font-bold">
                   10
                 </span>
-              </div>
+              </span>
+              <span className="text-[11px] font-semibold text-ink-faint normal-case tracking-normal tabular-nums hidden sm:inline">
+                Пазарна цена: <strong className="text-ink-muted">${fmtNum(state.stockValuation.currentPrice ?? state.overview.currentPrice, 2)}</strong>
+              </span>
+            </div>
 
-              {/* Vertical Navigation Menu on Desktop / Horizontal Scroll on Mobile */}
-              <nav className="flex lg:flex-col items-center lg:items-stretch gap-1 lg:gap-1.5 overflow-x-auto lg:overflow-x-visible pb-0.5 lg:pb-0 no-scrollbar">
-                {TABS.map((t) => {
-                  const Icon = t.icon;
-                  const active = activeTab === t.id;
-                  const badgeVal = tabBadges[t.id];
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setActiveTab(t.id)}
-                      className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2 border shrink-0 lg:w-full group ${
+            <nav className="flex items-center flex-wrap gap-1.5">
+              {TABS.map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.id;
+                const badgeVal = tabBadges[t.id];
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id)}
+                    className={`px-3 py-2 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center gap-2 border shrink-0 group ${
+                      active
+                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
+                        : 'bg-bg/60 hover:bg-indigo-500/10 text-ink-muted hover:text-ink border-border/60 hover:border-indigo-500/30 font-bold'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform ${
                         active
-                          ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
-                          : 'bg-transparent hover:bg-indigo-500/10 text-ink-muted hover:text-ink border-transparent hover:border-indigo-500/30 font-bold'
+                          ? 'text-white'
+                          : `${t.iconColor} group-hover:scale-110`
                       }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Icon
-                          className={`w-4 h-4 shrink-0 transition-transform ${
-                            active
-                              ? 'text-white'
-                              : `${t.iconColor} group-hover:scale-110`
-                          }`}
-                        />
-                        <span className="truncate">{t.shortTitle}</span>
-                      </div>
-                      {badgeVal && (
-                        <span
-                          className={`hidden lg:inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
-                            active
-                              ? 'bg-white/20 text-white'
-                              : 'bg-card border border-border text-ink-faint'
-                          }`}
-                        >
-                          {badgeVal}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
+                    />
+                    <span className="whitespace-nowrap">{t.shortTitle}</span>
+                    {badgeVal && (
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-card border border-border text-ink-faint'
+                        }`}
+                      >
+                        {badgeVal}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </header>
 
-            {/* Compact Composite Valuation Mini Card in Sidebar (Desktop) */}
-            <div className="hidden lg:block bg-card border border-border rounded-2xl p-3.5 shadow-xs space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-ink-faint">
-                <span className="flex items-center gap-1.5">
-                  <Scale className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Composite Fair Value</span>
-                </span>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
-                    liveSummary.master.buySell === 'BUY'
-                      ? 'bg-emerald-500/15 text-emerald-400'
-                      : 'bg-rose-500/15 text-rose-400'
-                  }`}
-                >
-                  {liveSummary.master.buySell}
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between tabular-nums">
-                <span className="text-2xl font-black text-ink">
-                  ${fmtNum(liveSummary.master.averageFairValue, 2)}
-                </span>
-                <span
-                  className={`text-xs font-bold ${
-                    (liveSummary.master.underOverValued ?? 0) >= 0
-                      ? 'text-emerald-400'
-                      : 'text-rose-400'
-                  }`}
-                >
-                  {fmtPct(liveSummary.master.underOverValued, 2)}
-                </span>
-              </div>
-              <div className="text-[11px] text-ink-faint flex items-center justify-between pt-1.5 border-t border-border/60 tabular-nums">
-                <span>Пазарна цена:</span>
-                <strong className="text-ink-muted">
-                  ${fmtNum(state.stockValuation.currentPrice, 2)}
-                </strong>
-              </div>
-            </div>
-          </aside>
-
-          {/* RIGHT MAIN CONTENT AREA with Vertical Divider */}
-          <main className="flex-1 min-w-0 lg:border-l lg:border-border/70 lg:pl-5 space-y-5">
+        {/* 3. FULL-WIDTH CALCULATOR CONTENT AREA */}
+        <div className="flex flex-col w-full flex-1">
+          <main className="w-full min-w-0 space-y-5">
               <div>
                   {activeTab === 'overview' && (
                     <OverviewView

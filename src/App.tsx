@@ -3316,12 +3316,14 @@ export default function App() {
           }
         >
 
-        {/* Dynamic indices banner strip (Index Markets / US Markets) */}
-        <IndicesStrip 
-          indices={indices} 
-          isSimulating={isSimulating}
-          className="mt-0 mb-2"
-        />
+        {/* Dynamic indices banner strip (Index Markets / US Markets) — hidden in Fair Value platform */}
+        {activeMainTab !== 'fair-value-suite' && (
+          <IndicesStrip 
+            indices={indices} 
+            isSimulating={isSimulating}
+            className="mt-0 mb-2"
+          />
+        )}
 
         {/* Home Tab (StockAnalysis.com Style Landing Page) */}
         {activeMainTab === 'home' && (
