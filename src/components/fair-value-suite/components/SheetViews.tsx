@@ -799,10 +799,10 @@ export const Dcf10View: React.FC<{
         modelSubtitle="3-сценариен 10-годишен DCF модел с терминален растеж завинаги (Perpetual Growth) + оценка по Market Cap"
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Текуща пазарна цена (E1)"
+        priceLabel="Пазарна цена (E1)"
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="Брой акции в обръщение (B2, в хил.)"
+        extraLeftLabel="Акции в обръщение (K)"
         extraLeftValue={state.sharesOutstanding}
         onExtraLeftChange={(sharesOutstanding) =>
           onChange({ ...state, sharesOutstanding })
@@ -960,10 +960,10 @@ export const FcfMultipleView: React.FC<{
         modelSubtitle="10-годишен DCF модел с изходен FCF Multiple (Price / FCF) на 10-тата година"
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Текущ Market Cap (E1, в хил.)"
+        priceLabel="Market Cap (E1, K)"
         priceValue={state.marketCap}
         onPriceChange={(marketCap) => onChange({ ...state, marketCap })}
-        extraLeftLabel="Free Cash Flow (B2, в хил.)"
+        extraLeftLabel="Free Cash Flow (B2, K)"
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         extraLeftComment={comments.B2}
@@ -1119,10 +1119,10 @@ export const EvEbitdaView: React.FC<{
         modelSubtitle="10-годишна проекция на EBITDA и оценка чрез изходен EV/EBITDA мултипъл"
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Текуща пазарна цена (E1)"
+        priceLabel="Пазарна цена (E1)"
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="Брой акции в обръщение (B2, в хил.)"
+        extraLeftLabel="Акции в обръщение (K)"
         extraLeftValue={state.sharesOutstanding}
         onExtraLeftChange={(sharesOutstanding) =>
           onChange({ ...state, sharesOutstanding })
@@ -1250,10 +1250,10 @@ export const PeView: React.FC<{
         modelSubtitle="10-годишна проекция на EPS и обратно дисконтиране от терминалния P/E Multiple"
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Текуща пазарна цена (E1)"
+        priceLabel="Пазарна цена (E1)"
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="EPS TTM (Печалба на акция B2)"
+        extraLeftLabel="EPS TTM (B2)"
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         extraLeftComment={comments.D5}
@@ -1334,10 +1334,10 @@ export const DividendsView: React.FC<{
         modelSubtitle="10-годишна проекция на дивидента за 1 дял + терминален Dividend Multiple"
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Текуща пазарна цена (E1)"
+        priceLabel="Пазарна цена (E1)"
         priceValue={state.marketCap}
         onPriceChange={(marketCap) => onChange({ ...state, marketCap })}
-        extraLeftLabel="Дивидент за 1 акция (B2)"
+        extraLeftLabel="Дивидент / акция (B2)"
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         dataDate={state.dataDate}
@@ -3110,10 +3110,10 @@ export const RandomMultipleView: React.FC<{
         modelSubtitle="Проекция на базова метрика (Revenue / FCF) и обратно дисконтиране от избран мултипъл на 10-тата година"
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Market Cap / Цена за сравнение (E1)"
+        priceLabel="Market Cap / Цена (E1)"
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="Базова метрика — Revenue / FCF (B2)"
+        extraLeftLabel="Базова метрика (B2)"
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         dataDate={state.dataDate}

@@ -414,9 +414,12 @@ export const SheetTopBanner: React.FC<{
       </div>
     )}
 
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white block mb-1">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5 flex flex-col justify-between min-w-0">
+        <label
+          title={companyLabel}
+          className="text-[11px] font-bold uppercase tracking-wide text-ink dark:text-white block mb-1.5 whitespace-nowrap truncate"
+        >
           {companyLabel}
         </label>
         <YellowTextInput
@@ -426,10 +429,13 @@ export const SheetTopBanner: React.FC<{
         />
       </div>
 
-      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white flex items-center justify-between mb-1">
-          <span>{priceLabel}</span>
-          <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
+      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5 flex flex-col justify-between min-w-0">
+        <label
+          title={priceLabel}
+          className="text-[11px] font-bold uppercase tracking-wide text-ink dark:text-white flex items-center justify-between gap-1.5 mb-1.5 min-w-0"
+        >
+          <span className="truncate whitespace-nowrap">{priceLabel}</span>
+          <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
         </label>
         <YellowNumberInput
           value={priceValue}
@@ -440,9 +446,12 @@ export const SheetTopBanner: React.FC<{
       </div>
 
       {extraLeftLabel && onExtraLeftChange ? (
-        <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-          <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white flex items-center mb-1">
-            <span>{extraLeftLabel}</span>
+        <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5 flex flex-col justify-between min-w-0">
+          <label
+            title={extraLeftLabel}
+            className="text-[11px] font-bold uppercase tracking-wide text-ink dark:text-white flex items-center gap-1 mb-1.5 min-w-0"
+          >
+            <span className="truncate whitespace-nowrap">{extraLeftLabel}</span>
             {extraLeftComment && (
               <InfoBadge title={extraLeftLabel} textBg={extraLeftComment} />
             )}
@@ -457,10 +466,13 @@ export const SheetTopBanner: React.FC<{
         <div className="hidden lg:block" />
       )}
 
-      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white flex items-center justify-between mb-1">
-          <span>Дата на анализа</span>
-          <Calendar className="w-3.5 h-3.5 text-ink-faint" />
+      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5 flex flex-col justify-between min-w-0">
+        <label
+          title="Дата на анализа"
+          className="text-[11px] font-bold uppercase tracking-wide text-ink dark:text-white flex items-center justify-between gap-1.5 mb-1.5 min-w-0"
+        >
+          <span className="truncate whitespace-nowrap">Дата на анализа</span>
+          <Calendar className="w-3.5 h-3.5 text-ink-faint shrink-0" />
         </label>
         <YellowTextInput
           value={dataDate}
@@ -1398,11 +1410,11 @@ export const BalanceSheetAdjustmentsBar: React.FC<{
       </div>
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-[11px] font-bold text-ink-muted flex items-center justify-between mb-1">
-          <span className="inline-flex items-center">
-            Кеш и еквиваленти (в хил. K)
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-stretch">
+      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5 flex flex-col justify-between min-w-0">
+        <label className="text-[11px] font-bold text-ink dark:text-white flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
+          <span className="inline-flex items-center min-w-0">
+            <span className="truncate whitespace-nowrap">Кеш (в хил. K)</span>
             <InfoBadge
               title="Кеш и краткосрочни инвестиции (Cash)"
               textBg={
@@ -1410,7 +1422,7 @@ export const BalanceSheetAdjustmentsBar: React.FC<{
               }
             />
           </span>
-          <span className="text-[10px] text-emerald-400 font-bold">+ Добавя</span>
+          <span className="text-[10px] text-emerald-400 font-bold whitespace-nowrap shrink-0">+ Добавя</span>
         </label>
         <YellowNumberInput
           value={cash}
@@ -1420,10 +1432,10 @@ export const BalanceSheetAdjustmentsBar: React.FC<{
         />
       </div>
 
-      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-[11px] font-bold text-ink-muted flex items-center justify-between mb-1">
-          <span className="inline-flex items-center">
-            Общ дълг / Total Debt (в хил. K)
+      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5 flex flex-col justify-between min-w-0">
+        <label className="text-[11px] font-bold text-ink dark:text-white flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
+          <span className="inline-flex items-center min-w-0">
+            <span className="truncate whitespace-nowrap">Общ дълг (в хил. K)</span>
             <InfoBadge
               title="Общ дълг (Total Debt)"
               textBg={
@@ -1431,7 +1443,7 @@ export const BalanceSheetAdjustmentsBar: React.FC<{
               }
             />
           </span>
-          <span className="text-[10px] text-rose-400 font-bold">− Изважда</span>
+          <span className="text-[10px] text-rose-400 font-bold whitespace-nowrap shrink-0">− Изважда</span>
         </label>
         <YellowNumberInput
           value={totalDebt}
@@ -1441,10 +1453,10 @@ export const BalanceSheetAdjustmentsBar: React.FC<{
         />
       </div>
 
-      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-[11px] font-bold text-ink-muted flex items-center justify-between mb-1">
-          <span className="inline-flex items-center">
-            Промяна на акциите / год. (%)
+      <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5 flex flex-col justify-between min-w-0">
+        <label className="text-[11px] font-bold text-ink dark:text-white flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
+          <span className="inline-flex items-center min-w-0">
+            <span className="truncate whitespace-nowrap">Промяна акции / год. (%)</span>
             <InfoBadge
               title="Годишна промяна на акциите (Buybacks / Dilution)"
               textBg={
@@ -1453,7 +1465,7 @@ export const BalanceSheetAdjustmentsBar: React.FC<{
               align="right"
             />
           </span>
-          <span className="text-[10px] text-indigo-400 font-bold">− Buyback / + Dilution</span>
+          <span className="text-[10px] text-indigo-400 font-bold whitespace-nowrap shrink-0">− Buyback / + Dilution</span>
         </label>
         <YellowPercentInput
           value={shareChangeRate}
