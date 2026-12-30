@@ -864,24 +864,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 </a>
               )}
 
-              {/* Filling Instructions Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowGuide((prev) => !prev);
-                  setShowQuickSync(false);
-                }}
-                className={`h-9 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer border shadow-xs ${
-                  showGuide
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
-                    : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border-indigo-500/30'
-                }`}
-                title="Точни инструкции къде какво се попълва и откъде се взимат числата"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Инструкция</span>
-              </button>
-
               {/* Quick Company Sync Button */}
               <button
                 type="button"
@@ -1079,79 +1061,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 >
                   ⚡ Приложи във всички 10 модела
                 </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP-BY-STEP FILLING GUIDE DRAWER */}
-          {showGuide && (
-            <div className="bg-card border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3.5 text-xs">
-              <div className="flex items-center justify-between border-b border-border pb-2.5">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-emerald-400" />
-                  <h3 className="text-sm font-black uppercase tracking-wide text-ink">
-                    Точна Инструкция: Къде какво се попълва (Стъпка по стъпка)
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowGuide(false)}
-                  className="text-ink-faint hover:text-ink font-bold cursor-pointer"
-                >
-                  ✕ Затвори
-                </button>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-ink-muted leading-relaxed">
-                <strong className="text-indigo-400">Златно правило за мерните единици:</strong> Всички цени на акция (<strong className="text-ink">Цена, EPS, Дивидент</strong>) се въвеждат в <strong className="text-ink">долари ($)</strong>. Всички общи суми (<strong className="text-ink">Акции, Market Cap, FCF, EBITDA, Кеш, Дълг</strong>) се въвеждат в <strong className="text-ink">хиляди (K)</strong> — точно както излизат в <em>Yahoo Finance → Financials</em> (ако взимате от <em>StockAnalysis</em>, където са в милиони, просто добавете <code>000</code>).
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                  <div className="font-black text-indigo-400 uppercase text-[11px]">Стъпка 1 — Бутон „Нова компания“</div>
-                  <p className="text-ink-muted leading-relaxed">
-                    Въвеждаш веднъж: <strong>Тикър, Цена ($), Акции (K), EPS ($), Дивидент ($), FCF (K), EBITDA (K)</strong> + опционално <strong>Кеш (K), Дълг (K) и Промяна акции %</strong>. С 1 клик се попълват всички 10 модела!
-                  </p>
-                </div>
-                <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                  <div className="font-black text-emerald-400 uppercase text-[11px]">1. DCF 10Y & 2. FCF Multiple</div>
-                  <p className="text-ink-muted leading-relaxed">
-                    • <strong>FCF (K):</strong> Yahoo Finance → Cash Flow → <em>Free Cash Flow (TTM)</em>.<br />
-                    • <strong>Discount Rate:</strong> <code>10%–12%</code> (желаната ти годишна доходност).<br />
-                    • <strong>Growth 1–5Y / 5–10Y:</strong> реалистичен темп на растеж.<br />
-                    • <strong>Perpetual Growth (DCF):</strong> <code>2.5%–3%</code> (ръст на БВП).<br />
-                    • <strong>FCF Multiple:</strong> историческия <em>Price/FCF</em> (напр. <code>15x / 12x / 8x</code>).
-                  </p>
-                </div>
-                <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                  <div className="font-black text-sky-400 uppercase text-[11px]">3. EV/EBITDA & Баланс (Кеш / Дълг)</div>
-                  <p className="text-ink-muted leading-relaxed">
-                    • <strong>EBITDA (K):</strong> Yahoo Finance → Income Statement → <em>EBITDA (TTM)</em>.<br />
-                    • <strong>Кеш & Общ дълг (K):</strong> Balance Sheet → <em>Cash & Short Term Inv.</em> и <em>Total Debt</em> (изключително важно при EV/EBITDA!).<br />
-                    • <strong>EBITDA Multiple:</strong> историческия <em>EV/EBITDA</em> (напр. <code>20x / 16x / 12x</code>).
-                  </p>
-                </div>
-                <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                  <div className="font-black text-indigo-400 uppercase text-[11px]">4. P/E Model & 5. Dividends Model</div>
-                  <p className="text-ink-muted leading-relaxed">
-                    • <strong>P/E Model:</strong> попълваш <strong>EPS (TTM $)</strong> и очаквани P/E множители след 10 г. (напр. <code>25x / 18x / 12x</code>).<br />
-                    • <strong>Dividends Model:</strong> попълваш <strong>Годишен дивидент / акция ($)</strong> и <em>Dividend Multiple = 100 / среден Div Yield %</em> (напр. при 2.5% yield → <code>40x</code>).
-                  </p>
-                </div>
-                <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                  <div className="font-black text-amber-400 uppercase text-[11px]">Промяна на акциите (Buybacks %)</div>
-                  <p className="text-ink-muted leading-relaxed">
-                    От <em>StockAnalysis → Income Statement → Shares Change (YoY)</em>:<br />
-                    • <strong>Отрицателно (−2%)</strong> = компанията изкупува обратно акции (вдига справедливата цена).<br />
-                    • <strong>Положително (+2%)</strong> = печата нови акции (сваля цената).
-                  </p>
-                </div>
-                <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                  <div className="font-black text-purple-400 uppercase text-[11px]">Финал — Stock Valuation (Тегла)</div>
-                  <p className="text-ink-muted leading-relaxed">
-                    Отваряш <strong>Stock Valuation</strong> (последен таб), включваш моделите, които пасват на сектора, нагласяш теглата да са <strong>100%</strong> (или ползваш <strong>Пресети</strong>) и получаваш крайната претеглена справедлива цена!
-                  </p>
-                </div>
               </div>
             </div>
           )}
@@ -1469,6 +1378,100 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   )}
                 </div>
           </main>
+
+          {/* 4. BOTTOM INSTRUCTIONS SECTION */}
+          <section className="mt-5 pt-4 border-t border-border/70 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowGuide((prev) => !prev);
+                  setShowQuickSync(false);
+                }}
+                className={`h-9 px-3.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer border shadow-xs ${
+                  showGuide
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
+                    : 'bg-card hover:bg-indigo-500/10 text-indigo-400 border-indigo-500/30'
+                }`}
+                title="Точни инструкции къде какво се попълва и откъде се взимат числата"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{showGuide ? 'Скрий Инструкция' : 'Инструкция: Къде какво се попълва'}</span>
+              </button>
+            </div>
+
+            {showGuide && (
+              <div className="bg-card border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3.5 text-xs">
+                <div className="flex items-center justify-between border-b border-border pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-emerald-400" />
+                    <h3 className="text-sm font-black uppercase tracking-wide text-ink">
+                      Точна Инструкция: Къде какво се попълва (Стъпка по стъпка)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowGuide(false)}
+                    className="text-ink-faint hover:text-ink font-bold cursor-pointer"
+                  >
+                    ✕ Затвори
+                  </button>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-ink-muted leading-relaxed">
+                  <strong className="text-indigo-400">Златно правило за мерните единици:</strong> Всички цени на акция (<strong className="text-ink">Цена, EPS, Дивидент</strong>) се въвеждат в <strong className="text-ink">долари ($)</strong>. Всички общи суми (<strong className="text-ink">Акции, Market Cap, FCF, EBITDA, Кеш, Дълг</strong>) се въвеждат в <strong className="text-ink">хиляди (K)</strong> — точно както излизат в <em>Yahoo Finance → Financials</em> (ако взимате от <em>StockAnalysis</em>, където са в милиони, просто добавете <code>000</code>).
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
+                    <div className="font-black text-indigo-400 uppercase text-[11px]">Стъпка 1 — Бутон „Нова компания“</div>
+                    <p className="text-ink-muted leading-relaxed">
+                      Въвеждаш веднъж: <strong>Тикър, Цена ($), Акции (K), EPS ($), Дивидент ($), FCF (K), EBITDA (K)</strong> + опционално <strong>Кеш (K), Дълг (K) и Промяна акции %</strong>. С 1 клик се попълват всички 10 модела!
+                    </p>
+                  </div>
+                  <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
+                    <div className="font-black text-emerald-400 uppercase text-[11px]">1. DCF 10Y & 2. FCF Multiple</div>
+                    <p className="text-ink-muted leading-relaxed">
+                      • <strong>FCF (K):</strong> Yahoo Finance → Cash Flow → <em>Free Cash Flow (TTM)</em>.<br />
+                      • <strong>Discount Rate:</strong> <code>10%–12%</code> (желаната ти годишна доходност).<br />
+                      • <strong>Growth 1–5Y / 5–10Y:</strong> реалистичен темп на растеж.<br />
+                      • <strong>Perpetual Growth (DCF):</strong> <code>2.5%–3%</code> (ръст на БВП).<br />
+                      • <strong>FCF Multiple:</strong> историческия <em>Price/FCF</em> (напр. <code>15x / 12x / 8x</code>).
+                    </p>
+                  </div>
+                  <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
+                    <div className="font-black text-sky-400 uppercase text-[11px]">3. EV/EBITDA & Баланс (Кеш / Дълг)</div>
+                    <p className="text-ink-muted leading-relaxed">
+                      • <strong>EBITDA (K):</strong> Yahoo Finance → Income Statement → <em>EBITDA (TTM)</em>.<br />
+                      • <strong>Кеш & Общ дълг (K):</strong> Balance Sheet → <em>Cash & Short Term Inv.</em> и <em>Total Debt</em> (изключително важно при EV/EBITDA!).<br />
+                      • <strong>EBITDA Multiple:</strong> историческия <em>EV/EBITDA</em> (напр. <code>20x / 16x / 12x</code>).
+                    </p>
+                  </div>
+                  <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
+                    <div className="font-black text-indigo-400 uppercase text-[11px]">4. P/E Model & 5. Dividends Model</div>
+                    <p className="text-ink-muted leading-relaxed">
+                      • <strong>P/E Model:</strong> попълваш <strong>EPS (TTM $)</strong> и очаквани P/E множители след 10 г. (напр. <code>25x / 18x / 12x</code>).<br />
+                      • <strong>Dividends Model:</strong> попълваш <strong>Годишен дивидент / акция ($)</strong> и <em>Dividend Multiple = 100 / среден Div Yield %</em> (напр. при 2.5% yield → <code>40x</code>).
+                    </p>
+                  </div>
+                  <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
+                    <div className="font-black text-amber-400 uppercase text-[11px]">Промяна на акциите (Buybacks %)</div>
+                    <p className="text-ink-muted leading-relaxed">
+                      От <em>StockAnalysis → Income Statement → Shares Change (YoY)</em>:<br />
+                      • <strong>Отрицателно (−2%)</strong> = компанията изкупува обратно акции (вдига справедливата цена).<br />
+                      • <strong>Положително (+2%)</strong> = печата нови акции (сваля цената).
+                    </p>
+                  </div>
+                  <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
+                    <div className="font-black text-purple-400 uppercase text-[11px]">Финал — Stock Valuation (Тегла)</div>
+                    <p className="text-ink-muted leading-relaxed">
+                      Отваряш <strong>Stock Valuation</strong> (последен таб), включваш моделите, които пасват на сектора, нагласяш теглата да са <strong>100%</strong> (или ползваш <strong>Пресети</strong>) и получаваш крайната претеглена справедлива цена!
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
       </div>
     </div>
