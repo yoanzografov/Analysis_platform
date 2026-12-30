@@ -852,15 +852,15 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
           <div className="bg-card border border-border rounded-2xl px-3.5 py-2.5 shadow-xs flex items-center justify-between w-full flex-wrap gap-2.5">
             {/* Compact Live Composite Fair Value Pill */}
             <div className="flex items-center gap-2.5 flex-wrap text-xs tabular-nums">
-              <span className="inline-flex items-center gap-1.5 font-black uppercase tracking-wider text-[11px] text-ink-faint">
+              <span className="inline-flex items-center gap-1.5 font-mono font-extrabold uppercase tracking-wider text-xs text-ink-faint">
                 <Scale className="w-3.5 h-3.5 text-indigo-400" />
                 <span>{state.overview.symbol || '—'}</span>
               </span>
               <span className="text-border">|</span>
-              <span className="text-ink-faint text-[11px] font-semibold">Composite Fair Value:</span>
+              <span className="text-ink-faint text-xs font-bold">Composite Fair Value:</span>
               {liveSummary.master.averageFairValue > 0 ? (
                 <>
-                  <span className="text-sm font-black text-ink">
+                  <span className="text-sm font-mono font-extrabold text-ink">
                     ${fmtNum(liveSummary.master.averageFairValue, 2)}
                   </span>
                   {liveSummary.master.underOverValued !== null && (
@@ -875,7 +875,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     </span>
                   )}
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
                       liveSummary.master.buySell === 'BUY'
                         ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                         : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
@@ -885,7 +885,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   </span>
                 </>
               ) : (
-                <span className="text-sm font-black text-ink-faint">—</span>
+                <span className="text-sm font-extrabold text-ink-faint">—</span>
               )}
             </div>
 
@@ -1060,7 +1060,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-indigo-400" />
-                  <h3 className="text-xs sm:text-sm font-black uppercase tracking-wide text-ink">
+                  <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-ink">
                     Бърза Синхронизация на Компания във Всички 10 Модела
                   </h3>
                 </div>
@@ -1074,7 +1074,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">Тикър (Symbol)</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">Тикър (Symbol)</span>
                   <div className="flex items-center gap-1.5">
                     <YellowTextInput
                       value={quickTicker}
@@ -1097,7 +1097,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   </div>
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">Име на компания</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">Име на компания</span>
                   <YellowTextInput
                     value={quickName}
                     onChange={setQuickName}
@@ -1105,7 +1105,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">Текуща цена ($)</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">Текуща цена ($)</span>
                   <YellowNumberInput
                     value={quickPrice}
                     onChange={setQuickPrice}
@@ -1114,7 +1114,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">Акции (Shares в хил. K)</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">Акции (Shares в хил. K)</span>
                   <YellowNumberInput
                     value={quickShares}
                     onChange={setQuickShares}
@@ -1122,7 +1122,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">EPS (TTM $)</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">EPS (TTM $)</span>
                   <YellowNumberInput
                     value={quickEps}
                     onChange={setQuickEps}
@@ -1131,7 +1131,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">Дивидент / акция ($)</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">Дивидент / акция ($)</span>
                   <YellowNumberInput
                     value={quickDividend}
                     onChange={setQuickDividend}
@@ -1140,7 +1140,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">Free Cash Flow (в хил. K)</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">Free Cash Flow (в хил. K)</span>
                   <YellowNumberInput
                     value={quickFcf}
                     onChange={setQuickFcf}
@@ -1148,7 +1148,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-ink-faint block mb-1">EBITDA (в хил. K)</span>
+                  <span className="text-xs font-bold text-ink-faint block mb-1">EBITDA (в хил. K)</span>
                   <YellowNumberInput
                     value={quickEbitda}
                     onChange={setQuickEbitda}
@@ -1156,7 +1156,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-emerald-400 block mb-1">Кеш / Cash (в хил. K)</span>
+                  <span className="text-xs font-bold text-emerald-400 block mb-1">Кеш / Cash (в хил. K)</span>
                   <YellowNumberInput
                     value={quickCash}
                     onChange={setQuickCash}
@@ -1164,7 +1164,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-rose-400 block mb-1">Общ дълг / Debt (K)</span>
+                  <span className="text-xs font-bold text-rose-400 block mb-1">Общ дълг / Debt (K)</span>
                   <YellowNumberInput
                     value={quickDebt}
                     onChange={setQuickDebt}
@@ -1172,7 +1172,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div className="col-span-2">
-                  <span className="text-[11px] font-semibold text-indigo-400 block mb-1">Промяна акции / год. (− Buyback / + Dilution)</span>
+                  <span className="text-xs font-bold text-indigo-400 block mb-1">Промяна акции / год. (− Buyback / + Dilution)</span>
                   <YellowPercentInput
                     value={quickShareChange}
                     onChange={setQuickShareChange}
@@ -1187,7 +1187,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 <button
                   type="button"
                   onClick={handleApplyQuickCompany}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider cursor-pointer shadow-md shadow-indigo-600/30"
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase tracking-wider cursor-pointer shadow-md shadow-indigo-600/30"
                 >
                   ⚡ Приложи във всички 10 модела
                 </button>
@@ -1231,9 +1231,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] uppercase font-sans transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 group ${
+                    className={`px-3 py-1.5 rounded-xl text-xs uppercase font-sans transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 group ${
                       active
-                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30 font-black'
+                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30 font-extrabold'
                         : 'bg-bg/60 hover:bg-indigo-500/10 text-ink-muted hover:text-ink border-border/60 hover:border-indigo-500/30 font-bold'
                     }`}
                   >
@@ -1556,26 +1556,26 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       onClick={() => setChecklistViewMode('cards')}
                       className={`h-full px-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
                         checklistViewMode === 'cards'
-                          ? 'bg-indigo-600 text-white font-black shadow-xs'
+                          ? 'bg-indigo-600 text-white font-extrabold shadow-xs'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                       title="Преглед като адаптивни мобилни карти (без скрити елементи)"
                     >
                       <span>📱</span>
-                      <span className="text-[11px]">Карти</span>
+                      <span className="text-xs">Карти</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setChecklistViewMode('table')}
                       className={`h-full px-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
                         checklistViewMode === 'table'
-                          ? 'bg-indigo-600 text-white font-black shadow-xs'
+                          ? 'bg-indigo-600 text-white font-extrabold shadow-xs'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                       title="Преглед като класическа електронна таблица"
                     >
                       <span>📊</span>
-                      <span className="text-[11px]">Таблица</span>
+                      <span className="text-xs">Таблица</span>
                     </button>
                   </div>
                 )}
@@ -1587,7 +1587,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 <div className="flex items-center justify-between border-b border-border pb-2.5">
                   <div className="flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-emerald-400" />
-                    <h3 className="text-sm font-black uppercase tracking-wide text-ink">
+                    <h3 className="text-sm font-extrabold uppercase tracking-wide text-ink">
                       Точна Инструкция: Къде какво се попълва (Стъпка по стъпка)
                     </h3>
                   </div>
@@ -1606,13 +1606,13 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-black text-indigo-400 uppercase text-[11px]">Стъпка 1 — Бутон „Нова компания“</div>
+                    <div className="font-extrabold text-indigo-400 uppercase text-xs">Стъпка 1 — Бутон „Нова компания“</div>
                     <p className="text-ink-muted leading-relaxed">
                       Въвеждаш веднъж: <strong>Тикър, Цена ($), Акции (K), EPS ($), Дивидент ($), FCF (K), EBITDA (K)</strong> + опционално <strong>Кеш (K), Дълг (K) и Промяна акции %</strong>. С 1 клик се попълват всички 10 модела!
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-black text-emerald-400 uppercase text-[11px]">1. DCF 10Y & 2. FCF Multiple</div>
+                    <div className="font-extrabold text-emerald-400 uppercase text-xs">1. DCF 10Y & 2. FCF Multiple</div>
                     <p className="text-ink-muted leading-relaxed">
                       • <strong>FCF (K):</strong> Yahoo Finance → Cash Flow → <em>Free Cash Flow (TTM)</em>.<br />
                       • <strong>Discount Rate:</strong> <code>10%–12%</code> (желаната ти годишна доходност).<br />
@@ -1622,7 +1622,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-black text-sky-400 uppercase text-[11px]">3. EV/EBITDA & Баланс (Кеш / Дълг)</div>
+                    <div className="font-extrabold text-sky-400 uppercase text-xs">3. EV/EBITDA & Баланс (Кеш / Дълг)</div>
                     <p className="text-ink-muted leading-relaxed">
                       • <strong>EBITDA (K):</strong> Yahoo Finance → Income Statement → <em>EBITDA (TTM)</em>.<br />
                       • <strong>Кеш & Общ дълг (K):</strong> Balance Sheet → <em>Cash & Short Term Inv.</em> и <em>Total Debt</em> (изключително важно при EV/EBITDA!).<br />
@@ -1630,14 +1630,14 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-black text-indigo-400 uppercase text-[11px]">4. P/E Model & 5. Dividends Model</div>
+                    <div className="font-extrabold text-indigo-400 uppercase text-xs">4. P/E Model & 5. Dividends Model</div>
                     <p className="text-ink-muted leading-relaxed">
                       • <strong>P/E Model:</strong> попълваш <strong>EPS (TTM $)</strong> и очаквани P/E множители след 10 г. (напр. <code>25x / 18x / 12x</code>).<br />
                       • <strong>Dividends Model:</strong> попълваш <strong>Годишен дивидент / акция ($)</strong> и <em>Dividend Multiple = 100 / среден Div Yield %</em> (напр. при 2.5% yield → <code>40x</code>).
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-black text-amber-400 uppercase text-[11px]">Промяна на акциите (Buybacks %)</div>
+                    <div className="font-extrabold text-amber-400 uppercase text-xs">Промяна на акциите (Buybacks %)</div>
                     <p className="text-ink-muted leading-relaxed">
                       От <em>StockAnalysis → Income Statement → Shares Change (YoY)</em>:<br />
                       • <strong>Отрицателно (−2%)</strong> = компанията изкупува обратно акции (вдига справедливата цена).<br />
@@ -1645,7 +1645,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-black text-purple-400 uppercase text-[11px]">Финал — Stock Valuation (Тегла)</div>
+                    <div className="font-extrabold text-purple-400 uppercase text-xs">Финал — Stock Valuation (Тегла)</div>
                     <p className="text-ink-muted leading-relaxed">
                       Отваряш <strong>Stock Valuation</strong> (последен таб), включваш моделите, които пасват на сектора, нагласяш теглата да са <strong>100%</strong> (или ползваш <strong>Пресети</strong>) и получаваш крайната претеглена справедлива цена!
                     </p>

@@ -278,7 +278,7 @@ export const OverviewView: React.FC<{
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-end gap-3 text-xs">
               <div className="flex flex-col gap-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
                   Тикър
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -321,7 +321,7 @@ export const OverviewView: React.FC<{
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
                   Име на компания
                 </span>
                 <YellowTextInput
@@ -332,7 +332,7 @@ export const OverviewView: React.FC<{
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
                   Борса
                 </span>
                 <YellowTextInput
@@ -343,7 +343,7 @@ export const OverviewView: React.FC<{
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
                   Дата
                 </span>
                 <YellowTextInput
@@ -381,11 +381,11 @@ export const OverviewView: React.FC<{
           {/* Right Live Price & 52W Bar */}
           <div className="flex flex-wrap items-center gap-5">
             <div className="text-right">
-              <div className="text-[11px] uppercase tracking-wider text-ink-faint font-bold">
+              <div className="text-xs uppercase tracking-wider text-ink-faint font-bold">
                 Текуща Пазарна Цена
               </div>
               <div className="flex items-baseline gap-2.5 mt-1">
-                <span className="text-3xl font-black text-ink">
+                <span className="text-2xl font-mono font-extrabold tabular-nums text-ink">
                   ${fmtNum(state.currentPrice, 2)}
                 </span>
                 <span
@@ -463,7 +463,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">
+                    <span className="text-ink-faint font-bold text-xs truncate">
                       Current Price ($)
                     </span>
                     {grip}
@@ -480,7 +480,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">
+                    <span className="text-ink-faint font-bold text-xs truncate">
                       Market Cap (в хил. K)
                     </span>
                     {grip}
@@ -496,7 +496,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">
+                    <span className="text-ink-faint font-bold text-xs truncate">
                       Shares (в хил. K)
                     </span>
                     {grip}
@@ -512,7 +512,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">
+                    <span className="text-ink-faint font-bold text-xs truncate">
                       P/E Ratio
                     </span>
                     {grip}
@@ -529,7 +529,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">
+                    <span className="text-ink-faint font-bold text-xs truncate">
                       EPS (Печалба/акция)
                     </span>
                     {grip}
@@ -551,7 +551,7 @@ export const OverviewView: React.FC<{
                     </span>
                     {grip}
                   </div>
-                  <div className="text-lg font-black text-emerald-400 text-right tabular-nums">
+                  <div className="text-base font-mono font-extrabold text-emerald-400 text-right tabular-nums">
                     ${fmtNum(res.averagePrice, 2)}
                   </div>
                 </>
@@ -560,7 +560,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">Beta</span>
+                    <span className="text-ink-faint font-bold text-xs truncate">Beta</span>
                     {grip}
                   </div>
                   <YellowNumberInput
@@ -574,7 +574,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">Div Yield</span>
+                    <span className="text-ink-faint font-bold text-xs truncate">Div Yield</span>
                     {grip}
                   </div>
                   <YellowTextInput
@@ -589,7 +589,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">1Y Return</span>
+                    <span className="text-ink-faint font-bold text-xs truncate">1Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -603,7 +603,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">3Y Return</span>
+                    <span className="text-ink-faint font-bold text-xs truncate">3Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -617,7 +617,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">5Y Return</span>
+                    <span className="text-ink-faint font-bold text-xs truncate">5Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -631,7 +631,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-semibold truncate">10Y Return</span>
+                    <span className="text-ink-faint font-bold text-xs truncate">10Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -645,7 +645,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-faint font-semibold truncate">
+                    <span className="text-ink-faint font-bold text-xs truncate">
                       52-Седмичен Диапазон (Low / High)
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1696,7 +1696,7 @@ export const PeterLynchView: React.FC<{
                 Peter Lynch Fair Price (F14 = Growth × EPS × PEG)
               </span>
               <div className="mt-1.5 flex items-baseline gap-3 flex-wrap">
-                <span className="text-4xl font-black text-ink">
+                <span className="text-2xl font-mono font-extrabold tabular-nums text-ink">
                   ${fmtNum(res.fairPrice, 2)}
                 </span>
                 <span
@@ -1725,15 +1725,15 @@ export const PeterLynchView: React.FC<{
 
             <div className="flex items-center gap-4">
               <div className="text-right">
-                <div className="text-[11px] uppercase text-ink-faint font-semibold">
+                <div className="text-xs uppercase text-ink-faint font-bold">
                   Текуща цена
                 </div>
-                <div className="text-xl font-extrabold text-ink">
+                <div className="text-xl font-mono font-extrabold tabular-nums text-ink">
                   ${fmtNum(state.stockPrice, 2)}
                 </div>
               </div>
               <div
-                className={`px-5 py-2.5 rounded-xl font-black text-base tracking-widest border ${
+                className={`px-4 py-2 rounded-xl font-extrabold text-sm tracking-wider border ${
                   isBuy
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                     : 'bg-rose-500/15 border-rose-500/40 text-rose-400'
@@ -1793,7 +1793,7 @@ export const PeterLynchView: React.FC<{
                         />
                       </td>
                     ))}
-                    <td className="p-2 text-right font-black text-ink">
+                    <td className="p-2 text-right font-extrabold text-ink">
                       {fmtNum(res.avg5YNetIncome, 0)}
                     </td>
                   </tr>
@@ -1810,7 +1810,7 @@ export const PeterLynchView: React.FC<{
                         {fmtPct(g, 2)}
                       </td>
                     ))}
-                    <td className="p-2 text-right font-black text-emerald-400">
+                    <td className="p-2 text-right font-extrabold text-emerald-400">
                       {fmtPct(res.avg5YGrowth, 2)}
                     </td>
                   </tr>
@@ -2120,10 +2120,10 @@ export const MultipleModelsView: React.FC<{
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-black uppercase text-ink tracking-tight">
+                <h2 className="text-sm sm:text-base font-extrabold text-ink tracking-tight">
                   Peers Comps — Сравнителна Оценка (Multiples)
                 </h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                   EV/Rev • EV/EBITDA • P/E
                 </span>
               </div>
@@ -2135,7 +2135,7 @@ export const MultipleModelsView: React.FC<{
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Median vs Average Segmented Toggle */}
-            <div className="inline-flex items-center bg-bg border border-border rounded-xl p-0.5 text-[11px] font-bold">
+            <div className="inline-flex items-center bg-bg border border-border rounded-xl p-0.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setBasis('median')}
@@ -2161,7 +2161,7 @@ export const MultipleModelsView: React.FC<{
             </div>
 
             {/* Full vs Compact Table Toggle (Full 1:1 Excel by default) */}
-            <div className="inline-flex items-center bg-bg border border-border rounded-xl p-0.5 text-[11px] font-bold">
+            <div className="inline-flex items-center bg-bg border border-border rounded-xl p-0.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setTableMode('full')}
@@ -2215,7 +2215,7 @@ export const MultipleModelsView: React.FC<{
         {showDesc && (
           <div className="bg-indigo-500/[0.06] dark:bg-indigo-500/[0.09] border border-indigo-500/25 rounded-xl p-3.5 text-xs space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-black uppercase tracking-wider text-indigo-400 flex items-center gap-1.5 text-[11px]">
+              <span className="font-extrabold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5 text-[11px]">
                 <BookOpen className="w-3.5 h-3.5" />
                 Как работи сравнителната оценка (Wall Street Comps) и как да я ползваш
               </span>
@@ -2230,15 +2230,15 @@ export const MultipleModelsView: React.FC<{
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] leading-relaxed text-ink-muted">
               <div className="bg-card/80 border border-border/70 rounded-xl p-2.5">
-                <div className="font-black text-indigo-400 mb-1">1. EV / Revenue (Приходи)</div>
+                <div className="font-extrabold text-indigo-400 mb-1">1. EV / Revenue (Приходи)</div>
                 Сравнява общата стойност на бизнеса (<code>EV = Market Cap + Net Debt</code>) спрямо годишните приходи. Най-полезен за <strong>бързорастящи / Tech / SaaS</strong> компании или бизнеси с временно ниска печалба.
               </div>
               <div className="bg-card/80 border border-border/70 rounded-xl p-2.5">
-                <div className="font-black text-sky-400 mb-1">2. EV / EBITDA (Оперативна печалба)</div>
+                <div className="font-extrabold text-sky-400 mb-1">2. EV / EBITDA (Оперативна печалба)</div>
                 <strong>Златният стандарт на инвестиционните банки</strong> — отчита нетния дълг (<code>Net Debt = Дълг − Кеш</code>) и позволява честно сравнение на компании с различна задлъжнялост и данъци.
               </div>
               <div className="bg-card/80 border border-border/70 rounded-xl p-2.5">
-                <div className="font-black text-emerald-400 mb-1">3. P / E (Нетна печалба)</div>
+                <div className="font-extrabold text-emerald-400 mb-1">3. P / E (Нетна печалба)</div>
                 Класическо сравнение <code>Equity Value / Net Income</code>. Най-точен за <strong>зрели, стабилно печеливши</strong> компании. Всички 3 мултипъла се включват/изключват с 1 клик от картите отдолу.
               </div>
             </div>
@@ -2261,15 +2261,15 @@ export const MultipleModelsView: React.FC<{
           <div className="bg-bg/80 border border-emerald-500/35 rounded-xl p-3.5 flex flex-col justify-between gap-1.5 relative overflow-hidden">
             <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-400" />
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
                 Справедлива цена ({basis === 'median' ? 'Median' : 'Average'})
               </span>
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
             </div>
-            <div className="text-2xl xl:text-[28px] font-black text-ink tracking-tight leading-tight">
+            <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink tracking-tight leading-tight">
               ${fmtNum(combinedFv, 2)}
             </div>
-            <div className="text-[11px] font-medium text-ink-faint">
+            <div className="text-xs font-medium text-ink-faint">
               {isNum(res.rangeLow) && isNum(res.rangeHigh) ? (
                 <>
                   25th–75th диапазон:{' '}
@@ -2287,15 +2287,15 @@ export const MultipleModelsView: React.FC<{
           <div className="bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5 relative overflow-hidden">
             <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-indigo-500 to-violet-500" />
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-ink-faint">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint">
                 Текуща пазарна цена ({state.targetTicker || 'Target'})
               </span>
               <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
             </div>
-            <div className="text-2xl xl:text-[28px] font-black text-ink tracking-tight leading-tight">
+            <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink tracking-tight leading-tight">
               ${fmtNum(curP, 2)}
             </div>
-            <div className="text-[11px] font-medium text-ink-faint truncate">
+            <div className="text-xs font-medium text-ink-faint truncate">
               {state.targetCompany || 'Целева компания'} • {state.peers.length} конкурента
             </div>
           </div>
@@ -2315,14 +2315,14 @@ export const MultipleModelsView: React.FC<{
             />
             <div className="flex items-center justify-between gap-2">
               <span
-                className={`text-[10px] font-black uppercase tracking-wider ${
+                className={`text-[11px] font-extrabold uppercase tracking-wider ${
                   isBuy ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
                 {isBuy ? 'Подценена (Upside)' : 'Надценена (Downside)'}
               </span>
               <span
-                className={`px-2.5 py-0.5 rounded-md font-black text-[10px] tracking-widest border ${
+                className={`px-2.5 py-0.5 rounded-md font-extrabold text-[10px] tracking-widest border ${
                   isBuy
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                     : 'bg-rose-500/15 border-rose-500/40 text-rose-400'
@@ -2332,7 +2332,7 @@ export const MultipleModelsView: React.FC<{
               </span>
             </div>
             <div
-              className={`text-2xl xl:text-[28px] font-black tracking-tight leading-tight flex items-center gap-1.5 ${
+              className={`text-xl sm:text-2xl font-mono font-extrabold tabular-nums tracking-tight leading-tight flex items-center gap-1.5 ${
                 isBuy ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
@@ -2345,7 +2345,7 @@ export const MultipleModelsView: React.FC<{
                 {diffPct >= 0 ? `+${diffPct.toFixed(2)}%` : `${diffPct.toFixed(2)}%`}
               </span>
             </div>
-            <div className="text-[11px] font-semibold text-ink-muted">
+            <div className="text-xs font-bold text-ink-muted">
               Разлика:{' '}
               <span className={isBuy ? 'text-emerald-400' : 'text-rose-400'}>
                 {diffAbs >= 0 ? '+' : '-'}${fmtNum(Math.abs(diffAbs), 2)}
@@ -2378,7 +2378,7 @@ export const MultipleModelsView: React.FC<{
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: mc.color }}
                     />
-                    <span className="text-xs font-black uppercase tracking-wider text-ink">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-ink">
                       {mc.title}
                     </span>
                   </div>
@@ -2409,14 +2409,14 @@ export const MultipleModelsView: React.FC<{
                     <div className="text-[10px] font-bold uppercase text-ink-faint">
                       Implied Цена
                     </div>
-                    <div className="text-2xl font-black text-ink">
+                    <div className="text-2xl font-extrabold text-ink">
                       {isNum(impliedP) ? `$${fmtNum(impliedP, 2)}` : 'n/a'}
                     </div>
                   </div>
                   {isNum(impliedP) && curP > 0 && (
                     <div className="text-right">
                       <span
-                        className={`text-[10px] font-black px-1.5 py-0.5 rounded border ${
+                        className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${
                           mcBuy
                             ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                             : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
@@ -2455,7 +2455,7 @@ export const MultipleModelsView: React.FC<{
       <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
         <div className="bg-bg/70 px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <div className="text-xs font-black uppercase tracking-wider text-ink flex items-center gap-2 flex-wrap">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-ink flex items-center gap-2 flex-wrap">
               <span>Comparable Company Valuation Multiples</span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                 Суми в хил. (K)
@@ -2529,7 +2529,7 @@ export const MultipleModelsView: React.FC<{
               <table className="w-full text-[10.5px] 2xl:text-xs border-collapse tabular-nums">
                 <thead>
                   {/* Row 4: Section Group Headers (Exact Excel: Market Data | Financials | Valuation) */}
-                  <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[9px] 2xl:text-[10px] uppercase tracking-wider font-black border-b border-slate-700/80">
+                  <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[9px] 2xl:text-[10px] uppercase tracking-wider font-extrabold border-b border-slate-700/80">
                     <th colSpan={2} className="py-1.5 px-1.5 text-left text-slate-300">
                       Ticker & Company
                     </th>
@@ -2576,13 +2576,13 @@ export const MultipleModelsView: React.FC<{
                         <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold">Net Inc</th>
                       </>
                     )}
-                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-black text-indigo-300 border-l border-slate-700/70">
+                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-indigo-300 border-l border-slate-700/70">
                       EV/Rev
                     </th>
-                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-black text-sky-300">
+                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-sky-300">
                       EV/EBITDA
                     </th>
-                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-black text-emerald-300">
+                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-emerald-300">
                       P/E
                     </th>
                     <th className="py-1.5 px-0.5 text-center w-6" />
@@ -2611,7 +2611,7 @@ export const MultipleModelsView: React.FC<{
                                 fetchTargetLive();
                               }
                             }}
-                            className="w-full bg-transparent text-[10.5px] font-black uppercase text-amber-950 dark:text-amber-100 focus:outline-none"
+                            className="w-full bg-transparent text-[10.5px] font-extrabold uppercase text-amber-950 dark:text-amber-100 focus:outline-none"
                           />
                         </div>
                         <button
@@ -2642,7 +2642,7 @@ export const MultipleModelsView: React.FC<{
                       ) : (
                         <span
                           title={`${state.targetCompany} (Целева компания)`}
-                          className="font-black text-indigo-400 truncate block"
+                          className="font-extrabold text-indigo-400 truncate block"
                         >
                           {state.targetCompany || '—'}
                         </span>
@@ -2659,7 +2659,7 @@ export const MultipleModelsView: React.FC<{
                           className="w-24 py-0.5!"
                         />
                       ) : (
-                        <span className="font-black text-ink">
+                        <span className="font-extrabold text-ink">
                           ${fmtNum(state.targetCurrentPrice, 2)}
                         </span>
                       )}
@@ -2760,17 +2760,17 @@ export const MultipleModelsView: React.FC<{
                         </td>
                       </>
                     )}
-                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-black text-indigo-400 border-l border-border/60 whitespace-nowrap">
+                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-indigo-400 border-l border-border/60 whitespace-nowrap">
                       {fmtMult(res.targetComputed.evRevenue)}
                     </td>
-                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-black text-sky-400 whitespace-nowrap">
+                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-sky-400 whitespace-nowrap">
                       {fmtMult(res.targetComputed.evEbitda)}
                     </td>
-                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-black text-emerald-400 whitespace-nowrap">
+                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-emerald-400 whitespace-nowrap">
                       {fmtMult(res.targetComputed.pe)}
                     </td>
                     <td
-                      className="py-1.5 px-0.5 text-center text-indigo-400 font-black"
+                      className="py-1.5 px-0.5 text-center text-indigo-400 font-extrabold"
                       title="Целева компания (изключена от статистиката)"
                     >
                       ★
@@ -2996,7 +2996,7 @@ export const MultipleModelsView: React.FC<{
                       key={row.key}
                       className={
                         row.active
-                          ? 'bg-indigo-500/15 dark:bg-indigo-500/20 font-black'
+                          ? 'bg-indigo-500/15 dark:bg-indigo-500/20 font-extrabold'
                           : 'bg-sky-500/[0.06] dark:bg-sky-500/[0.08]'
                       }
                     >
@@ -3007,7 +3007,7 @@ export const MultipleModelsView: React.FC<{
                         <div className="flex items-center gap-2">
                           <span>{row.label}</span>
                           {row.active && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-gradient-to-r from-indigo-600 to-violet-600 text-white">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-gradient-to-r from-indigo-600 to-violet-600 text-white">
                               Избрана база
                             </span>
                           )}
@@ -3032,7 +3032,7 @@ export const MultipleModelsView: React.FC<{
                   </tr>
 
                   {/* ROW 23: TARGET IMPLIED VALUATION SUBHEADER (Exact Excel Row 23) */}
-                  <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] uppercase tracking-wider font-black">
+                  <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] uppercase tracking-wider font-extrabold">
                     <td colSpan={leftSpan} className="py-2 px-3">
                       {state.targetCompany || state.targetTicker || 'Target Company'} — Оценка по конкуренти ({basis === 'median' ? 'Median' : 'Average'})
                     </td>
@@ -3151,7 +3151,7 @@ export const MultipleModelsView: React.FC<{
                   </tr>
 
                   {/* ROW 28: Implied Value Per Share (Exact Excel Blue/Indigo Result Row) */}
-                  <tr className="bg-indigo-500/15 dark:bg-indigo-500/20 font-black border-t-2 border-indigo-500/40">
+                  <tr className="bg-indigo-500/15 dark:bg-indigo-500/20 font-extrabold border-t-2 border-indigo-500/40">
                     <td colSpan={leftSpan} className="py-2.5 px-3 text-ink uppercase text-[11px]">
                       <span className="inline-flex items-center">
                         Implied Value Per Share ($)
@@ -3163,17 +3163,17 @@ export const MultipleModelsView: React.FC<{
                         />
                       </span>
                     </td>
-                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-black text-indigo-400 border-l border-border/60 whitespace-nowrap">
+                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-extrabold text-indigo-400 border-l border-border/60 whitespace-nowrap">
                       {isNum(res.implied.evRevenue.impliedPrice)
                         ? `$${fmtNum(res.implied.evRevenue.impliedPrice, 2)}`
                         : 'n/a'}
                     </td>
-                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-black text-sky-400 whitespace-nowrap">
+                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-extrabold text-sky-400 whitespace-nowrap">
                       {isNum(res.implied.evEbitda.impliedPrice)
                         ? `$${fmtNum(res.implied.evEbitda.impliedPrice, 2)}`
                         : 'n/a'}
                     </td>
-                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-black text-emerald-400 whitespace-nowrap">
+                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-extrabold text-emerald-400 whitespace-nowrap">
                       {isNum(res.implied.pe.impliedPrice)
                         ? `$${fmtNum(res.implied.pe.impliedPrice, 2)}`
                         : 'n/a'}
@@ -3188,7 +3188,7 @@ export const MultipleModelsView: React.FC<{
 
         {/* ROWS 30-33: EXACT NOTES FROM UPLOADED EXCEL */}
         <div className="bg-bg/60 border-t border-border px-4 py-3 text-[11px] text-ink-faint space-y-1">
-          <div className="font-black text-ink-muted uppercase tracking-wider text-[10px]">
+          <div className="font-extrabold text-ink-muted uppercase tracking-wider text-[10px]">
             Бележки:
           </div>
           <div>
@@ -3594,10 +3594,10 @@ export const StockValuationView: React.FC<{
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-black uppercase text-ink tracking-tight">
+                <h2 className="text-sm sm:text-base font-extrabold text-ink tracking-tight">
                   Stock Valuation — Модели и Тегла
                 </h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                   {state.ticker || '—'}
                   {state.sector ? ` • ${state.sector}` : ''}
                 </span>
@@ -3610,7 +3610,7 @@ export const StockValuationView: React.FC<{
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Segmented Mode Switch */}
-            <div className="inline-flex items-center bg-bg border border-border rounded-xl p-0.5 text-[11px] font-bold">
+            <div className="inline-flex items-center bg-bg border border-border rounded-xl p-0.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => onChange({ ...state, useLinkedModels: true })}
@@ -3656,15 +3656,15 @@ export const StockValuationView: React.FC<{
               <div className="bg-bg/80 border border-emerald-500/35 rounded-xl p-3.5 flex flex-col justify-between gap-1.5 relative overflow-hidden min-w-0">
                 <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-400" />
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 truncate">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 truncate">
                     Справедлива цена
                   </span>
                   <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                 </div>
-                <div className="text-xl xl:text-[26px] font-black text-ink tracking-tight leading-tight truncate">
+                <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink tracking-tight leading-tight truncate">
                   ${fmtNum(fv, 2)}
                 </div>
-                <div className="text-[11px] font-medium text-ink-faint truncate">
+                <div className="text-xs font-medium text-ink-faint truncate">
                   Претеглена ({activeModels.length} активни модела)
                 </div>
               </div>
@@ -3673,12 +3673,12 @@ export const StockValuationView: React.FC<{
               <div className="bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5 relative overflow-hidden min-w-0">
                 <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-indigo-500 to-sky-400" />
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-ink-faint truncate">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint truncate">
                     Пазарна цена
                   </span>
                   <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
                 </div>
-                <div className="text-xl xl:text-[26px] font-black text-ink tracking-tight leading-tight truncate">
+                <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink tracking-tight leading-tight truncate">
                   ${fmtNum(state.currentPrice, 2)}
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -3709,14 +3709,14 @@ export const StockValuationView: React.FC<{
                 />
                 <div className="flex items-center justify-between gap-1.5">
                   <span
-                    className={`text-[10px] font-black uppercase tracking-wider truncate ${
+                    className={`text-[11px] font-extrabold uppercase tracking-wider truncate ${
                       isBuy ? 'text-emerald-400' : 'text-rose-400'
                     }`}
                   >
                     {isBuy ? 'Подценена' : 'Надценена'}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-md font-black text-[10px] tracking-widest border shrink-0 ${
+                    className={`px-2 py-0.5 rounded-md font-extrabold text-[10px] tracking-widest border shrink-0 ${
                       isBuy
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                         : 'bg-rose-500/15 border-rose-500/40 text-rose-400'
@@ -3726,7 +3726,7 @@ export const StockValuationView: React.FC<{
                   </span>
                 </div>
                 <div
-                  className={`text-xl xl:text-[26px] font-black tracking-tight leading-tight flex items-center gap-1 whitespace-nowrap ${
+                  className={`text-xl sm:text-2xl font-mono font-extrabold tabular-nums tracking-tight leading-tight flex items-center gap-1 whitespace-nowrap ${
                     isBuy ? 'text-emerald-400' : 'text-rose-400'
                   }`}
                 >
@@ -3739,7 +3739,7 @@ export const StockValuationView: React.FC<{
                     {diffPct >= 0 ? `+${diffPct.toFixed(2)}%` : `${diffPct.toFixed(2)}%`}
                   </span>
                 </div>
-                <div className="text-[11px] font-semibold text-ink-muted truncate">
+                <div className="text-xs font-bold text-ink-muted truncate">
                   Разлика:{' '}
                   <span className={isBuy ? 'text-emerald-400' : 'text-rose-400'}>
                     {diffAbs >= 0 ? '+' : '-'}${fmtNum(Math.abs(diffAbs), 2)}
@@ -3815,7 +3815,7 @@ export const StockValuationView: React.FC<{
           {/* Right 5 Cols: Live Allocation Donut + Strategy Presets */}
           <div className="lg:col-span-5 bg-bg/70 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
-              <span className="text-xs font-black uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Разпределение на теглата</span>
               </span>
@@ -3823,13 +3823,13 @@ export const StockValuationView: React.FC<{
                 <button
                   type="button"
                   onClick={normalizeWeightsTo100}
-                  className="px-2.5 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black cursor-pointer shadow-xs flex items-center gap-1 transition-colors"
+                  className="px-2.5 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-extrabold cursor-pointer shadow-xs flex items-center gap-1 transition-colors"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>До 100%</span>
                 </button>
               ) : (
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
                   ✓ 100% Балансирано
                 </span>
               )}
@@ -3866,7 +3866,7 @@ export const StockValuationView: React.FC<{
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center tabular-nums">
                   <span
-                    className={`text-lg font-black leading-none ${
+                    className={`text-lg font-extrabold leading-none ${
                       isWeightExact ? 'text-ink' : 'text-rose-400'
                     }`}
                   >
@@ -3896,7 +3896,7 @@ export const StockValuationView: React.FC<{
                         />
                         <span className="truncate">{m.shortLabel}</span>
                       </span>
-                      <span className="font-black text-ink shrink-0">
+                      <span className="font-extrabold text-ink shrink-0">
                         {fmtPct(m.weight, 0)}
                       </span>
                     </div>
@@ -3907,7 +3907,7 @@ export const StockValuationView: React.FC<{
 
             {/* Quick Presets Row */}
             <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-ink-faint mr-0.5">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint mr-0.5">
                 Пресети:
               </span>
               {(
@@ -3945,7 +3945,7 @@ export const StockValuationView: React.FC<{
         <div className="bg-bg/70 border-b border-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
-            <span className="text-xs font-black uppercase tracking-wider text-ink">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-ink">
               Конфигурация на 7-те Модела за Оценка
             </span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 tabular-nums">
@@ -3961,16 +3961,16 @@ export const StockValuationView: React.FC<{
           <table className="w-full text-xs border-collapse tabular-nums">
             <thead>
               <tr className="bg-bg/50 text-ink-faint border-b border-border text-[10px] uppercase tracking-wider">
-                <th className="py-2.5 pl-4 pr-2 text-left font-black w-14">Статус</th>
-                <th className="py-2.5 px-2 text-left font-black">Модел</th>
-                <th className="py-2.5 px-2 text-right font-black">Справедлива цена</th>
-                <th className="py-2.5 px-3 text-left font-black hidden xl:table-cell w-44">
+                <th className="py-2.5 pl-4 pr-2 text-left font-extrabold w-14">Статус</th>
+                <th className="py-2.5 px-2 text-left font-extrabold">Модел</th>
+                <th className="py-2.5 px-2 text-right font-extrabold">Справедлива цена</th>
+                <th className="py-2.5 px-3 text-left font-extrabold hidden xl:table-cell w-44">
                   Спрямо пазара
                 </th>
-                <th className="py-2.5 px-2 text-center font-black min-w-[215px]">
+                <th className="py-2.5 px-2 text-center font-extrabold min-w-[215px]">
                   Тегло (%)
                 </th>
-                <th className="py-2.5 pl-2 pr-4 text-right font-black">Принос ($)</th>
+                <th className="py-2.5 pl-2 pr-4 text-right font-extrabold">Принос ($)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -4038,7 +4038,7 @@ export const StockValuationView: React.FC<{
                             )}
                             {val > 0 && curPrice > 0 && (
                               <span
-                                className={`text-[9px] font-black px-1.5 py-0.5 rounded-md border ${
+                                className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border ${
                                   modelBuy
                                     ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                                     : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
@@ -4074,7 +4074,7 @@ export const StockValuationView: React.FC<{
                         />
                       ) : (
                         <div className="flex flex-col items-end">
-                          <span className="font-black text-sm text-ink">
+                          <span className="font-extrabold text-sm text-ink">
                             ${fmtNum(m.value, 2)}
                           </span>
                           {val > 0 && curPrice > 0 && (
@@ -4136,7 +4136,7 @@ export const StockValuationView: React.FC<{
 
                     {/* Dollar Contribution */}
                     <td
-                      className={`py-2.5 pl-2 pr-4 text-right font-black text-sm whitespace-nowrap ${
+                      className={`py-2.5 pl-2 pr-4 text-right font-extrabold text-sm whitespace-nowrap ${
                         isActive ? 'text-ink' : 'text-ink-faint'
                       }`}
                     >
@@ -4147,7 +4147,7 @@ export const StockValuationView: React.FC<{
               })}
             </tbody>
             <tfoot>
-              <tr className="bg-bg/80 border-t border-border font-black">
+              <tr className="bg-bg/80 border-t border-border font-extrabold">
                 <td colSpan={3} className="py-3 pl-4 pr-2 text-ink uppercase text-[11px] tracking-wider">
                   Комбинирана Справедлива Цена ({activeModels.length} модела)
                 </td>

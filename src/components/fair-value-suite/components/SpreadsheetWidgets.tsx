@@ -133,7 +133,7 @@ export const InfoBadge: React.FC<{
             }}
             className="z-[9999] rounded-2xl bg-card/98 backdrop-blur-md border border-border shadow-2xl p-3.5 text-left font-normal normal-case tracking-normal pointer-events-auto"
           >
-            <div className="text-[11px] font-black text-ink border-b border-border pb-1.5 mb-2 flex items-center justify-between gap-2">
+            <div className="text-[11px] font-extrabold text-ink border-b border-border pb-1.5 mb-2 flex items-center justify-between gap-2">
               <span className="truncate">{title}</span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
@@ -265,7 +265,7 @@ export const YellowNumberInput: React.FC<YellowNumberInputProps> = ({
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         onChange={handleChange}
-        className={`w-full bg-transparent text-xs font-bold tabular-nums text-amber-950 dark:text-amber-100 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none ${
+        className={`w-full bg-transparent text-xs font-mono font-bold tabular-nums text-amber-950 dark:text-amber-100 placeholder-amber-700/40 dark:placeholder-amber-200/35 focus:outline-none ${
           align === 'right'
             ? 'text-right'
             : align === 'center'
@@ -387,7 +387,7 @@ export const SheetTopBanner: React.FC<{
             <Calculator className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-black uppercase text-ink tracking-tight flex items-center gap-2 flex-wrap">
+            <h2 className="text-sm sm:text-base font-extrabold text-ink tracking-tight flex items-center gap-2 flex-wrap">
               {modelTitle}
             </h2>
             {modelSubtitle && (
@@ -416,7 +416,7 @@ export const SheetTopBanner: React.FC<{
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
       <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-[11px] font-bold uppercase tracking-wider text-ink-faint block mb-1">
+        <label className="text-xs font-bold uppercase tracking-wider text-ink-faint block mb-1">
           {companyLabel}
         </label>
         <YellowTextInput
@@ -427,7 +427,7 @@ export const SheetTopBanner: React.FC<{
       </div>
 
       <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-[11px] font-bold uppercase tracking-wider text-ink-faint flex items-center justify-between mb-1">
+        <label className="text-xs font-bold uppercase tracking-wider text-ink-faint flex items-center justify-between mb-1">
           <span>{priceLabel}</span>
           <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
         </label>
@@ -441,7 +441,7 @@ export const SheetTopBanner: React.FC<{
 
       {extraLeftLabel && onExtraLeftChange ? (
         <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-ink-faint flex items-center mb-1">
+          <label className="text-xs font-bold uppercase tracking-wider text-ink-faint flex items-center mb-1">
             <span>{extraLeftLabel}</span>
             {extraLeftComment && (
               <InfoBadge title={extraLeftLabel} textBg={extraLeftComment} />
@@ -458,7 +458,7 @@ export const SheetTopBanner: React.FC<{
       )}
 
       <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-[11px] font-bold uppercase tracking-wider text-ink-faint flex items-center justify-between mb-1">
+        <label className="text-xs font-bold uppercase tracking-wider text-ink-faint flex items-center justify-between mb-1">
           <span>Дата на анализа</span>
           <Calendar className="w-3.5 h-3.5 text-ink-faint" />
         </label>
@@ -516,17 +516,17 @@ export const HeroValuationCard: React.FC<{
         {/* Clean Header Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-border/60">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-black uppercase tracking-wider text-ink">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-ink">
               {title}
             </span>
             {subtitle && (
-              <span className="text-[11px] font-medium text-ink-faint">
+              <span className="text-xs font-medium text-ink-faint">
                 • {subtitle}
               </span>
             )}
           </div>
           <span
-            className={`px-3 py-1 rounded-lg font-black text-xs tracking-widest border ${
+            className={`px-3 py-1 rounded-lg font-extrabold text-xs tracking-widest border ${
               isBuy
                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                 : 'bg-rose-500/15 border-rose-500/40 text-rose-400'
@@ -541,16 +541,16 @@ export const HeroValuationCard: React.FC<{
           {/* Card 1: Fair Value */}
           <div className="bg-bg/80 border border-emerald-500/30 rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
                 Справедлива цена
               </span>
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
             </div>
-            <div className="text-2xl sm:text-[26px] font-black text-ink leading-tight tracking-tight">
+            <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink leading-tight tracking-tight">
               {prefix}
               {fmtNum(fv, decimals)}
             </div>
-            <div className="text-[11px] font-medium text-ink-faint">
+            <div className="text-xs font-medium text-ink-faint">
               Fair Value (Претеглена)
             </div>
           </div>
@@ -558,16 +558,16 @@ export const HeroValuationCard: React.FC<{
           {/* Card 2: Current / Market Price */}
           <div className="bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-ink-faint">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint">
                 {marketBenchmarkLabel}
               </span>
               <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
             </div>
-            <div className="text-2xl sm:text-[26px] font-black text-ink leading-tight tracking-tight">
+            <div className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums text-ink leading-tight tracking-tight">
               {prefix}
               {fmtNum(marketBenchmark, decimals)}
             </div>
-            <div className="text-[11px] font-medium text-ink-faint">
+            <div className="text-xs font-medium text-ink-faint">
               Текуща цена на оценка
             </div>
           </div>
@@ -582,7 +582,7 @@ export const HeroValuationCard: React.FC<{
           >
             <div className="flex items-center justify-between gap-1">
               <span
-                className={`text-[10px] font-black uppercase tracking-wider ${
+                className={`text-[11px] font-extrabold uppercase tracking-wider ${
                   isBuy ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
@@ -595,13 +595,13 @@ export const HeroValuationCard: React.FC<{
               )}
             </div>
             <div
-              className={`text-2xl sm:text-[26px] font-black leading-tight tracking-tight ${
+              className={`text-xl sm:text-2xl font-mono font-extrabold tabular-nums leading-tight tracking-tight ${
                 isBuy ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
               {diffPct >= 0 ? `+${diffPct.toFixed(2)}%` : `${diffPct.toFixed(2)}%`}
             </div>
-            <div className="text-[11px] font-semibold text-ink-muted">
+            <div className="text-xs font-bold text-ink-muted">
               Разлика:{' '}
               <span className={isBuy ? 'text-emerald-400' : 'text-rose-400'}>
                 {diffAbs >= 0 ? '+' : '-'}
@@ -679,7 +679,7 @@ export const HeroValuationCard: React.FC<{
       {/* Right 5 Cols: Interactive Scenario Weights Table */}
       <div className="lg:col-span-5 bg-bg/70 border border-border rounded-xl p-3.5">
         <div className="flex items-center justify-between border-b border-border/70 pb-2 mb-2.5">
-          <span className="text-xs font-black uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5 text-indigo-400" />
             Тегла на сценариите
           </span>
@@ -728,7 +728,7 @@ export const HeroValuationCard: React.FC<{
                   )}
                 </div>
                 <div className="col-span-4 text-right tabular-nums">
-                  <div className="font-black text-ink">
+                  <div className="font-mono font-extrabold text-ink">
                     {prefix}
                     {fmtNum(r.intrinsicValue, decimals)}
                   </div>
@@ -756,7 +756,7 @@ export const RoiCalculatorCard: React.FC<{
   onChange: (next: RoiInput) => void;
 }> = ({ title = 'ROI Калкулатор (CAGR)', input, result, onChange }) => (
   <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-    <div className="bg-bg/70 border-b border-border px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-ink flex items-center justify-between">
+    <div className="bg-bg/70 border-b border-border px-3.5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-ink flex items-center justify-between">
       <span className="flex items-center gap-1.5">
         <Percent className="w-3.5 h-3.5 text-indigo-400" />
         {title}
@@ -770,7 +770,7 @@ export const RoiCalculatorCard: React.FC<{
     </div>
     <div className="p-3.5 space-y-2 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-ink-muted font-medium">Начална сума (Invested)</span>
+        <span className="text-ink-muted font-bold">Начална сума (Invested)</span>
         <YellowNumberInput
           value={input.invested}
           onChange={(invested) => onChange({ ...input, invested })}
@@ -778,7 +778,7 @@ export const RoiCalculatorCard: React.FC<{
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-ink-muted font-medium">Крайна сума (Returned)</span>
+        <span className="text-ink-muted font-bold">Крайна сума (Returned)</span>
         <YellowNumberInput
           value={input.returned}
           onChange={(returned) => onChange({ ...input, returned })}
@@ -786,7 +786,7 @@ export const RoiCalculatorCard: React.FC<{
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-ink-muted font-medium">Период (Years)</span>
+        <span className="text-ink-muted font-bold">Период (Years)</span>
         <YellowNumberInput
           value={input.years}
           onChange={(years) => onChange({ ...input, years })}
@@ -797,7 +797,7 @@ export const RoiCalculatorCard: React.FC<{
         <div className="bg-bg/80 border border-border/70 rounded-xl p-2">
           <div className="text-[10px] text-ink-faint uppercase font-bold">Общ ROI</div>
           <div
-            className={`text-xs font-black mt-0.5 ${
+            className={`text-xs font-extrabold mt-0.5 ${
               (result.roi ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
             }`}
           >
@@ -805,9 +805,9 @@ export const RoiCalculatorCard: React.FC<{
           </div>
         </div>
         <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-2">
-          <div className="text-[10px] text-indigo-400 uppercase font-black">Годишен (CAGR)</div>
+          <div className="text-[10px] text-indigo-400 uppercase font-extrabold">Годишен (CAGR)</div>
           <div
-            className={`text-xs font-black mt-0.5 ${
+            className={`text-xs font-extrabold mt-0.5 ${
               (result.annualized ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
             }`}
           >
@@ -816,7 +816,7 @@ export const RoiCalculatorCard: React.FC<{
         </div>
         <div className="bg-bg/80 border border-border/70 rounded-xl p-2">
           <div className="text-[10px] text-ink-faint uppercase font-bold">Печалба</div>
-          <div className="text-xs font-black text-ink mt-0.5">
+          <div className="text-xs font-extrabold text-ink mt-0.5">
             {fmtCompact(result.gain)}
           </div>
         </div>
@@ -865,7 +865,7 @@ export const History10YTable: React.FC<{
             <BarChart3 className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-ink tracking-tight">
+            <h3 className="text-sm font-extrabold text-ink tracking-tight">
               {title}
             </h3>
             <p className="text-[11px] text-ink-faint">
@@ -877,14 +877,14 @@ export const History10YTable: React.FC<{
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
           <div className="flex items-center gap-1.5 bg-card border border-border rounded-xl px-3 py-1 text-xs">
             <span className="text-ink-faint">Средно (10Y):</span>
-            <span className="font-black text-ink">
+            <span className="font-extrabold text-ink">
               {fmtNum(result.average, decimals)}
             </span>
           </div>
           <div className="flex items-center gap-1.5 bg-card border border-border rounded-xl px-3 py-1 text-xs">
             <span className="text-ink-faint">Среден ръст:</span>
             <span
-              className={`font-black ${
+              className={`font-extrabold ${
                 (result.averageGrowth ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
@@ -894,7 +894,7 @@ export const History10YTable: React.FC<{
           <div className="flex items-center gap-1.5 bg-indigo-500/10 border border-indigo-500/30 rounded-xl px-3 py-1 text-xs">
             <span className="text-indigo-400 font-bold">CAGR:</span>
             <span
-              className={`font-black ${
+              className={`font-extrabold ${
                 (result.cagr ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
@@ -1013,7 +1013,7 @@ export const History10YTable: React.FC<{
                     </span>
                   </th>
                 ))}
-                <th className="px-3 py-1.5 text-right font-black text-indigo-400 bg-bg">
+                <th className="px-3 py-1.5 text-right font-extrabold text-indigo-400 bg-bg">
                   Average
                 </th>
               </tr>
@@ -1029,7 +1029,7 @@ export const History10YTable: React.FC<{
                     />
                   </td>
                 ))}
-                <td className="px-3 py-1.5 text-right font-black text-ink bg-bg/60 whitespace-nowrap">
+                <td className="px-3 py-1.5 text-right font-extrabold text-ink bg-bg/60 whitespace-nowrap">
                   {fmtNum(result.average, decimals)}
                 </td>
               </tr>
@@ -1048,7 +1048,7 @@ export const History10YTable: React.FC<{
                     {i === 0 ? '—' : fmtPct(g, 2)}
                   </td>
                 ))}
-                <td className="px-3 py-1.5 text-right font-black text-emerald-400 bg-bg/80 whitespace-nowrap">
+                <td className="px-3 py-1.5 text-right font-extrabold text-emerald-400 bg-bg/80 whitespace-nowrap">
                   {fmtPct(result.averageGrowth, 2)}
                 </td>
               </tr>
@@ -1100,7 +1100,7 @@ export const WeightedSummaryTable: React.FC<{
   return (
     <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
       <div
-        className={`bg-bg/70 border-b border-border px-4 py-2.5 text-xs font-black uppercase tracking-wider text-ink gap-2 ${
+        className={`bg-bg/70 border-b border-border px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-ink gap-2 ${
           extraHeaderAlign === 'center' && extraHeader
             ? 'grid grid-cols-1 md:grid-cols-3 items-center'
             : 'flex flex-wrap items-center justify-between'
@@ -1165,7 +1165,7 @@ export const WeightedSummaryTable: React.FC<{
                     {fmtNum(r.intrinsicValue, decimals)}
                   </td>
                   {shares && (
-                    <td className="px-3 py-2 text-right font-black text-indigo-400">
+                    <td className="px-3 py-2 text-right font-extrabold text-indigo-400">
                       ${fmtNum(rowPrice, 2)}
                     </td>
                   )}
@@ -1177,7 +1177,7 @@ export const WeightedSummaryTable: React.FC<{
                       rowSpan={3}
                       className="px-3 py-2 text-right bg-indigo-500/5 border-l border-border align-middle"
                     >
-                      <div className="font-black text-base text-ink">
+                      <div className="font-extrabold text-base text-ink">
                         {fmtNum(table.averageIntrinsicValue, decimals)}
                       </div>
                       {fairPricePerShare !== null && (
@@ -1185,7 +1185,7 @@ export const WeightedSummaryTable: React.FC<{
                           <span className="text-[10px] font-bold uppercase tracking-wider text-ink-faint block">
                             Справедлива цена
                           </span>
-                          <span className="text-lg font-black text-emerald-400">
+                          <span className="text-lg font-extrabold text-emerald-400">
                             ${fmtNum(fairPricePerShare, 2)}
                           </span>
                         </div>
@@ -1198,7 +1198,7 @@ export const WeightedSummaryTable: React.FC<{
                       className="px-3 py-2 text-center border-l border-border align-middle"
                     >
                       <span
-                        className={`inline-block px-3 py-1 rounded-xl text-xs font-black tracking-wider border ${
+                        className={`inline-block px-3 py-1 rounded-xl text-xs font-extrabold tracking-wider border ${
                           table.buySell === 'BUY'
                             ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
                             : 'bg-rose-500/15 border-rose-500/35 text-rose-400'
@@ -1238,7 +1238,7 @@ export const WeightedSummaryTable: React.FC<{
               </td>
               <td
                 colSpan={2}
-                className={`px-3 py-2 text-right font-black text-sm ${
+                className={`px-3 py-2 text-right font-extrabold text-sm ${
                   (table.underOverValued ?? 0) >= 0
                     ? 'text-emerald-400'
                     : 'text-rose-400'
@@ -1273,7 +1273,7 @@ export const UnitConverterCard: React.FC<{
   trillionsOut,
 }) => (
   <div className="bg-card border border-border rounded-2xl p-4 shadow-xs text-xs space-y-3 tabular-nums">
-    <div className="font-black uppercase tracking-wider text-ink border-b border-border/70 pb-2 flex items-center justify-between">
+    <div className="font-extrabold uppercase tracking-wider text-ink border-b border-border/70 pb-2 flex items-center justify-between">
       <span className="flex items-center gap-1.5">
         <ArrowRight className="w-3.5 h-3.5 text-indigo-400" />
         Конвертор Млрд. / Трл. → Хил. (K)
@@ -1291,7 +1291,7 @@ export const UnitConverterCard: React.FC<{
       </div>
       <div>
         <div className="text-[11px] text-ink-faint mb-1 font-semibold">В хиляди (K)</div>
-        <div className="px-3 py-1.5 rounded-xl bg-bg border border-border font-black text-indigo-400 text-right">
+        <div className="px-3 py-1.5 rounded-xl bg-bg border border-border font-extrabold text-indigo-400 text-right">
           {fmtNum(billionsOut, 0)}
         </div>
       </div>
@@ -1307,7 +1307,7 @@ export const UnitConverterCard: React.FC<{
       </div>
       <div>
         <div className="text-[11px] text-ink-faint mb-1 font-semibold">В хиляди (K)</div>
-        <div className="px-3 py-1.5 rounded-xl bg-bg border border-border font-black text-indigo-400 text-right">
+        <div className="px-3 py-1.5 rounded-xl bg-bg border border-border font-extrabold text-indigo-400 text-right">
           {fmtNum(trillionsOut, 0)}
         </div>
       </div>
@@ -1343,7 +1343,7 @@ export const BalanceSheetAdjustmentsBar: React.FC<{
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
       <div className="flex items-center gap-2">
         <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
-        <span className="text-xs font-black uppercase tracking-wider text-ink">
+        <span className="text-xs font-extrabold uppercase tracking-wider text-ink">
           Баланс & Промяна на Акциите (Институционална корекция — опционално)
         </span>
       </div>

@@ -150,12 +150,12 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-black ${theme.badge}`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${theme.badge}`}
                     >
                       <Sliders className="w-3 h-3" />
                       {theme.titleBg}
                     </span>
-                    <p className="text-[11px] text-ink-faint mt-1 font-medium">
+                    <p className="text-xs text-ink-faint mt-1 font-medium">
                       {theme.subtitleBg}
                     </p>
                   </div>
@@ -163,7 +163,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                     <div className="text-[10px] uppercase tracking-wider text-ink-faint font-bold">
                       Intrinsic Value
                     </div>
-                    <div className={`text-2xl font-black ${theme.accentText}`}>
+                    <div className={`text-xl font-mono font-extrabold tabular-nums ${theme.accentText}`}>
                       {prefix}
                       {fmtNum(res.intrinsicValue, decimals)}
                     </div>
@@ -171,12 +171,12 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 </div>
 
                 {/* Mini KPI Row inside Scenario Header */}
-                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-border/60 text-[11px] tabular-nums">
+                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-border/60 text-xs tabular-nums">
                   <div className="bg-card/80 rounded-xl px-2.5 py-1.5 border border-border/70">
                     <span className="text-ink-faint block font-medium">
                       {mode === 'cashflow' ? 'Сума PV (Днес):' : 'Дисконтирана ст-ст:'}
                     </span>
-                    <span className="font-black text-ink">
+                    <span className="font-mono font-extrabold text-ink">
                       {fmtCompact(res.sumPV)}
                     </span>
                   </div>
@@ -184,7 +184,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                     <span className="text-ink-faint block font-medium">
                       Терминална (Год. 10):
                     </span>
-                    <span className="font-black text-ink">
+                    <span className="font-mono font-extrabold text-ink">
                       {fmtCompact(res.terminalFuture)}
                     </span>
                   </div>
@@ -230,7 +230,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 1. Discount Rate */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-ink-muted flex items-center">
+                    <span className="font-bold text-ink-muted flex items-center">
                       Discount Rate (Дисконтов %)
                       <InfoBadge
                         title="Discount Rate (Required Return)"
@@ -259,7 +259,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 2. Growth next 5 years */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-ink-muted flex items-center">
+                    <span className="font-bold text-ink-muted flex items-center">
                       Growth 1–5 Years (Ръст 1–5 г.)
                       <InfoBadge
                         title="Growth next 5 years"
@@ -288,7 +288,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 3. Growth 5-10 years */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-ink-muted flex items-center">
+                    <span className="font-bold text-ink-muted flex items-center">
                       Growth 5–10 Years (Ръст 5–10 г.)
                       <InfoBadge
                         title="Growth 5-10 years"
@@ -317,7 +317,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 4. Terminal Parameter */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-ink-muted flex items-center">
+                    <span className="font-bold text-ink-muted flex items-center">
                       {terminalLabel}
                       <InfoBadge
                         title={terminalLabel}
@@ -371,7 +371,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 5. Margin of Safety */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-ink-muted flex items-center">
+                    <span className="font-bold text-ink-muted flex items-center">
                       Margin of Safety (Марж на сигурност)
                       <InfoBadge
                         title="Margin of Safety"
@@ -446,7 +446,7 @@ export const ScenarioProjectionSection: React.FC<ScenarioProjectionSectionProps>
               <TrendingUp className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-black text-ink">
+              <h3 className="text-sm font-extrabold text-ink">
                 10-Годишна Прогноза и Дисконтирани Парични Потоци ({years[0]}–{years[years.length - 1]})
               </h3>
               <p className="text-[11px] text-ink-faint">
@@ -585,7 +585,7 @@ export const ScenarioProjectionSection: React.FC<ScenarioProjectionSectionProps>
                   className="bg-bg/60 border border-border rounded-xl overflow-hidden"
                 >
                   <div className="px-3.5 py-2 bg-bg border-b border-border flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-                    <span className={`font-black ${theme.accentText}`}>
+                    <span className={`font-extrabold ${theme.accentText}`}>
                       {SCENARIO_LABELS[key]} — Детайлна таблица по години
                     </span>
                     <div className="flex items-center gap-4">
@@ -599,7 +599,7 @@ export const ScenarioProjectionSection: React.FC<ScenarioProjectionSectionProps>
                       )}
                       <span className="text-ink-faint">
                         INTRINSIC VALUE:{' '}
-                        <strong className={`text-sm font-black ${theme.accentText}`}>
+                        <strong className={`text-sm font-extrabold ${theme.accentText}`}>
                           {prefix}
                           {fmtNum(res.intrinsicValue, decimals)}
                         </strong>
@@ -621,7 +621,7 @@ export const ScenarioProjectionSection: React.FC<ScenarioProjectionSectionProps>
                           </th>
                         ))}
                         {mode === 'cashflow' && (
-                          <th className="px-3 py-1.5 text-right font-black text-indigo-400 bg-bg/70">
+                          <th className="px-3 py-1.5 text-right font-extrabold text-indigo-400 bg-bg/70">
                             Terminal Value
                           </th>
                         )}
@@ -670,7 +670,7 @@ export const ScenarioProjectionSection: React.FC<ScenarioProjectionSectionProps>
                               </td>
                             ))}
                             <td
-                              className="px-3 py-1.5 text-right font-black text-emerald-400 bg-bg/60 whitespace-nowrap"
+                              className="px-3 py-1.5 text-right font-extrabold text-emerald-400 bg-bg/60 whitespace-nowrap"
                               title="Дисконтирана терминална стойност към днес"
                             >
                               {fmtNum(res.terminalPV, decimals)}
@@ -683,7 +683,7 @@ export const ScenarioProjectionSection: React.FC<ScenarioProjectionSectionProps>
                                 key={idx}
                                 className={`px-2.5 py-1.5 text-right whitespace-nowrap ${
                                   idx === 0 || idx === 10
-                                    ? 'font-black text-indigo-400 bg-indigo-500/10'
+                                    ? 'font-extrabold text-indigo-400 bg-indigo-500/10'
                                     : 'text-ink-faint'
                                 }`}
                               >
