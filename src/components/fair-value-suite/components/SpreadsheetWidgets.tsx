@@ -247,7 +247,7 @@ export const YellowNumberInput: React.FC<YellowNumberInputProps> = ({
   return (
     <div
       title={title || 'Поле за ръчно въвеждане'}
-      className={`inline-flex items-center gap-1 bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 border-l-[3px] border-l-indigo-500 dark:border-indigo-400/35 dark:border-l-indigo-400 hover:border-indigo-400 dark:hover:border-indigo-400/60 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 focus-within:ring-[3px] focus-within:ring-indigo-500/20 dark:focus-within:ring-indigo-400/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none ${className}`}
+      className={`inline-flex items-center gap-1 bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 hover:border-indigo-400 dark:hover:border-indigo-400/60 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 focus-within:ring-[3px] focus-within:ring-indigo-500/20 dark:focus-within:ring-indigo-400/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none ${className}`}
     >
       {prefix && (
         <span className="text-xs font-bold text-indigo-600 dark:text-indigo-300 select-none">
@@ -325,7 +325,7 @@ export const YellowTextInput: React.FC<YellowTextInputProps> = ({
 }) => (
   <div
     title="Поле за ръчно въвеждане"
-    className={`inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 border-l-[3px] border-l-indigo-500 dark:border-indigo-400/35 dark:border-l-indigo-400 hover:border-indigo-400 dark:hover:border-indigo-400/60 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 focus-within:ring-[3px] focus-within:ring-indigo-500/20 dark:focus-within:ring-indigo-400/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none ${className}`}
+    className={`inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 hover:border-indigo-400 dark:hover:border-indigo-400/60 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 focus-within:ring-[3px] focus-within:ring-indigo-500/20 dark:focus-within:ring-indigo-400/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none ${className}`}
   >
     <input
       type="text"
@@ -396,7 +396,7 @@ export const SheetTopBanner: React.FC<{
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-50/80 dark:bg-indigo-500/[0.12] border border-indigo-300/80 border-l-[3px] border-l-indigo-500 dark:border-indigo-400/35 dark:border-l-indigo-400 text-indigo-950 dark:text-indigo-100 shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-50/80 dark:bg-indigo-500/[0.12] border border-indigo-300/80 dark:border-indigo-400/35 text-indigo-950 dark:text-indigo-100 shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none">
             <span className="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-400 inline-block" />
             Полета за попълване
           </span>
