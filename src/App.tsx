@@ -2676,24 +2676,23 @@ export default function App() {
               </div>
             </a>
 
-            {/* 9. Fair Value platform (direct 1-click navigation button) */}
+            {/* 9. Fair Value platform (opens in new window/tab) */}
             <a
-              href="#fair-value-suite"
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('fair-value-suite');
-              }}
+              href={`${typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'}#fair-value-suite`}
+              target="_blank"
+              rel="noopener noreferrer"
               className={`px-3.5 py-2.5 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group select-none ${
                 activeMainTab === 'fair-value-suite'
                   ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
                   : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
               }`}
-              title="Отвори Fair Value platform (10 калкулатора)"
+              title="Отвори Fair Value platform (10 калкулатора) в нов прозорец"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <Scale className={`w-4 h-4 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-blue-400 group-hover:scale-110 transition-transform'}`} />
                 <span className="truncate">Fair Value platform</span>
               </div>
+              <ExternalLink className={`w-3 h-3 shrink-0 transition-colors ${activeMainTab === 'fair-value-suite' ? 'text-white/80' : 'text-ink-faint group-hover:text-blue-400'}`} />
             </a>
 
             {/* 10. Tools */}
