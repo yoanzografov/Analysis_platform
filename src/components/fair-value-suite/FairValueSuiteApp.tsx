@@ -791,35 +791,10 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   return (
     <div className={`${embedded ? 'min-h-0 rounded-2xl border border-border/70' : 'min-h-screen'} bg-bg text-ink flex flex-col font-sans selection:bg-indigo-600/25 selection:text-slate-950 dark:selection:bg-indigo-500/40 dark:selection:text-white`}>
       <div className={`w-full max-w-[1680px] mx-auto ${embedded ? 'px-3 md:px-5 pt-3 pb-6' : 'px-4 md:px-6 pt-4 pb-8'} flex-1 flex flex-col`}>
-        {/* 1. RAYVES CAPITAL DASHBOARD HEADER BAR (1:1 with Main Platform) */}
-        <header className="flex flex-col gap-3 border-b border-border pb-4 mb-5">
-          <div className="flex items-center justify-between w-full flex-wrap gap-3">
-            {/* Brand Logo + Title */}
-            <div className="flex items-center gap-3 max-w-full select-none">
-              <img
-                src="/rayves-logo.jpg"
-                alt="RayVes Capital"
-                className="h-11 w-auto rounded-xl border border-amber-500/30 object-contain shadow-xs bg-white p-0.5 shrink-0"
-              />
-              <div>
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-lg sm:text-2xl font-black text-indigo-400 font-sans tracking-tight uppercase leading-none">
-                    RAYVES CAPITAL
-                  </h1>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                    Fair Value platform
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-lg text-xs font-black tabular-nums bg-card border border-border text-emerald-400 shadow-2xs">
-                    {state.overview.symbol || '—'} • ${fmtNum(state.stockValuation.currentPrice ?? state.overview.currentPrice, 2)}
-                  </span>
-                </div>
-                <span className="text-[11px] font-bold text-ink-muted tracking-wide block mt-0.5">
-                  Investing Today. Building Tomorrow. • 10 Модела за Оценка на Справедлива Стойност
-                </span>
-              </div>
-            </div>
-
-            {/* Right Controls matching RayVes Capital Top Bar */}
+        {/* 1. COMPACT ACTION BAR */}
+        <header className="flex flex-col gap-3 border-b border-border pb-3 mb-4">
+          <div className="flex items-center justify-end w-full flex-wrap gap-2">
+            {/* Action Controls */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {onSaveFairValue && (
                 <button
