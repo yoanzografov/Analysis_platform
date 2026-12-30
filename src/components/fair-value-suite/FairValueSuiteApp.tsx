@@ -812,6 +812,20 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     setTimeout(() => setSyncToast(null), 3500);
   };
 
+  const activeChecklistStock = useMemo<Stock | null>(() => {
+    const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
+    if (!sym) return null;
+    const found = platformStocks.find((s) => s.ticker.toUpperCase() === sym);
+    return (
+      found ||
+      ({
+        ticker: sym,
+        companyName: state.overview.companyName || sym,
+        currentPrice: state.overview.currentPrice ?? 0,
+      } as Stock)
+    );
+  }, [state.overview.symbol, state.overview.companyName, state.overview.currentPrice, selectedTicker, platformStocks]);
+
   return (
     <div className={`${embedded ? 'min-h-0' : 'min-h-screen'} bg-bg text-ink flex flex-col font-sans selection:bg-indigo-600/25 selection:text-slate-950 dark:selection:bg-indigo-500/40 dark:selection:text-white`}>
       <div className={`w-full max-w-[1680px] mx-auto ${embedded ? 'px-0 pt-0 pb-6' : 'px-4 md:px-6 pt-4 pb-8'} flex-1 flex flex-col space-y-3`}>
@@ -1172,22 +1186,11 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       isOpen={true}
                       embedded={true}
                       onClose={() => setActiveTab('overview')}
-                      stock={(() => {
-                        const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
-                        if (!sym) return null;
-                        const found = platformStocks.find((s) => s.ticker.toUpperCase() === sym);
-                        return (
-                          found ||
-                          ({
-                            ticker: sym,
-                            companyName: state.overview.companyName || sym,
-                            currentPrice: state.overview.currentPrice ?? 0,
-                          } as Stock)
-                        );
-                      })()}
+                      stock={activeChecklistStock}
                       stocks={platformStocks}
                       baseCurrency={baseCurrency === 'EUR' ? 'EUR' : 'USD'}
                       onSaveToTable={onSaveChecklistToTable}
+                      onLiveTickerLoaded={handleApplyLiveTicker}
                     />
                   )}
 

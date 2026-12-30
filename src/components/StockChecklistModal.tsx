@@ -9,6 +9,7 @@ import InvestmentCalculatorModal from './InvestmentCalculatorModal';
 import { db, auth } from '../lib/firebase';
 import { doc, setDoc, deleteField, updateDoc, onSnapshot } from 'firebase/firestore';
 import { User as FirebaseUser, onAuthStateChanged } from 'firebase/auth';
+import { fetchLiveTickerData, type LiveTickerData } from './fair-value-suite/engine/tickerLookup';
 
 interface StockChecklistModalProps {
   isOpen: boolean;
@@ -16,6 +17,7 @@ interface StockChecklistModalProps {
   stock?: Stock | null;
   stocks?: Stock[];
   onSaveToTable?: (stockData: Partial<Stock>) => void;
+  onLiveTickerLoaded?: (data: LiveTickerData) => void;
   baseCurrency?: 'USD' | 'EUR';
   embedded?: boolean;
 }
@@ -390,8 +392,9 @@ export function formatLargeNum(num: number | null | undefined): string {
   return num.toLocaleString('en-US');
 }
 
-export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
+export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, onLiveTickerLoaded, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
   const [selectedTicker, setSelectedTicker] = useState<string>(stock?.ticker || '');
+  const lastLoadedBySelfRef = useRef<string>('');
   const [activeInfoModalRow, setActiveInfoModalRow] = useState<SheetRowDefinition | null>(null);
   const [savedSuccessMsg, setSavedSuccessMsg] = useState<string | null>(null);
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
@@ -970,19 +973,23 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
   useEffect(() => {
     if (isOpen) {
-      if (stock?.ticker) {
-        // Opened from table with button [C] for a specific stock
-        const clean = stock.ticker.toUpperCase().trim();
-        setSelectedTicker(clean);
-        setTickerSearchQuery(clean);
-        void handleSelectTicker(clean);
-        void loadReturnsForTicker(clean, stock.currentPrice > 0 ? stock.currentPrice : undefined);
+      const propTicker = (stock?.ticker || '').toUpperCase().trim();
+      if (propTicker) {
+        // Avoid redundant re-fetch if this checklist instance just loaded this exact ticker itself
+        if (lastLoadedBySelfRef.current === propTicker && selectedTickerRef.current === propTicker) {
+          return;
+        }
+        setSelectedTicker(propTicker);
+        setTickerSearchQuery(propTicker);
+        void handleSelectTicker(propTicker);
+        void loadReturnsForTicker(propTicker, (stock?.currentPrice || 0) > 0 ? stock!.currentPrice : undefined);
       } else {
-        // Opened via top Checklist button: LOAD COMPLETELY EMPTY!
+        // Opened without a ticker: LOAD COMPLETELY EMPTY!
+        lastLoadedBySelfRef.current = '';
         handleClearAll();
       }
     }
-  }, [isOpen, stock]);
+  }, [isOpen, stock?.ticker]);
 
   const handleSelectTicker = async (sym: string) => {
     if (!sym) {
@@ -1003,6 +1010,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
     setSelectedTicker(cleanSym);
     setTickerSearchQuery(cleanSym);
+    lastLoadedBySelfRef.current = cleanSym;
 
     // 1. Check if we already have saved checklist data for this ticker in localStorage!
     const altSym = cleanSym === 'GOOG' ? 'GOOGL' : (cleanSym === 'GOOGL' ? 'GOOG' : null);
@@ -1035,62 +1043,133 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
     void loadReturnsForTicker(cleanSym, resolvedInitialPrice > 0 ? resolvedInitialPrice : undefined);
 
-    // Live fetch from /api/stock-quotes — same source as Interactive Table (Yahoo Finance)
+    // Primary live fetch from unified multi-provider /api/ticker-lookup
+    // (SEC EDGAR GAAP + Yahoo Finance + CNBC Harmony + NASDAQ + Twelve Data + EODHD + TradingView/BSE Sofia)
     setIsFetchingQuote(true);
     try {
-      const res = await fetch(`/api/stock-quotes?symbols=${encodeURIComponent(cleanSym)}`);
-      if (res.ok) {
-        const data = await res.json();
-        const quotes = data.quotes || data; // server returns { quotes: {...}, source: "..." }
-        const q = quotes[cleanSym] || quotes[cleanSym.split('.')[0]] || (Object.values(quotes)[0] as any);
-        if (q) {
-          setUserInputs(prev => {
-            const next = { ...prev };
-            // Row 1: Company
-            if (q.companyName && !next['1']) next['1'] = q.companyName;
-            // Row 7: Current Price
-            if (q.currentPrice > 0) next['7'] = q.currentPrice.toFixed(2);
-            // Row 8: 52 week low / 52 week high (split into Low: '8' and High: '8_high')
-            const lowVal = q.low52 ?? q.fiftyTwoWeekLow;
-            const highVal = q.high52 ?? q.fiftyTwoWeekHigh;
-            if (lowVal != null && Number(lowVal) > 0 && !next['8']) {
-              next['8'] = Number(lowVal).toFixed(2);
-            } else if (!next['8'] && q.currentPrice > 0) {
-              next['8'] = (q.currentPrice * 0.75).toFixed(2);
-            }
+      const liveData = await fetchLiveTickerData(cleanSym).catch(() => null);
+      if (liveData && (liveData.currentPrice != null || liveData.revenueK != null || liveData.marketCapK != null)) {
+        lastLoadedBySelfRef.current = (liveData.symbol || cleanSym).toUpperCase();
+        setUserInputs(prev => {
+          const next = { ...prev };
+          if (liveData.companyName && (!next['1'] || next['1'] === cleanSym)) next['1'] = liveData.companyName;
+          next['2'] = liveData.symbol || cleanSym;
+          if (liveData.industry && !next['3']) next['3'] = liveData.industry;
+          if (liveData.sector && !next['4']) next['4'] = liveData.sector;
+          if (liveData.currentPrice != null && liveData.currentPrice > 0) {
+            next['7'] = liveData.currentPrice.toFixed(2);
+          }
+          if (liveData.low52 != null && liveData.low52 > 0) {
+            next['8'] = liveData.low52.toFixed(2);
+          }
+          if (liveData.high52 != null && liveData.high52 > 0) {
+            next['8_high'] = liveData.high52.toFixed(2);
+          }
+          if (liveData.marketCapK != null && liveData.marketCapK > 0) {
+            next['9'] = Math.round(liveData.marketCapK).toLocaleString('en-US');
+          }
+          if (liveData.peRatio != null && liveData.peRatio > 0) {
+            next['10'] = liveData.peRatio.toFixed(2);
+            if (liveData.peRatio <= 15) next['10_level'] = 'low';
+            else if (liveData.peRatio <= 25) next['10_level'] = 'mid';
+            else next['10_level'] = 'high';
+          }
+          if (liveData.marketCapK != null && liveData.marketCapK > 0 && liveData.fcfK != null && liveData.fcfK > 0 && !next['11']) {
+            next['11'] = (liveData.marketCapK / liveData.fcfK).toFixed(2);
+          }
+          if (liveData.dividendPerShare != null && liveData.dividendPerShare > 0 && !next['12_div']) {
+            next['12_div'] = liveData.dividendPerShare.toFixed(2);
+          }
+          if (liveData.dividendYield && liveData.dividendYield !== '0.00%' && !next['12']) {
+            next['12'] = liveData.dividendYield.replace('%', '').trim();
+          }
+          if (liveData.sharesK != null && liveData.sharesK > 0 && !next['18']) {
+            next['18'] = Math.round(liveData.sharesK).toLocaleString('en-US');
+          }
+          if (liveData.revenueK != null && liveData.revenueK > 0 && !next['19']) {
+            next['19'] = Math.round(liveData.revenueK).toLocaleString('en-US');
+          }
+          if (liveData.eps != null && liveData.eps !== 0 && !next['24']) {
+            next['24'] = liveData.eps.toFixed(2);
+          }
+          if (liveData.netIncomeK != null && liveData.netIncomeK !== 0 && !next['26']) {
+            next['26'] = Math.round(liveData.netIncomeK).toLocaleString('en-US');
+          }
+          if (liveData.fcfK != null && liveData.fcfK !== 0 && !next['38']) {
+            next['38'] = Math.round(liveData.fcfK).toLocaleString('en-US');
+          }
+          if (liveData.ebitdaK != null && liveData.revenueK != null && liveData.revenueK > 0 && !next['48']) {
+            next['48'] = `${((liveData.ebitdaK / liveData.revenueK) * 100).toFixed(2)}%`;
+          }
+          return next;
+        });
 
-            if (highVal != null && Number(highVal) > 0 && !next['8_high']) {
-              next['8_high'] = Number(highVal).toFixed(2);
-            } else if (!next['8_high'] && q.currentPrice > 0) {
-              next['8_high'] = (q.currentPrice * 1.35).toFixed(2);
-            }
-            // Row 9: Market Cap (in thousands)
-            if (q.marketCap && q.marketCap > 0 && !next['9']) {
-              next['9'] = Math.round(q.marketCap / 1000).toLocaleString('en-US');
-            }
-            // Row 10: P/E Ratio — live from TradingView / Yahoo
-            if (q.peRatio && q.peRatio > 0 && !next['10']) {
-              next['10'] = q.peRatio.toFixed(2);
-              if (!next['10_level']) {
-                if (q.peRatio <= 15) next['10_level'] = 'low';
-                else if (q.peRatio <= 25) next['10_level'] = 'mid';
-                else next['10_level'] = 'high';
+        setCheckedRows(prev => {
+          const nextChecked = { ...prev, 1: true, 2: true, 7: true };
+          if (liveData.industry) nextChecked[3] = true;
+          if (liveData.sector) nextChecked[4] = true;
+          if (liveData.low52 && liveData.high52) nextChecked[8] = true;
+          if (liveData.marketCapK) nextChecked[9] = true;
+          if (liveData.peRatio) nextChecked[10] = true;
+          if (liveData.marketCapK && liveData.fcfK && liveData.fcfK > 0) nextChecked[11] = true;
+          if (liveData.sharesK) nextChecked[18] = true;
+          if (liveData.revenueK) nextChecked[19] = true;
+          if (liveData.eps) nextChecked[24] = true;
+          if (liveData.netIncomeK) nextChecked[26] = true;
+          if (liveData.fcfK) nextChecked[38] = true;
+          return nextChecked;
+        });
+
+        // Sync loaded ticker & live multi-provider financials into Overview + all 10 Fair Value calculators
+        onLiveTickerLoaded?.(liveData);
+
+        if (liveData.currentPrice != null && liveData.currentPrice > 0) {
+          void loadReturnsForTicker(cleanSym, liveData.currentPrice);
+        }
+      } else {
+        // Fallback to /api/stock-quotes if ticker-lookup returned null
+        const res = await fetch(`/api/stock-quotes?symbols=${encodeURIComponent(cleanSym)}`);
+        if (res.ok) {
+          const data = await res.json();
+          const quotes = data.quotes || data;
+          const q = quotes[cleanSym] || quotes[cleanSym.split('.')[0]] || (Object.values(quotes)[0] as any);
+          if (q) {
+            setUserInputs(prev => {
+              const next = { ...prev };
+              if (q.companyName && !next['1']) next['1'] = q.companyName;
+              if (q.currentPrice > 0) next['7'] = q.currentPrice.toFixed(2);
+              const lowVal = q.low52 ?? q.fiftyTwoWeekLow;
+              const highVal = q.high52 ?? q.fiftyTwoWeekHigh;
+              if (lowVal != null && Number(lowVal) > 0 && !next['8']) {
+                next['8'] = Number(lowVal).toFixed(2);
               }
+              if (highVal != null && Number(highVal) > 0 && !next['8_high']) {
+                next['8_high'] = Number(highVal).toFixed(2);
+              }
+              if (q.marketCap && q.marketCap > 0 && !next['9']) {
+                next['9'] = Math.round(q.marketCap / 1000).toLocaleString('en-US');
+              }
+              if (q.peRatio && q.peRatio > 0 && !next['10']) {
+                next['10'] = q.peRatio.toFixed(2);
+                if (!next['10_level']) {
+                  if (q.peRatio <= 15) next['10_level'] = 'low';
+                  else if (q.peRatio <= 25) next['10_level'] = 'mid';
+                  else next['10_level'] = 'high';
+                }
+              }
+              if (q.eps && q.eps !== 0 && !next['24']) next['24'] = q.eps.toFixed(2);
+              return next;
+            });
+
+            setCheckedRows(prev => {
+              const nextChecked = { ...prev, 1: true, 2: true, 7: true };
+              if (q.peRatio) nextChecked[10] = true;
+              return nextChecked;
+            });
+
+            if (q.currentPrice > 0) {
+              void loadReturnsForTicker(cleanSym, q.currentPrice);
             }
-            // Row 24: EPS
-            if (q.eps && q.eps !== 0 && !next['24']) next['24'] = q.eps.toFixed(2);
-            return next;
-          });
-
-          // Check rows in checklist
-          setCheckedRows(prev => {
-            const nextChecked = { ...prev, 1: true, 2: true, 7: true };
-            if (q.peRatio) nextChecked[10] = true;
-            return nextChecked;
-          });
-
-          if (q.currentPrice > 0) {
-            void loadReturnsForTicker(cleanSym, q.currentPrice);
           }
         }
       }
@@ -1463,6 +1542,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
     const calculated: Record<string, string> = {};
 
+    if (mcap > 0 && fcf > 0) calculated['11'] = (mcap / fcf).toFixed(2);
     if (shares > 0 && netInc !== 0) calculated['24'] = epsCalc.toFixed(2);
     if (rev > 0 && netInc !== 0) calculated['27'] = `${((netInc / rev) * 100).toFixed(2)}%`;
     if (rev > 0 && cffo > 0) calculated['40'] = `${((cffo / rev) * 100).toFixed(2)}%`;
@@ -2458,7 +2538,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                   >
                     <div className="flex items-center gap-2">
                       <Search className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">Зареди &quot;{tickerSearchQuery.trim().toUpperCase()}&quot; от Yahoo Finance</span>
+                      <span className="truncate">Зареди &quot;{tickerSearchQuery.trim().toUpperCase()}&quot; (SEC / Yahoo / Global)</span>
                     </div>
                   </button>
                 )}
