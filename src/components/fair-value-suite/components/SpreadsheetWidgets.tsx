@@ -389,9 +389,6 @@ export const SheetTopBanner: React.FC<{
           <div>
             <h2 className="text-base sm:text-lg font-black uppercase text-ink tracking-tight flex items-center gap-2 flex-wrap">
               {modelTitle}
-              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                1:1 Модел
-              </span>
             </h2>
             {modelSubtitle && (
               <p className="text-xs text-ink-faint mt-0.5">{modelSubtitle}</p>

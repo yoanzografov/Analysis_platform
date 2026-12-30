@@ -2171,7 +2171,7 @@ export const MultipleModelsView: React.FC<{
                     : 'text-ink-muted hover:text-indigo-400'
                 }`}
               >
-                Пълен (1:1)
+                Пълен
               </button>
               <button
                 type="button"
@@ -2458,7 +2458,7 @@ export const MultipleModelsView: React.FC<{
             <div className="text-xs font-black uppercase tracking-wider text-ink flex items-center gap-2 flex-wrap">
               <span>Comparable Company Valuation Multiples</span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                1:1 Таблица • Суми в хил. (K)
+                Суми в хил. (K)
               </span>
             </div>
             <p className="text-[11px] text-ink-faint mt-0.5">
