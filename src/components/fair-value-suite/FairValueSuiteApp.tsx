@@ -11,8 +11,6 @@ import {
   Maximize2,
   Minimize2,
   Sparkles,
-  Table as TableIcon,
-  LayoutGrid,
   Check,
   Sliders,
   X,
@@ -55,10 +53,7 @@ import {
   YellowTextInput,
 } from './components/SpreadsheetWidgets';
 import { fmtNum, fmtPct } from './utils/format';
-import { INITIAL_SHEETS_DATA, SheetData } from './engine/googleSheetsData';
-import { evaluateWorkbook } from './engine/formulaEngine';
 import { DEFAULT_SYK_PRICE_HISTORY } from './engine/priceHistoryData';
-import { GoogleSheetGrid } from './components/GoogleSheetGrid';
 
 export type SheetTabId =
   | 'overview'
@@ -73,7 +68,6 @@ export type SheetTabId =
   | 'stockValuation';
 
 const STORAGE_KEY_SUITE = 'aed_fair_value_suite_state_2026_v4';
-const STORAGE_KEY_GS = 'fair_value_google_sheets_2026_v3';
 
 export interface FairValueSuiteProps {
   initialTab?: SheetTabId;
@@ -174,10 +168,6 @@ const TABS: {
   },
 ];
 
-function cloneInitialSheets(): SheetData[] {
-  return JSON.parse(JSON.stringify(INITIAL_SHEETS_DATA));
-}
-
 export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   initialTab = 'overview',
   embedded = false,
@@ -187,7 +177,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<SheetTabId>(initialTab);
-  const [viewMode, setViewMode] = useState<'app' | 'spreadsheet'>('app');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [showQuickSync, setShowQuickSync] = useState<boolean>(false);
   const [showGuide, setShowGuide] = useState<boolean>(false);
@@ -281,22 +270,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const [quickShareChange, setQuickShareChange] = useState<number | null>(
     state.dcf10.shareChangeRate ?? 0
   );
-
-  // Secondary Raw Spreadsheet State
-  const [sheets, setSheets] = useState<SheetData[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_GS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === INITIAL_SHEETS_DATA.length) {
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return cloneInitialSheets();
-  });
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -815,46 +788,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     setTimeout(() => setSyncToast(null), 3500);
   };
 
-  const evaluatedWorkbook = useMemo(
-    () =>
-      viewMode === 'spreadsheet'
-        ? evaluateWorkbook(sheets, DEFAULT_SYK_PRICE_HISTORY)
-        : {},
-    [sheets, viewMode]
-  );
-
-  const currentRawSheet = useMemo(
-    () => sheets.find((s) => s.id === activeTab) ?? sheets[0],
-    [sheets, activeTab]
-  );
-
-  const handleUpdateRawCell = (
-    ref: string,
-    newVal: string | number,
-    isFormula = false
-  ) => {
-    setSheets((prev) =>
-      prev.map((sh) => {
-        if (sh.id !== currentRawSheet.id) return sh;
-        const existing = sh.cells[ref] ?? {};
-        const updatedCell = { ...existing };
-        if (isFormula) {
-          updatedCell.f = String(newVal);
-        } else {
-          delete updatedCell.f;
-          updatedCell.v = newVal;
-        }
-        return {
-          ...sh,
-          cells: {
-            ...sh.cells,
-            [ref]: updatedCell,
-          },
-        };
-      })
-    );
-  };
-
   return (
     <div className={`${embedded ? 'min-h-0 rounded-2xl border border-border/70' : 'min-h-screen'} bg-bg text-ink flex flex-col font-sans selection:bg-indigo-600/25 selection:text-slate-950 dark:selection:bg-indigo-500/40 dark:selection:text-white`}>
       <div className={`w-full max-w-[1680px] mx-auto ${embedded ? 'px-3 md:px-5 pt-3 pb-6' : 'px-4 md:px-6 pt-4 pb-8'} flex-1 flex flex-col`}>
@@ -957,35 +890,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Нова компания</span>
               </button>
-
-              {/* View Mode Toggle: App vs Spreadsheet */}
-              <div className="h-9 flex items-center bg-card border border-border rounded-xl p-0.5 shadow-xs">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('app')}
-                  className={`h-full px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                    viewMode === 'app'
-                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-600/30'
-                      : 'text-ink-muted hover:text-indigo-400'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>Приложение</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('spreadsheet')}
-                  className={`h-full px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                    viewMode === 'spreadsheet'
-                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-600/30'
-                      : 'text-ink-muted hover:text-indigo-400'
-                  }`}
-                  title="Превключи към табличен изглед (Google Sheets клетки)"
-                >
-                  <TableIcon className="w-3.5 h-3.5" />
-                  <span>Таблица</span>
-                </button>
-              </div>
 
               {/* Theme Toggle (standalone only — embedded inherits main platform theme) */}
               {!embedded && (
@@ -1356,16 +1260,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
 
           {/* RIGHT MAIN CONTENT AREA with Vertical Divider */}
           <main className="flex-1 min-w-0 lg:border-l lg:border-border/70 lg:pl-5 space-y-5">
-            {viewMode === 'spreadsheet' ? (
-              <div className="rounded-2xl overflow-hidden border border-border bg-[#f8f9fa] text-slate-900 shadow-xs">
-                <GoogleSheetGrid
-                  sheet={currentRawSheet}
-                  evaluated={evaluatedWorkbook[currentRawSheet.id] ?? {}}
-                  onUpdateCell={handleUpdateRawCell}
-                  priceHistory={DEFAULT_SYK_PRICE_HISTORY}
-                />
-              </div>
-            ) : (
               <div>
                   {activeTab === 'overview' && (
                     <OverviewView
@@ -1611,7 +1505,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     />
                   )}
                 </div>
-            )}
           </main>
         </div>
       </div>
