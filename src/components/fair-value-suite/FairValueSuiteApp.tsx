@@ -535,11 +535,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     if (data.dividendPerShare !== null) setQuickDividend(data.dividendPerShare);
     if (data.cashK !== null) setQuickCash(data.cashK);
     if (data.totalDebtK !== null) setQuickDebt(data.totalDebtK);
-
-    setSyncToast(
-      `✓ Заредени реални данни за ${data.symbol} (${data.companyName}) и синхронизирани във всички 10 модела!`
-    );
-    setTimeout(() => setSyncToast(null), 4500);
   };
 
   // Auto-load live data when selectedTicker prop is passed (e.g. from Interactive Table "Calc" or Stocks header)
