@@ -23,6 +23,8 @@ import {
   Loader2,
   Save,
   ExternalLink,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { LiveTickerData, fetchLiveTickerData } from './engine/tickerLookup';
 import { SuiteState, createDefaultSuiteState, createEmptySuiteState } from './engine/defaults';
@@ -183,6 +185,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const [syncToast, setSyncToast] = useState<string | null>(null);
   const [quickLoading, setQuickLoading] = useState<boolean>(false);
   const lastAutoLoadedTickerRef = useRef<string>('');
+  const tabsScrollRef = useRef<HTMLElement | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       if (typeof document !== 'undefined' && embedded) {
@@ -1072,22 +1075,35 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
             </div>
           )}
 
-          {/* 2. HORIZONTAL CALCULATORS BAR (10 models left-to-right) */}
-          <div className="bg-card border border-border rounded-2xl p-2.5 shadow-xs flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-black uppercase tracking-wider text-ink-muted">
-              <span className="flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Калкулатори</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-mono font-bold">
-                  10
-                </span>
-              </span>
-              <span className="text-[11px] font-semibold text-ink-faint normal-case tracking-normal tabular-nums hidden sm:inline">
-                Пазарна цена: <strong className="text-ink-muted">${fmtNum(state.stockValuation.currentPrice ?? state.overview.currentPrice, 2)}</strong>
+          {/* 2. SINGLE-ROW HORIZONTAL CALCULATORS BAR (10 models left-to-right with scroll) */}
+          <div className="bg-card border border-border rounded-2xl px-2.5 py-2 shadow-xs flex items-center gap-2">
+            <div className="flex items-center gap-1.5 pr-2 border-r border-border/70 text-[11px] font-black uppercase tracking-wider text-ink-muted shrink-0">
+              <Compass className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span className="hidden sm:inline">Калкулатори</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-mono font-bold">
+                10
               </span>
             </div>
 
-            <nav className="flex items-center flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => tabsScrollRef.current?.scrollBy({ left: -260, behavior: 'smooth' })}
+              className="h-7 w-7 rounded-lg bg-bg hover:bg-card-hover border border-border/70 text-ink-muted hover:text-ink inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              title="Превърти наляво"
+              aria-label="Scroll calculators left"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+
+            <nav
+              ref={tabsScrollRef}
+              onWheel={(e) => {
+                if (tabsScrollRef.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                  tabsScrollRef.current.scrollLeft += e.deltaY;
+                }
+              }}
+              className="flex-1 min-w-0 flex items-center flex-nowrap gap-1.5 overflow-x-auto scroll-smooth pb-0.5"
+            >
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
@@ -1097,9 +1113,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
-                    className={`px-3 py-2 rounded-xl text-xs uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center gap-2 border shrink-0 group ${
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 group ${
                       active
-                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
+                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30 font-black'
                         : 'bg-bg/60 hover:bg-indigo-500/10 text-ink-muted hover:text-ink border-border/60 hover:border-indigo-500/30 font-bold'
                     }`}
                   >
@@ -1126,6 +1142,16 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 );
               })}
             </nav>
+
+            <button
+              type="button"
+              onClick={() => tabsScrollRef.current?.scrollBy({ left: 260, behavior: 'smooth' })}
+              className="h-7 w-7 rounded-lg bg-bg hover:bg-card-hover border border-border/70 text-ink-muted hover:text-ink inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              title="Превърти надясно"
+              aria-label="Scroll calculators right"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </header>
 
