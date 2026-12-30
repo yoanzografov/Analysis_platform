@@ -2703,7 +2703,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-mono font-bold">
-                    4
+                    3
                   </span>
                   <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSidebarFairValueOpen ? 'rotate-180 text-blue-400' : ''}`} />
                 </div>
@@ -2741,15 +2741,6 @@ export default function App() {
                   >
                     <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                     <span className="truncate">Fair Value (P/E)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowChecklistModal(true)}
-                    className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                    title="Отвори Stock Check List"
-                  >
-                    <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span className="truncate">Stock Check List</span>
                   </button>
                 </div>
               )}
@@ -3060,7 +3051,7 @@ export default function App() {
 
           {/* Mobile Fair Value Calculators Submenu */}
           {isSidebarFairValueOpen && (
-            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
               <button
                 type="button"
                 onClick={() => { switchTab('fair-value-suite'); setIsSidebarFairValueOpen(false); }}
@@ -3088,14 +3079,6 @@ export default function App() {
               >
                 <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                 <span className="truncate">Fair Value (P/E)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowChecklistModal(true); setIsSidebarFairValueOpen(false); }}
-                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-              >
-                <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span className="truncate">Stock Check List</span>
               </button>
             </div>
           )}
@@ -3774,6 +3757,18 @@ export default function App() {
             embedded={true}
             initialTab="overview"
             selectedTicker={fairValueSuiteTicker || undefined}
+            onOpenChecklist={(sym) => {
+              const cleanSym = (sym || '').trim().toUpperCase();
+              if (cleanSym) {
+                const found = stocks.find(s => s.ticker.toUpperCase() === cleanSym);
+                setChecklistSelectedStock(
+                  found || ({ ticker: cleanSym, companyName: cleanSym, currentPrice: 0 } as Stock)
+                );
+              } else {
+                setChecklistSelectedStock(null);
+              }
+              setShowChecklistModal(true);
+            }}
           />
         </Suspense>
       </div>
