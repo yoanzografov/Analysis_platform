@@ -19,6 +19,7 @@ interface StockChecklistModalProps {
   onSaveToTable?: (stockData: Partial<Stock>) => void;
   onLiveTickerLoaded?: (data: LiveTickerData) => void;
   liveTickerData?: LiveTickerData | null;
+  clearSignal?: number;
   baseCurrency?: 'USD' | 'EUR';
   embedded?: boolean;
 }
@@ -393,7 +394,7 @@ export function formatLargeNum(num: number | null | undefined): string {
   return num.toLocaleString('en-US');
 }
 
-export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, onLiveTickerLoaded, liveTickerData = null, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
+export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, onLiveTickerLoaded, liveTickerData = null, clearSignal = 0, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
   const [selectedTicker, setSelectedTicker] = useState<string>(stock?.ticker || '');
   const lastLoadedBySelfRef = useRef<string>('');
   const [activeInfoModalRow, setActiveInfoModalRow] = useState<SheetRowDefinition | null>(null);
@@ -1058,6 +1059,13 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
       return nextChecked;
     });
   };
+
+  useEffect(() => {
+    if (clearSignal > 0) {
+      lastLoadedBySelfRef.current = '';
+      handleClearAll(true);
+    }
+  }, [clearSignal]);
 
   useEffect(() => {
     if (isOpen) {
@@ -2656,19 +2664,21 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
               </button>
             )}
 
-            <button
-              onClick={() => {
-                const sym = selectedTicker || userInputs['2'];
-                if (window.confirm(`Сигурни ли сте, че искате да изчистите чек-листа${sym ? ` за ${sym}` : ''}?`)) {
-                  handleClearAll(true);
-                }
-              }}
-              className="h-8 px-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-extrabold text-xs border border-red-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none shadow-xs"
-              title="Изчисти данните"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Изчисти</span>
-            </button>
+            {!embedded && (
+              <button
+                onClick={() => {
+                  const sym = selectedTicker || userInputs['2'];
+                  if (window.confirm(`Сигурни ли сте, че искате да изчистите чек-листа${sym ? ` за ${sym}` : ''}?`)) {
+                    handleClearAll(true);
+                  }
+                }}
+                className="h-8 px-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-extrabold text-xs border border-red-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none shadow-xs"
+                title="Изчисти данните"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Изчисти</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

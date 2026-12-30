@@ -22,6 +22,7 @@ import {
   Loader2,
   Save,
   PlusCircle,
+  RotateCcw,
   ChevronLeft,
   ChevronRight,
   CheckSquare,
@@ -204,6 +205,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const [syncToast, setSyncToast] = useState<string | null>(null);
   const [quickLoading, setQuickLoading] = useState<boolean>(false);
   const [lastLiveTickerData, setLastLiveTickerData] = useState<LiveTickerData | null>(null);
+  const [checklistClearSignal, setChecklistClearSignal] = useState<number>(0);
   const lastAutoLoadedTickerRef = useRef<string>('');
   const tabsScrollRef = useRef<HTMLElement | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -982,6 +984,28 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 <span>Нова компания</span>
               </button>
 
+              {/* Global Clear All Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  const sym = (state.overview.symbol || '').trim().toUpperCase();
+                  if (
+                    !sym ||
+                    window.confirm(
+                      `Сигурни ли сте, че искате да изчистите данните за ${sym} (Check List + всички 10 калкулатора)?`
+                    )
+                  ) {
+                    resetAllCalculators();
+                    setChecklistClearSignal((n) => n + 1);
+                  }
+                }}
+                className="h-9 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                title="Изчисти Check List и всички 10 калкулатора"
+              >
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                <span>Изчисти</span>
+              </button>
+
               {/* Theme Toggle (standalone only — embedded inherits main platform theme) */}
               {!embedded && (
                 <button
@@ -1246,6 +1270,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       onClose={() => setActiveTab('overview')}
                       stock={activeChecklistStock}
                       liveTickerData={lastLiveTickerData}
+                      clearSignal={checklistClearSignal}
                       stocks={platformStocks}
                       baseCurrency={baseCurrency === 'EUR' ? 'EUR' : 'USD'}
                       onSaveToTable={onSaveChecklistToTable}
