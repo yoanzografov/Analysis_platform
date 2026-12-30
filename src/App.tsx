@@ -3706,17 +3706,56 @@ export default function App() {
             startEmpty={!fairValueSuiteTicker}
             initialTab="overview"
             selectedTicker={fairValueSuiteTicker || undefined}
-            onOpenChecklist={(sym) => {
-              const cleanSym = (sym || '').trim().toUpperCase();
-              if (cleanSym) {
-                const found = stocks.find(s => s.ticker.toUpperCase() === cleanSym);
-                setChecklistSelectedStock(
-                  found || ({ ticker: cleanSym, companyName: cleanSym, currentPrice: 0 } as Stock)
-                );
-              } else {
-                setChecklistSelectedStock(null);
-              }
-              setShowChecklistModal(true);
+            platformStocks={stocks}
+            baseCurrency={baseCurrency}
+            onSaveChecklistToTable={(stockData) => {
+              if (!stockData.ticker) return;
+              const cleanSym = stockData.ticker.toUpperCase().trim();
+              setDeletedStockTickers(prev => prev.filter(t => t !== cleanSym && t !== '005930' && t !== 'KRX:005930' && t !== '005930.KS'));
+              setActiveFilter({ type: 'all', value: 'all' });
+              setStocks(prev => {
+                const existingIndex = prev.findIndex(s => s.ticker.toUpperCase() === cleanSym);
+                const resolvedPrice = (typeof stockData.currentPrice === 'number' && stockData.currentPrice > 0)
+                  ? stockData.currentPrice
+                  : (typeof stockData.priceOfCalc === 'number' && stockData.priceOfCalc > 0 ? stockData.priceOfCalc : 100);
+                const newStockObj: Stock = {
+                  watch: stockData.watch || '',
+                  ticker: cleanSym,
+                  companyName: stockData.companyName || cleanSym,
+                  date: stockData.date || new Date().toISOString().split('T')[0],
+                  priceOfCalc: stockData.priceOfCalc ?? resolvedPrice,
+                  dailyChangePct: stockData.dailyChangePct ?? 0,
+                  currentPrice: resolvedPrice,
+                  fairPrice: stockData.fairPrice ?? null,
+                  difference: stockData.difference ?? null,
+                  buySell: stockData.buySell || 'ДРУГИ',
+                  sector: stockData.sector || 'Technology',
+                  peRatio: stockData.peRatio ?? null,
+                  eps: stockData.eps ?? null,
+                  profileLink: stockData.profileLink || `https://finance.yahoo.com/quote/${cleanSym}`,
+                  dividend: stockData.dividend || '-',
+                  signal: stockData.signal || 'Hold',
+                  low52: stockData.low52 ?? null,
+                  high52: stockData.high52 ?? null,
+                  dividendYield: stockData.dividendYield || 0,
+                  marketCap: stockData.marketCap ?? null,
+                  currency: cleanSym.startsWith('KRX:') ? 'KRW' : 'USD',
+                  ...stockData
+                };
+                let nextList: Stock[];
+                if (existingIndex >= 0) {
+                  nextList = [...prev];
+                  nextList[existingIndex] = { ...nextList[existingIndex], ...newStockObj };
+                } else {
+                  nextList = [...prev, newStockObj];
+                }
+                setTimeout(() => {
+                  fetchRealStockPricesDirect(nextList);
+                }, 100);
+                return nextList;
+              });
+              setActiveAlertToast(`Акцията ${cleanSym} беше запазена в Интерактивната Таблица!`);
+              setTimeout(() => setActiveAlertToast(null), 4000);
             }}
           />
         </Suspense>

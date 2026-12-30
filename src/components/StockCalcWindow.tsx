@@ -667,6 +667,7 @@ export default function StockCalcWindow({
               embedded={true}
               initialTab="overview"
               selectedTicker={cleanTicker}
+              platformStocks={stocks}
               onFairValueChange={handleSuiteFairValueChange}
               onSaveFairValue={(_t, fv, poc) => {
                 setDraftFairPrice(fv.toFixed(2));

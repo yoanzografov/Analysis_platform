@@ -17,6 +17,7 @@ interface StockChecklistModalProps {
   stocks?: Stock[];
   onSaveToTable?: (stockData: Partial<Stock>) => void;
   baseCurrency?: 'USD' | 'EUR';
+  embedded?: boolean;
 }
 
 export interface SheetRowDefinition {
@@ -389,7 +390,7 @@ export function formatLargeNum(num: number | null | undefined): string {
   return num.toLocaleString('en-US');
 }
 
-export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, baseCurrency = 'USD' }: StockChecklistModalProps) {
+export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
   const [selectedTicker, setSelectedTicker] = useState<string>(stock?.ticker || '');
   const [activeInfoModalRow, setActiveInfoModalRow] = useState<SheetRowDefinition | null>(null);
   const [savedSuccessMsg, setSavedSuccessMsg] = useState<string | null>(null);
@@ -1420,12 +1421,14 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
           setIsToolsMenuOpen(false);
           return;
         }
-        handleCloseAndSave();
+        if (!embedded) {
+          handleCloseAndSave();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeInfoModalRow, isSearchDropdownOpen, isToolsMenuOpen, onClose, stock]);
+  }, [activeInfoModalRow, isSearchDropdownOpen, isToolsMenuOpen, onClose, stock, embedded]);
 
   // Save / Sync audited company data to main Interactive Table manually
   const handleSaveToMainTable = () => {
@@ -2190,7 +2193,14 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
   };
 
   return (
-    <div className="fixed inset-0 z-[999999] w-full h-[100dvh] max-h-[100dvh] bg-bg flex flex-col font-sans text-ink overflow-hidden animate-in fade-in duration-150" onClick={e => e.stopPropagation()}>
+    <div
+      className={
+        embedded
+          ? 'w-full bg-bg border border-border rounded-2xl flex flex-col font-sans text-ink shadow-xs overflow-hidden animate-in fade-in duration-150'
+          : 'fixed inset-0 z-[999999] w-full h-[100dvh] max-h-[100dvh] bg-bg flex flex-col font-sans text-ink overflow-hidden animate-in fade-in duration-150'
+      }
+      onClick={e => e.stopPropagation()}
+    >
       
       {/* Clean App Header Bar - Fully Responsive */}
       <div className="bg-bg-card border-b border-border px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col gap-2 shrink-0 shadow-md">
@@ -2301,28 +2311,31 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
               )}
             </div>
 
-            {/* Open in New Window Button in top-right corner of the modal */}
-            <button
-              type="button"
-              onClick={() => {
-                const symParam = selectedTicker ? `?ticker=${encodeURIComponent(selectedTicker)}` : '';
-                window.open(`${window.location.origin}${window.location.pathname}#checklist${symParam}`, '_blank');
-              }}
-              className="h-8 sm:h-9 px-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none shrink-0"
-              title="Отвори в самостоятелен прозорец"
-            >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Нов прозорец</span>
-            </button>
+            {/* Open in New Window & Close Buttons — modal mode only */}
+            {!embedded && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const symParam = selectedTicker ? `?ticker=${encodeURIComponent(selectedTicker)}` : '';
+                    window.open(`${window.location.origin}${window.location.pathname}#checklist${symParam}`, '_blank');
+                  }}
+                  className="h-8 sm:h-9 px-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none shrink-0"
+                  title="Отвори в самостоятелен прозорец"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Нов прозорец</span>
+                </button>
 
-            {/* Close Button - ALWAYS visible and thumb-friendly */}
-            <button
-              onClick={handleCloseAndSave}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-border bg-card/80 hover:bg-border/60 transition-colors text-ink-muted hover:text-ink cursor-pointer inline-flex items-center justify-center select-none shrink-0"
-              title="Запази и затвори (Save & Close)"
-            >
-              <X className="w-4 h-4 sm:w-5 sm:h-5" />
-            </button>
+                <button
+                  onClick={handleCloseAndSave}
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-border bg-card/80 hover:bg-border/60 transition-colors text-ink-muted hover:text-ink cursor-pointer inline-flex items-center justify-center select-none shrink-0"
+                  title="Запази и затвори (Save & Close)"
+                >
+                  <X className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -2485,16 +2498,18 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
           {/* Secondary Quick Buttons */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={() => {
-                window.open(window.location.origin + window.location.pathname + '#checklist', '_blank');
-              }}
-              className="h-8 px-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-extrabold text-xs border border-indigo-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none shadow-xs"
-              title="Отвори в нов прозорец"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Нов прозорец</span>
-            </button>
+            {!embedded && (
+              <button
+                onClick={() => {
+                  window.open(window.location.origin + window.location.pathname + '#checklist', '_blank');
+                }}
+                className="h-8 px-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-extrabold text-xs border border-indigo-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none shadow-xs"
+                title="Отвори в нов прозорец"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Нов прозорец</span>
+              </button>
+            )}
 
             {!showReturnsBar && (
               <button

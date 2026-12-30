@@ -55,8 +55,11 @@ import {
 } from './components/SpreadsheetWidgets';
 import { fmtNum, fmtPct } from './utils/format';
 import { DEFAULT_SYK_PRICE_HISTORY } from './engine/priceHistoryData';
+import StockChecklistModal from '../StockChecklistModal';
+import type { Stock } from '../../types';
 
 export type SheetTabId =
+  | 'checklist'
   | 'overview'
   | 'dcf10'
   | 'fcfMultiple'
@@ -75,9 +78,11 @@ export interface FairValueSuiteProps {
   embedded?: boolean;
   startEmpty?: boolean;
   selectedTicker?: string;
+  platformStocks?: Stock[];
+  baseCurrency?: 'USD' | 'EUR';
   onSaveFairValue?: (ticker: string, fairValue: number, priceOfCalc: number) => void;
   onFairValueChange?: (summary: { ticker: string; fairValue: number | null; currentPrice: number | null }) => void;
-  onOpenChecklist?: (ticker?: string) => void;
+  onSaveChecklistToTable?: (stockData: Partial<Stock>) => void;
   onClose?: () => void;
 }
 
@@ -89,6 +94,14 @@ const TABS: {
   iconColor: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
+  {
+    id: 'checklist',
+    title: 'Stock Check List',
+    shortTitle: 'Stock Check List',
+    subtitle: 'Качествен и фундаментален чеклист преди оценка',
+    iconColor: 'text-cyan-400',
+    icon: CheckSquare,
+  },
   {
     id: 'overview',
     title: 'Overview & 10Y Price',
@@ -176,9 +189,11 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   embedded = false,
   startEmpty = false,
   selectedTicker,
+  platformStocks = [],
+  baseCurrency = 'USD',
   onSaveFairValue,
   onFairValueChange,
-  onOpenChecklist,
+  onSaveChecklistToTable,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<SheetTabId>(initialTab);
@@ -1097,26 +1112,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               }}
               className="flex-1 min-w-0 flex items-center flex-nowrap gap-1.5 overflow-x-auto scroll-smooth pb-0.5"
             >
-              <button
-                type="button"
-                onClick={() => {
-                  const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
-                  if (onOpenChecklist) {
-                    onOpenChecklist(sym || undefined);
-                  } else {
-                    const target = sym
-                      ? `${window.location.origin}/#checklist?ticker=${encodeURIComponent(sym)}`
-                      : `${window.location.origin}/#checklist`;
-                    window.open(target, '_blank', 'noopener,noreferrer');
-                  }
-                }}
-                className="px-2.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/35 text-cyan-400 text-[11px] font-black uppercase tracking-wide inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-all shadow-2xs"
-                title="Стъпка 1: Попълни Stock Check List преди да смяташ Fair Value"
-              >
-                <CheckSquare className="w-3.5 h-3.5 shrink-0" />
-                <span className="whitespace-nowrap">Stock Check List</span>
-              </button>
-
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
@@ -1172,6 +1167,30 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
         <div className="flex flex-col w-full flex-1">
           <main className="w-full min-w-0 space-y-5">
               <div>
+                  {activeTab === 'checklist' && (
+                    <StockChecklistModal
+                      isOpen={true}
+                      embedded={true}
+                      onClose={() => setActiveTab('overview')}
+                      stock={(() => {
+                        const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
+                        if (!sym) return null;
+                        const found = platformStocks.find((s) => s.ticker.toUpperCase() === sym);
+                        return (
+                          found ||
+                          ({
+                            ticker: sym,
+                            companyName: state.overview.companyName || sym,
+                            currentPrice: state.overview.currentPrice ?? 0,
+                          } as Stock)
+                        );
+                      })()}
+                      stocks={platformStocks}
+                      baseCurrency={baseCurrency === 'EUR' ? 'EUR' : 'USD'}
+                      onSaveToTable={onSaveChecklistToTable}
+                    />
+                  )}
+
                   {activeTab === 'overview' && (
                     <OverviewView
                       state={state.overview}
