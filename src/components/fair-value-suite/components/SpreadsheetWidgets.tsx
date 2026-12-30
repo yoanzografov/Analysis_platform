@@ -416,7 +416,7 @@ export const SheetTopBanner: React.FC<{
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
       <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white block mb-1">
+        <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white block mb-1">
           {companyLabel}
         </label>
         <YellowTextInput
@@ -427,7 +427,7 @@ export const SheetTopBanner: React.FC<{
       </div>
 
       <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white flex items-center justify-between mb-1">
+        <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white flex items-center justify-between mb-1">
           <span>{priceLabel}</span>
           <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
         </label>
@@ -441,7 +441,7 @@ export const SheetTopBanner: React.FC<{
 
       {extraLeftLabel && onExtraLeftChange ? (
         <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-          <label className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white flex items-center mb-1">
+          <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white flex items-center mb-1">
             <span>{extraLeftLabel}</span>
             {extraLeftComment && (
               <InfoBadge title={extraLeftLabel} textBg={extraLeftComment} />
@@ -458,7 +458,7 @@ export const SheetTopBanner: React.FC<{
       )}
 
       <div className="bg-bg/60 border border-border/70 rounded-xl p-2.5">
-        <label className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white flex items-center justify-between mb-1">
+        <label className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white flex items-center justify-between mb-1">
           <span>Дата на анализа</span>
           <Calendar className="w-3.5 h-3.5 text-ink-faint" />
         </label>
@@ -558,7 +558,7 @@ export const HeroValuationCard: React.FC<{
           {/* Card 2: Current / Market Price */}
           <div className="bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint dark:text-white">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink dark:text-white">
                 {marketBenchmarkLabel}
               </span>
               <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
@@ -679,7 +679,7 @@ export const HeroValuationCard: React.FC<{
       {/* Right 5 Cols: Interactive Scenario Weights Table */}
       <div className="lg:col-span-5 bg-bg/70 border border-border rounded-xl p-3.5">
         <div className="flex items-center justify-between border-b border-border/70 pb-2 mb-2.5">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-ink-muted dark:text-white flex items-center gap-1.5">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-ink dark:text-white flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5 text-indigo-400" />
             Тегла на сценариите
           </span>
@@ -770,7 +770,7 @@ export const RoiCalculatorCard: React.FC<{
     </div>
     <div className="p-3.5 space-y-2 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-ink-muted dark:text-white font-bold">Начална сума (Invested)</span>
+        <span className="text-ink dark:text-white font-bold">Начална сума (Invested)</span>
         <YellowNumberInput
           value={input.invested}
           onChange={(invested) => onChange({ ...input, invested })}
@@ -778,7 +778,7 @@ export const RoiCalculatorCard: React.FC<{
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-ink-muted dark:text-white font-bold">Крайна сума (Returned)</span>
+        <span className="text-ink dark:text-white font-bold">Крайна сума (Returned)</span>
         <YellowNumberInput
           value={input.returned}
           onChange={(returned) => onChange({ ...input, returned })}
@@ -786,7 +786,7 @@ export const RoiCalculatorCard: React.FC<{
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-ink-muted dark:text-white font-bold">Период (Years)</span>
+        <span className="text-ink dark:text-white font-bold">Период (Years)</span>
         <YellowNumberInput
           value={input.years}
           onChange={(years) => onChange({ ...input, years })}
@@ -795,7 +795,7 @@ export const RoiCalculatorCard: React.FC<{
       </div>
       <div className="border-t border-border/70 my-2 pt-2.5 grid grid-cols-3 gap-2 text-center tabular-nums">
         <div className="bg-bg/80 border border-border/70 rounded-xl p-2">
-          <div className="text-[10px] text-ink-faint dark:text-white uppercase font-bold">Общ ROI</div>
+          <div className="text-[10px] text-ink dark:text-white uppercase font-bold">Общ ROI</div>
           <div
             className={`text-xs font-extrabold mt-0.5 ${
               (result.roi ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -815,7 +815,7 @@ export const RoiCalculatorCard: React.FC<{
           </div>
         </div>
         <div className="bg-bg/80 border border-border/70 rounded-xl p-2">
-          <div className="text-[10px] text-ink-faint dark:text-white uppercase font-bold">Печалба</div>
+          <div className="text-[10px] text-ink dark:text-white uppercase font-bold">Печалба</div>
           <div className="text-xs font-extrabold text-ink mt-0.5">
             {fmtCompact(result.gain)}
           </div>

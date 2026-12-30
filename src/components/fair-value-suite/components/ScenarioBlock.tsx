@@ -160,7 +160,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                     </p>
                   </div>
                   <div className="text-right tabular-nums">
-                    <div className="text-[10px] uppercase tracking-wider text-ink-faint dark:text-white font-bold">
+                    <div className="text-[10px] uppercase tracking-wider text-ink dark:text-white font-bold">
                       Intrinsic Value
                     </div>
                     <div className={`text-xl font-mono font-extrabold tabular-nums ${theme.accentText}`}>
@@ -173,7 +173,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* Mini KPI Row inside Scenario Header */}
                 <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-border/60 text-xs tabular-nums">
                   <div className="bg-card/80 rounded-xl px-2.5 py-1.5 border border-border/70">
-                    <span className="text-ink-faint dark:text-white/90 block font-medium">
+                    <span className="text-ink dark:text-white block font-medium">
                       {mode === 'cashflow' ? 'Сума PV (Днес):' : 'Дисконтирана ст-ст:'}
                     </span>
                     <span className="font-mono font-extrabold text-ink">
@@ -181,7 +181,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                     </span>
                   </div>
                   <div className="bg-card/80 rounded-xl px-2.5 py-1.5 border border-border/70">
-                    <span className="text-ink-faint dark:text-white/90 block font-medium">
+                    <span className="text-ink dark:text-white block font-medium">
                       Терминална (Год. 10):
                     </span>
                     <span className="font-mono font-extrabold text-ink">
@@ -196,7 +196,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {editableBasePerScenario && (
                   <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="font-bold text-ink-muted dark:text-white flex items-center">
+                      <span className="font-bold text-ink dark:text-white flex items-center">
                         {baseMetricLabel}
                         <InfoBadge
                           title={baseMetricLabel}
@@ -230,7 +230,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 1. Discount Rate */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-ink-muted dark:text-white flex items-center">
+                    <span className="font-bold text-ink dark:text-white flex items-center">
                       Discount Rate (Дисконтов %)
                       <InfoBadge
                         title="Discount Rate (Required Return)"
@@ -259,7 +259,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 2. Growth next 5 years */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-ink-muted dark:text-white flex items-center">
+                    <span className="font-bold text-ink dark:text-white flex items-center">
                       Growth 1–5 Years (Ръст 1–5 г.)
                       <InfoBadge
                         title="Growth next 5 years"
@@ -288,7 +288,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 3. Growth 5-10 years */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-ink-muted dark:text-white flex items-center">
+                    <span className="font-bold text-ink dark:text-white flex items-center">
                       Growth 5–10 Years (Ръст 5–10 г.)
                       <InfoBadge
                         title="Growth 5-10 years"
@@ -317,7 +317,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 4. Terminal Parameter */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-ink-muted dark:text-white flex items-center">
+                    <span className="font-bold text-ink dark:text-white flex items-center">
                       {terminalLabel}
                       <InfoBadge
                         title={terminalLabel}
@@ -371,7 +371,7 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                 {/* 5. Margin of Safety */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-ink-muted dark:text-white flex items-center">
+                    <span className="font-bold text-ink dark:text-white flex items-center">
                       Margin of Safety (Марж на сигурност)
                       <InfoBadge
                         title="Margin of Safety"
