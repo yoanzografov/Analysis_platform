@@ -202,6 +202,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
   const [quickLoading, setQuickLoading] = useState<boolean>(false);
+  const [lastLiveTickerData, setLastLiveTickerData] = useState<LiveTickerData | null>(null);
   const lastAutoLoadedTickerRef = useRef<string>('');
   const tabsScrollRef = useRef<HTMLElement | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -395,6 +396,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   };
 
   const handleApplyLiveTicker = (data: LiveTickerData) => {
+    setLastLiveTickerData(data);
     setState((prev) => {
       const p = data.currentPrice ?? prev.overview.currentPrice ?? 0;
       const sh = data.sharesK ?? prev.overview.shares ?? 0;
@@ -797,6 +799,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const resetAllCalculators = () => {
     const empty = createEmptySuiteState();
     setState(empty);
+    setLastLiveTickerData(null);
     setQuickTicker('');
     setQuickName('');
     setQuickPrice(null);
@@ -816,15 +819,36 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
     if (!sym) return null;
     const found = platformStocks.find((s) => s.ticker.toUpperCase() === sym);
-    return (
-      found ||
-      ({
-        ticker: sym,
-        companyName: state.overview.companyName || sym,
-        currentPrice: state.overview.currentPrice ?? 0,
-      } as Stock)
-    );
-  }, [state.overview.symbol, state.overview.companyName, state.overview.currentPrice, selectedTicker, platformStocks]);
+    return {
+      ...(found || ({} as Stock)),
+      ticker: sym,
+      companyName: state.overview.companyName || found?.companyName || sym,
+      currentPrice: state.overview.currentPrice ?? found?.currentPrice ?? 0,
+      low52: state.overview.low52 ?? found?.low52 ?? null,
+      high52: state.overview.high52 ?? found?.high52 ?? null,
+      marketCap:
+        state.overview.marketCap != null && state.overview.marketCap > 0
+          ? state.overview.marketCap * 1000
+          : (found?.marketCap ?? null),
+      peRatio: state.overview.peRatio ?? found?.peRatio ?? null,
+      eps: state.overview.eps ?? found?.eps ?? null,
+      sector: state.stockValuation.sector || found?.sector || '',
+      industry: state.stockValuation.industry || found?.industry,
+    } as Stock;
+  }, [
+    state.overview.symbol,
+    state.overview.companyName,
+    state.overview.currentPrice,
+    state.overview.low52,
+    state.overview.high52,
+    state.overview.marketCap,
+    state.overview.peRatio,
+    state.overview.eps,
+    state.stockValuation.sector,
+    state.stockValuation.industry,
+    selectedTicker,
+    platformStocks,
+  ]);
 
   return (
     <div className={`${embedded ? 'min-h-0' : 'min-h-screen'} bg-bg text-ink flex flex-col font-sans selection:bg-indigo-600/25 selection:text-slate-950 dark:selection:bg-indigo-500/40 dark:selection:text-white`}>
@@ -1187,6 +1211,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       embedded={true}
                       onClose={() => setActiveTab('overview')}
                       stock={activeChecklistStock}
+                      liveTickerData={lastLiveTickerData}
                       stocks={platformStocks}
                       baseCurrency={baseCurrency === 'EUR' ? 'EUR' : 'USD'}
                       onSaveToTable={onSaveChecklistToTable}
