@@ -2326,7 +2326,8 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
       {/* Clean App Header Bar - Fully Responsive */}
       <div className="bg-bg-card border-b border-border px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col gap-2 shrink-0 shadow-md">
         
-        {/* Top Row: Title, Ticker, Primary Actions & Close Button */}
+        {/* Top Row: Title, Ticker, Primary Actions & Close Button (standalone modal mode only) */}
+        {!embedded && (
         <div className="flex items-center justify-between gap-2 w-full">
           <div className="flex items-center gap-2 min-w-0">
             <div className="p-1.5 sm:p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shrink-0">
@@ -2459,9 +2460,21 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             )}
           </div>
         </div>
+        )}
 
         {/* Bottom Row: Ticker Search Bar + View Mode Switcher + Secondary Actions */}
         <div className="flex items-center gap-2 w-full flex-wrap sm:flex-nowrap">
+          {embedded && selectedTicker && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="font-mono font-extrabold text-xs px-2 py-1 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+                {selectedTicker}
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20">
+                <Check className="w-3 h-3" />
+                Запазено
+              </span>
+            </div>
+          )}
           {/* Ticker Search Bar with Instant Autocomplete */}
           <div 
             ref={searchDropdownRef}

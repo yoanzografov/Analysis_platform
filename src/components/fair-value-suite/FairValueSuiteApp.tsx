@@ -21,6 +21,7 @@ import {
   Search,
   Loader2,
   Save,
+  PlusCircle,
   ChevronLeft,
   ChevronRight,
   CheckSquare,
@@ -897,7 +898,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
 
             {/* Action Controls */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {onSaveFairValue && (
+              {onSaveFairValue ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -919,7 +920,64 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   <Save className="w-3.5 h-3.5" />
                   <span>Запази в таблицата</span>
                 </button>
-              )}
+              ) : onSaveChecklistToTable ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
+                    if (!sym) {
+                      setSyncToast('⚠️ Моля, първо въведете тикер на компания.');
+                      setTimeout(() => setSyncToast(null), 3500);
+                      return;
+                    }
+                    const px = state.stockValuation.currentPrice ?? state.overview.currentPrice ?? 0;
+                    const fv =
+                      typeof liveSummary.master.averageFairValue === 'number' &&
+                      Number.isFinite(liveSummary.master.averageFairValue) &&
+                      liveSummary.master.averageFairValue > 0
+                        ? Number(liveSummary.master.averageFairValue.toFixed(2))
+                        : null;
+                    const diffPct = fv !== null && px > 0 ? Number((((fv - px) / px) * 100).toFixed(2)) : null;
+                    const divYieldNum = parseFloat(String(state.overview.dividendYield || '').replace('%', '').trim());
+                    onSaveChecklistToTable({
+                      ticker: sym,
+                      companyName: state.overview.companyName || sym,
+                      date: state.overview.dataDate || new Date().toISOString().split('T')[0],
+                      currentPrice: px > 0 ? Number(px.toFixed(2)) : undefined,
+                      priceOfCalc: px > 0 ? Number(px.toFixed(2)) : null,
+                      fairPrice: fv,
+                      difference: diffPct,
+                      buySell:
+                        diffPct !== null
+                          ? diffPct >= 15
+                            ? 'ПОКУПКА'
+                            : diffPct <= -15
+                            ? 'ПРОДАЖБА'
+                            : 'ЗАДРЪЖ'
+                          : 'ДРУГИ',
+                      low52: state.overview.low52 ?? null,
+                      high52: state.overview.high52 ?? null,
+                      marketCap:
+                        state.overview.marketCap != null && state.overview.marketCap > 0
+                          ? Math.round(state.overview.marketCap * 1000)
+                          : null,
+                      peRatio: state.overview.peRatio ?? null,
+                      eps: state.overview.eps ?? null,
+                      sector: state.stockValuation.sector || undefined,
+                      dividendYield: Number.isFinite(divYieldNum) ? divYieldNum : 0,
+                    });
+                    setSyncToast(
+                      `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} е добавена в Interactive Table!`
+                    );
+                    setTimeout(() => setSyncToast(null), 3500);
+                  }}
+                  className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
+                  title="Добави текущата компания и изчислената Fair Value в Interactive Table"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Добави към Таблицата</span>
+                </button>
+              ) : null}
 
               {/* Quick Company Sync Button */}
               <button
