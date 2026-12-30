@@ -6,7 +6,7 @@ import handleEarnings from './earnings.js';
 import { buildIncomeStatement, buildBalanceSheet, buildCashFlowStatement, buildFinancialRatios, getCompanySegments } from '../src/utils/financialStatementsBuilder.js';
 import { buildStatementsFromYahoo } from '../src/utils/yahooStatementsParser.js';
 import { fetchSecAnnualRecords, fetchSecStatements } from '../src/utils/secEdgarParser.js';
-import { fetchBackupChartHistory, fetchBackupLatestQuote, fetchEodhdStatements, fetchTradingViewGlobalFundamentals } from '../src/utils/backupMarketData.js';
+import { fetchBackupChartHistory, fetchBackupLatestQuote, fetchEodhdStatements, fetchTradingViewGlobalFundamentals, fetchTradingViewTickerSnapshot } from '../src/utils/backupMarketData.js';
 import { verifyTtmIntegrity } from '../src/utils/ttmVerifier.js';
 import { handleStocksHubRequest } from '../src/utils/stocksHubServer.js';
 import { fetchStockAnalysisCompanyProfile } from '../src/utils/stockAnalysisProfileFetcher.js';
@@ -50,6 +50,7 @@ const yahooProfileCache = new Map<string, { profile: any; summary?: any; ts: num
 const quotesRamCache = new Map<string, { payload: any; ts: number }>();
 const detailsRamCache = new Map<string, { payload: any; ts: number }>();
 const chartHistoryRamCache = new Map<string, { payload: any; ts: number }>();
+const tickerLookupRamCache = new Map<string, { payload: any; ts: number }>();
 const inFlightChartHistory = new Map<string, Promise<any>>();
 const inFlightDetails = new Map<string, Promise<any>>();
 const inFlightQuotes = new Map<string, Promise<any>>();
@@ -5240,6 +5241,431 @@ ${JSON.stringify(verifiedData)}
     }
 
     return res.json({ news: getGlobalNewsFallback() });
+  }
+
+  if (url.includes("ticker-lookup")) {
+    const rawSymbolInput = ((req.query.symbol as string) || (req.query.ticker as string) || "").trim().toUpperCase();
+    const fastMode = String(req.query.fast || "") === "1";
+
+    if (!rawSymbolInput || !/^[A-Z0-9.\-:^=]{1,24}$/.test(rawSymbolInput)) {
+      return res.status(400).json({ error: "Невалиден формат на тикъра." });
+    }
+
+    const isBulgarianTicker =
+      /\.SO$/i.test(rawSymbolInput) || /^(BUL|SOF|BSESOF):/i.test(rawSymbolInput);
+    const yahooSym = isBulgarianTicker
+      ? (rawSymbolInput.includes(":") ? `${rawSymbolInput.split(":")[1]}.SO` : rawSymbolInput)
+      : resolveYahooSymbol(rawSymbolInput);
+
+    const cacheKey = fastMode ? `${yahooSym}:fast` : yahooSym;
+    const cached =
+      tickerLookupRamCache.get(yahooSym) ||
+      (fastMode ? tickerLookupRamCache.get(cacheKey) : undefined);
+    if (cached && Date.now() - cached.ts < 5 * 60_000) {
+      res.setHeader("Cache-Control", "public, max-age=180");
+      res.setHeader("X-Cache", "HIT");
+      return res.json(cached.payload);
+    }
+
+    const finiteOrNull = (val: unknown): number | null =>
+      typeof val === "number" && Number.isFinite(val) ? val : null;
+    const roundTo = (val: number | null, decimals = 2): number | null => {
+      if (val === null) return null;
+      const f = Math.pow(10, decimals);
+      return Math.round(val * f) / f;
+    };
+    const normalizeExchange = (rawExchange?: string, fullExchange?: string): string => {
+      if (isBulgarianTicker) return "BSE Sofia";
+      const raw = `${fullExchange || ""} ${rawExchange || ""}`.toUpperCase();
+      if (raw.includes("BSESOF") || raw.includes("SOFIA")) return "BSE Sofia";
+      if (raw.includes("NASDAQ") || raw.includes("NMS") || raw.includes("NGM") || raw.includes("NCM")) return "NASDAQ";
+      if (raw.includes("NYSE ARCA") || raw.includes("PCX")) return "NYSE ARCA";
+      if (raw.includes("NYSE AMERICAN") || raw.includes("ASE")) return "NYSE AMEX";
+      if (raw.includes("NYSE") || raw.includes("NYQ")) return "NYSE";
+      if (raw.includes("XETRA") || raw.includes("GER") || raw.includes("XETR")) return "XETRA";
+      if (raw.includes("LONDON") || raw.includes("LSE")) return "LSE";
+      if (raw.includes("EURONEXT") || raw.includes("PAR") || raw.includes("AMS")) return "EURONEXT";
+      if (raw.includes("TORONTO") || raw.includes("TOR") || raw.includes("TSX")) return "TSX";
+      if (raw.includes("TOKYO") || raw.includes("TSE") || raw.includes("JPX")) return "TSE";
+      if (raw.includes("HONG KONG") || raw.includes("HKG") || raw.includes("HKEX")) return "HKEX";
+      if (raw.includes("WARSAW") || raw.includes("GPW") || raw.includes("WSE")) return "GPW";
+      if (raw.includes("COPENHAGEN") || raw.includes("OMXCOP") || raw.includes("CPH")) return "OMXCOP";
+      if (raw.includes("SWISS") || raw.includes("SIX") || raw.includes("EBS")) return "SIX";
+      if (raw.includes("ASX")) return "ASX";
+      return (fullExchange || rawExchange || "").trim();
+    };
+
+    const withTimeout = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
+      Promise.race([
+        p.catch(() => fallback),
+        new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+      ]);
+
+    try {
+      const now = new Date();
+      const tenYearsAgo = new Date(now);
+      tenYearsAgo.setFullYear(now.getFullYear() - 10);
+      const isUsStock = !isBulgarianTicker && !yahooSym.includes(".") && !yahooSym.startsWith("^");
+
+      const [quote, summary, chart, secBundle, tvEarly] = await Promise.all([
+        isBulgarianTicker
+          ? Promise.resolve(null)
+          : withTimeout(yahooFinance.quote(yahooSym) as Promise<any>, 4200, null),
+        isBulgarianTicker
+          ? Promise.resolve(null)
+          : withTimeout(
+              yahooFinance.quoteSummary(yahooSym, {
+                modules: ["financialData", "defaultKeyStatistics", "summaryDetail", "assetProfile"],
+              }) as Promise<any>,
+              4200,
+              null
+            ),
+        fastMode || isBulgarianTicker
+          ? Promise.resolve(null)
+          : withTimeout(
+              yahooFinance.chart(yahooSym, {
+                period1: tenYearsAgo.toISOString().slice(0, 10),
+                period2: now.toISOString().slice(0, 10),
+                interval: "1d",
+              }) as Promise<any>,
+              4500,
+              null
+            ),
+        isUsStock
+          ? withTimeout(
+              fetchSecStatements(yahooSym),
+              4800,
+              { annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }
+            )
+          : Promise.resolve({ annual: [], quarterly: [], latestBalanceSheet: null, latestTtm: null }),
+        isBulgarianTicker
+          ? withTimeout(fetchTradingViewTickerSnapshot(rawSymbolInput), 4200, null)
+          : Promise.resolve(null),
+      ]);
+
+      const fin = (summary as any)?.financialData || {};
+      const stats = (summary as any)?.defaultKeyStatistics || {};
+      const detail = (summary as any)?.summaryDetail || {};
+      const profile = (summary as any)?.assetProfile || {};
+      const secTtm: any = secBundle?.latestTtm || null;
+      const secBs: any = secBundle?.latestBalanceSheet || null;
+
+      // Multi-provider failover when Yahoo quote/fundamentals are missing or throttled
+      const needsBackupSnapshot =
+        !quote ||
+        !finiteOrNull(quote.regularMarketPrice ?? fin.currentPrice) ||
+        (!finiteOrNull(fin.totalRevenue) && !secTtm?.totalRevenue);
+
+      const [tvSnap, backupQuote, eodhdStmts] = await Promise.all([
+        tvEarly
+          ? Promise.resolve(tvEarly)
+          : needsBackupSnapshot
+          ? withTimeout(fetchTradingViewTickerSnapshot(rawSymbolInput), 4000, null)
+          : Promise.resolve(null),
+        !quote?.regularMarketPrice && !tvEarly?.close
+          ? withTimeout(fetchBackupLatestQuote(yahooSym), 3500, null)
+          : Promise.resolve(null),
+        needsBackupSnapshot && process.env.EODHD_API_KEY
+          ? withTimeout(fetchEodhdStatements(yahooSym), 5000, null)
+          : Promise.resolve(null),
+      ]);
+
+      const eodTtm: any = eodhdStmts?.latestTtm || null;
+      const eodBs: any = eodhdStmts?.latestBalanceSheet || null;
+
+      const hasAnyData = Boolean(
+        quote?.regularMarketPrice ||
+          quote?.longName ||
+          quote?.shortName ||
+          tvSnap?.close ||
+          tvSnap?.revenue ||
+          backupQuote?.price ||
+          secTtm?.totalRevenue ||
+          eodTtm?.totalRevenue
+      );
+
+      if (!hasAnyData) {
+        return res.status(404).json({
+          error: `Тикърът "${rawSymbolInput}" не беше намерен в доставчиците на данни.`,
+        });
+      }
+
+      const rawCurrency = quote?.currency || tvSnap?.currency || "USD";
+      const isPence = rawCurrency === "GBp" || rawCurrency === "GBX";
+      const penceDivisor = isPence ? 100 : 1;
+
+      const rawPrice =
+        finiteOrNull(quote?.regularMarketPrice ?? fin.currentPrice) ??
+        finiteOrNull(tvSnap?.close) ??
+        finiteOrNull(backupQuote?.price);
+      const currentPrice =
+        rawPrice !== null
+          ? roundTo(quote?.regularMarketPrice ? rawPrice / penceDivisor : rawPrice, 2)
+          : null;
+
+      const rawChange =
+        finiteOrNull(quote?.regularMarketChange) ?? finiteOrNull(tvSnap?.changeAbs);
+      const change =
+        rawChange !== null
+          ? roundTo(quote?.regularMarketChange != null ? rawChange / penceDivisor : rawChange, 2)
+          : null;
+
+      const changePctRaw = finiteOrNull(quote?.regularMarketChangePercent);
+      const changePct =
+        changePctRaw !== null
+          ? roundTo(changePctRaw / 100, 6)
+          : finiteOrNull(tvSnap?.changePctDecimal) !== null
+          ? roundTo(tvSnap!.changePctDecimal, 6)
+          : null;
+
+      const rawLow52 =
+        finiteOrNull(quote?.fiftyTwoWeekLow ?? detail.fiftyTwoWeekLow) ??
+        finiteOrNull(tvSnap?.low52);
+      const low52 =
+        rawLow52 !== null
+          ? roundTo(quote?.fiftyTwoWeekLow != null || detail.fiftyTwoWeekLow != null ? rawLow52 / penceDivisor : rawLow52, 2)
+          : null;
+
+      const rawHigh52 =
+        finiteOrNull(quote?.fiftyTwoWeekHigh ?? detail.fiftyTwoWeekHigh) ??
+        finiteOrNull(tvSnap?.high52);
+      const high52 =
+        rawHigh52 !== null
+          ? roundTo(quote?.fiftyTwoWeekHigh != null || detail.fiftyTwoWeekHigh != null ? rawHigh52 / penceDivisor : rawHigh52, 2)
+          : null;
+
+      const rawMarketCap =
+        finiteOrNull(quote?.marketCap ?? detail.marketCap) ?? finiteOrNull(tvSnap?.marketCap);
+      const marketCapK = rawMarketCap !== null ? roundTo(rawMarketCap / 1000, 2) : null;
+
+      // Prefer impliedSharesOutstanding or (marketCap / price) for dual-class equities (GOOGL, META, BRK-B)
+      const rawShares =
+        finiteOrNull(stats.impliedSharesOutstanding) ??
+        (rawMarketCap !== null && currentPrice && currentPrice > 0
+          ? rawMarketCap / currentPrice
+          : null) ??
+        finiteOrNull(quote?.sharesOutstanding ?? stats.sharesOutstanding) ??
+        finiteOrNull(secTtm?.dilutedAverageShares ?? secBs?.ordinarySharesNumber) ??
+        finiteOrNull(eodTtm?.dilutedAverageShares ?? eodBs?.ordinarySharesNumber) ??
+        finiteOrNull(tvSnap?.shares);
+      const sharesK = rawShares !== null ? roundTo(rawShares / 1000, 2) : null;
+
+      const rawEps =
+        finiteOrNull(secTtm?.dilutedEPS) ??
+        finiteOrNull(quote?.epsTrailingTwelveMonths ?? stats.trailingEps) ??
+        finiteOrNull(tvSnap?.eps);
+      const eps =
+        rawEps !== null
+          ? roundTo(
+              secTtm?.dilutedEPS == null &&
+                (quote?.epsTrailingTwelveMonths != null || stats.trailingEps != null) &&
+                isPence
+                ? rawEps / penceDivisor
+                : rawEps,
+              2
+            )
+          : null;
+
+      const rawPe =
+        finiteOrNull(quote?.trailingPE ?? detail.trailingPE) ??
+        finiteOrNull(tvSnap?.peRatio) ??
+        (currentPrice !== null && eps !== null && eps > 0 ? currentPrice / eps : null);
+      const peRatio = roundTo(rawPe, 2);
+
+      const beta = roundTo(
+        finiteOrNull(stats.beta ?? detail.beta ?? quote?.beta) ?? finiteOrNull(tvSnap?.beta),
+        2
+      );
+
+      const rawDivYield = finiteOrNull(detail.dividendYield ?? quote?.trailingAnnualDividendYield);
+      const rawDivYieldPct = finiteOrNull(quote?.dividendYield) ?? finiteOrNull(tvSnap?.dividendYieldPct);
+      let dividendYield = "0.00%";
+      if (rawDivYield !== null && rawDivYield > 0) {
+        dividendYield = `${(rawDivYield * 100).toFixed(2)}%`;
+      } else if (rawDivYieldPct !== null && rawDivYieldPct > 0) {
+        dividendYield = `${rawDivYieldPct.toFixed(2)}%`;
+      }
+
+      const rawDivRate =
+        finiteOrNull(quote?.trailingAnnualDividendRate ?? detail.dividendRate ?? detail.trailingAnnualDividendRate) ??
+        finiteOrNull(tvSnap?.dividendPerShare);
+      const dividendPerShare =
+        rawDivRate !== null
+          ? roundTo(
+              (quote?.trailingAnnualDividendRate != null || detail.dividendRate != null) && isPence
+                ? rawDivRate / penceDivisor
+                : rawDivRate,
+              2
+            )
+          : null;
+
+      if (dividendYield === "0.00%" && dividendPerShare !== null && dividendPerShare > 0 && currentPrice !== null && currentPrice > 0) {
+        dividendYield = `${((dividendPerShare / currentPrice) * 100).toFixed(2)}%`;
+      }
+
+      // Prefer official SEC EDGAR GAAP TTM FCF (OCF - |CapEx|) for US equities, then Yahoo, then EODHD/TradingView
+      const secFcf =
+        finiteOrNull(secTtm?.freeCashFlow) ??
+        (finiteOrNull(secTtm?.operatingCashFlow) !== null && finiteOrNull(secTtm?.capitalExpenditure) !== null
+          ? finiteOrNull(secTtm.operatingCashFlow)! - Math.abs(finiteOrNull(secTtm.capitalExpenditure)!)
+          : null);
+      const rawFcf =
+        secFcf ??
+        finiteOrNull(fin.freeCashflow) ??
+        finiteOrNull(eodTtm?.freeCashFlow) ??
+        finiteOrNull(tvSnap?.fcf);
+      const fcfK = rawFcf !== null ? Math.round(rawFcf / 1000) : null;
+
+      const rawRevenue =
+        finiteOrNull(secTtm?.totalRevenue) ??
+        finiteOrNull(fin.totalRevenue) ??
+        finiteOrNull(eodTtm?.totalRevenue) ??
+        finiteOrNull(tvSnap?.revenue);
+      const revenueK = rawRevenue !== null ? Math.round(rawRevenue / 1000) : null;
+
+      const rawEbitda =
+        finiteOrNull(secTtm?.EBITDA) ??
+        finiteOrNull(fin.ebitda) ??
+        finiteOrNull(eodTtm?.EBITDA) ??
+        finiteOrNull(tvSnap?.ebitda);
+      const ebitdaK = rawEbitda !== null ? Math.round(rawEbitda / 1000) : null;
+
+      const rawNetIncome =
+        finiteOrNull(secTtm?.netIncome) ??
+        finiteOrNull(stats.netIncomeToCommon) ??
+        finiteOrNull(eodTtm?.netIncome) ??
+        finiteOrNull(tvSnap?.netIncome);
+      const netIncomeK =
+        rawNetIncome !== null
+          ? Math.round(rawNetIncome / 1000)
+          : eps !== null && sharesK !== null
+          ? Math.round(eps * sharesK)
+          : null;
+
+      const rawCash =
+        finiteOrNull(secBs?.cashCashEquivalentsAndShortTermInvestments ?? secBs?.cashAndCashEquivalents) ??
+        finiteOrNull(fin.totalCash) ??
+        finiteOrNull(eodBs?.cashCashEquivalentsAndShortTermInvestments ?? eodBs?.cashAndCashEquivalents) ??
+        finiteOrNull(tvSnap?.cash);
+      const cashK = rawCash !== null ? Math.round(rawCash / 1000) : null;
+
+      const rawDebt =
+        finiteOrNull(secBs?.totalDebt) ??
+        finiteOrNull(fin.totalDebt) ??
+        finiteOrNull(eodBs?.totalDebt) ??
+        finiteOrNull(tvSnap?.totalDebt);
+      const totalDebtK = rawDebt !== null ? Math.round(rawDebt / 1000) : null;
+
+      const netDebtK =
+        totalDebtK !== null || cashK !== null ? (totalDebtK ?? 0) - (cashK ?? 0) : null;
+
+      // Build clean 10Y daily/weekly OHLCV price history (skipped when fast=1)
+      let priceHistory: Array<{ date: string; open: number; high: number; low: number; close: number; volume: number }> = [];
+      if (!fastMode) {
+        const rawQuotes: any[] = Array.isArray((chart as any)?.quotes) ? (chart as any).quotes : [];
+        priceHistory = rawQuotes
+          .filter((b) => b && b.date && typeof b.close === "number" && Number.isFinite(b.close) && b.close > 0)
+          .map((b) => {
+            const c = roundTo(b.close / penceDivisor, 2) ?? b.close / penceDivisor;
+            return {
+              date: new Date(b.date).toISOString().slice(0, 10),
+              open: roundTo((finiteOrNull(b.open) ?? b.close) / penceDivisor, 2) ?? c,
+              high: roundTo((finiteOrNull(b.high) ?? b.close) / penceDivisor, 2) ?? c,
+              low: roundTo((finiteOrNull(b.low) ?? b.close) / penceDivisor, 2) ?? c,
+              close: c,
+              volume: Math.round(finiteOrNull(b.volume) ?? 0),
+            };
+          });
+
+        // Backup 10Y chart failover via EODHD -> CNBC Harmony -> NASDAQ -> Twelve Data
+        if (priceHistory.length < 2) {
+          const backupHist = await withTimeout(fetchBackupChartHistory(yahooSym, "10y"), 4500, null);
+          if (backupHist && backupHist.timestamps.length >= 2) {
+            priceHistory = backupHist.timestamps.map((ts, idx) => {
+              const p = roundTo(backupHist.prices[idx], 2) ?? backupHist.prices[idx];
+              return {
+                date: new Date(ts * 1000).toISOString().slice(0, 10),
+                open: p,
+                high: p,
+                low: p,
+                close: p,
+                volume: 0,
+              };
+            });
+          }
+        }
+      }
+
+      const calcPeriodReturn = (yearsBack: number, tvFallback: number | null): number | null => {
+        if (priceHistory.length >= 2 && currentPrice !== null) {
+          const target = new Date(now);
+          target.setFullYear(now.getFullYear() - yearsBack);
+          const targetIso = target.toISOString().slice(0, 10);
+          const firstMatch = priceHistory.find((bar) => bar.date >= targetIso);
+          const baseClose = firstMatch?.close ?? priceHistory[0].close;
+          if (baseClose && baseClose > 0) {
+            return roundTo(currentPrice / baseClose - 1, 4);
+          }
+        }
+        return tvFallback !== null ? roundTo(tvFallback, 4) : null;
+      };
+
+      const displaySymbol = isBulgarianTicker
+        ? yahooSym
+        : (quote?.symbol || yahooSym || rawSymbolInput).toUpperCase();
+
+      const payload = {
+        symbol: displaySymbol,
+        companyName:
+          quote?.longName ||
+          quote?.shortName ||
+          quote?.displayName ||
+          tvSnap?.companyName ||
+          displaySymbol,
+        exchange: normalizeExchange(quote?.exchange || tvSnap?.exchange, quote?.fullExchangeName),
+        dataDate: now.toISOString().slice(0, 10),
+        currentPrice,
+        change,
+        changePct,
+        low52,
+        high52,
+        marketCapK,
+        sharesK,
+        peRatio,
+        eps,
+        beta,
+        dividendYield,
+        dividendPerShare,
+        fcfK,
+        revenueK,
+        ebitdaK,
+        netIncomeK,
+        cashK,
+        totalDebtK,
+        netDebtK,
+        sector: profile.sector || tvSnap?.sector || null,
+        industry: profile.industry || tvSnap?.industry || null,
+        return1Y: calcPeriodReturn(1, tvSnap?.return1Y ?? null),
+        return3Y: calcPeriodReturn(3, tvSnap?.return3Y ?? null),
+        return5Y: calcPeriodReturn(5, tvSnap?.return5Y ?? null),
+        return10Y: calcPeriodReturn(10, null),
+        priceHistory,
+      };
+
+      if (tickerLookupRamCache.size > 250) {
+        const oldestKey = tickerLookupRamCache.keys().next().value;
+        if (oldestKey) tickerLookupRamCache.delete(oldestKey);
+      }
+      tickerLookupRamCache.set(cacheKey, { payload, ts: Date.now() });
+
+      res.setHeader("Cache-Control", "public, max-age=180");
+      res.setHeader("X-Cache", "MISS");
+      return res.json(payload);
+    } catch (err: any) {
+      return res.status(500).json({
+        error: err?.message || "Грешка при зареждане на данни за тикъра. Опитайте отново.",
+      });
+    }
   }
 
   if (url.includes("stock-history") || url.includes("chart-history")) {

@@ -31,6 +31,9 @@ const RoiCalculatorModal = lazy(() => import('./components/RoiCalculatorModal'))
 const InvestmentCalculatorModal = lazy(() => import('./components/InvestmentCalculatorModal'));
 const ProfitCalculatorModal = lazy(() => import('./components/ProfitCalculatorModal'));
 const FairValueCalculatorModal = lazy(() => import('./components/FairValueCalculatorModal'));
+const FairValueSuiteApp = lazy(() =>
+  import('./components/fair-value-suite/FairValueSuiteApp').then((m) => ({ default: m.FairValueSuiteApp }))
+);
 const DcfCalculatorModal = lazy(() => import('./components/DcfCalculatorModal'));
 const DividendCalculatorModal = lazy(() => import('./components/DividendCalculatorModal'));
 const InflationCalculatorModal = lazy(() => import('./components/InflationCalculatorModal'));
@@ -236,8 +239,16 @@ export default function App() {
   const [showInvestmentCalculatorModal, setShowInvestmentCalculatorModal] = useState(false);
   const [showProfitCalculatorModal, setShowProfitCalculatorModal] = useState(false);
   const [showFairValueModal, setShowFairValueModal] = useState(() => {
-    const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
-    return h.includes('fair-value');
+    const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase().split('?')[0] : '';
+    return h === '#fair-value' || h === '#fair-value-calculator';
+  });
+  const [fairValueSuiteTicker, setFairValueSuiteTicker] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const raw = window.location.hash || '';
+    if (!raw.toLowerCase().startsWith('#fair-value-suite')) return '';
+    const qIdx = raw.indexOf('?');
+    if (qIdx === -1) return '';
+    return (new URLSearchParams(raw.slice(qIdx + 1)).get('ticker') || '').trim().toUpperCase();
   });
   const [showDcfModal, setShowDcfModal] = useState(() => {
     const h = typeof window !== 'undefined' ? window.location.hash.toLowerCase() : '';
@@ -299,24 +310,25 @@ export default function App() {
     return 'explorer';
   };
 
-  const getInitialTab = (): 'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other' => {
+  const getInitialTab = (): 'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'fair-value-suite' | 'other' => {
     const hash = window.location.hash.toLowerCase().replace('#', '').split('?')[0];
     if (hash === 'compare' || hash === 'stocks/compare') return 'compare';
+    if (hash === 'fair-value-suite' || hash === 'fair-value-platform') return 'fair-value-suite';
     if (hash.startsWith('stocks/')) return 'stocks';
     if (hash === 'home' || hash === 'table' || hash === 'stocks' || hash === 'etf' || hash === 'compare' || hash === 'alerts' || hash === 'portfolio' || hash === 'news' || hash === 'ai' || hash === 'other') return hash;
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab')?.toLowerCase();
-    if (tabParam === 'home' || tabParam === 'table' || tabParam === 'stocks' || tabParam === 'etf' || tabParam === 'compare' || tabParam === 'alerts' || tabParam === 'portfolio' || tabParam === 'news' || tabParam === 'ai' || tabParam === 'other') return tabParam;
+    if (tabParam === 'home' || tabParam === 'table' || tabParam === 'stocks' || tabParam === 'etf' || tabParam === 'compare' || tabParam === 'alerts' || tabParam === 'portfolio' || tabParam === 'news' || tabParam === 'ai' || tabParam === 'fair-value-suite' || tabParam === 'other') return tabParam;
     return 'home';
   };
 
-  const [activeMainTab, setActiveMainTab] = useState<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(getInitialTab);
+  const [activeMainTab, setActiveMainTab] = useState<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'fair-value-suite' | 'other'>(getInitialTab);
   const [stocksSubView, setStocksSubView] = useState<StocksHubSubView>(getInitialStocksSubView);
   const [isStocksMenuOpen, setIsStocksMenuOpen] = useState<boolean>(() => {
     const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
     return isDesktop && getInitialTab() === 'stocks';
   });
-  const activeMainTabRef = useRef<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other'>(activeMainTab);
+  const activeMainTabRef = useRef<'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'fair-value-suite' | 'other'>(activeMainTab);
   activeMainTabRef.current = activeMainTab;
 
   const [selectedStockForStocksTab, setSelectedStockForStocksTab] = useState<Stock | null>(null);
@@ -373,7 +385,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const switchTab = (tab: 'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'other') => {
+  const switchTab = (tab: 'home' | 'table' | 'stocks' | 'etf' | 'compare' | 'alerts' | 'portfolio' | 'news' | 'ai' | 'fair-value-suite' | 'other') => {
     setActiveMainTab(tab);
     activeMainTabRef.current = tab;
     const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
@@ -488,6 +500,10 @@ export default function App() {
         } else if (hash === 'ai') {
           setActiveMainTab('ai');
           activeMainTabRef.current = 'ai';
+        } else if (hash === 'fair-value-suite' || hash === 'fair-value-platform') {
+          if (tickerParam) setFairValueSuiteTicker(tickerParam);
+          setActiveMainTab('fair-value-suite');
+          activeMainTabRef.current = 'fair-value-suite';
         } else if (hash === 'other') {
           setActiveMainTab('other');
           activeMainTabRef.current = 'other';
@@ -2687,7 +2703,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-mono font-bold">
-                    3
+                    4
                   </span>
                   <ChevronDown className={`w-3.5 h-3.5 text-ink-muted group-hover:text-ink transition-transform duration-150 shrink-0 ${isSidebarFairValueOpen ? 'rotate-180 text-blue-400' : ''}`} />
                 </div>
@@ -2695,6 +2711,19 @@ export default function App() {
 
               {isSidebarFairValueOpen && (
                 <div className="hidden lg:block pl-3 space-y-0.5 border-l border-border/70 ml-3 py-1">
+                  <button
+                    type="button"
+                    onClick={() => switchTab('fair-value-suite')}
+                    className={`w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
+                      activeMainTab === 'fair-value-suite'
+                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs'
+                        : 'text-ink-muted hover:text-ink hover:bg-card-hover'
+                    }`}
+                    title="Отвори Fair Value platform (10 калкулатора)"
+                  >
+                    <Scale className={`w-3.5 h-3.5 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-indigo-400'}`} />
+                    <span className="truncate">Fair Value platform</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowDcfModal(true)}
@@ -3031,7 +3060,19 @@ export default function App() {
 
           {/* Mobile Fair Value Calculators Submenu */}
           {isSidebarFairValueOpen && (
-            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 mt-0.5 border-t border-border/60">
+              <button
+                type="button"
+                onClick={() => { switchTab('fair-value-suite'); setIsSidebarFairValueOpen(false); }}
+                className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                  activeMainTab === 'fair-value-suite'
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-xs'
+                    : 'bg-card/60 border-border/60 text-ink-muted hover:text-ink hover:bg-card-hover'
+                }`}
+              >
+                <Scale className={`w-3.5 h-3.5 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-indigo-400'}`} />
+                <span className="truncate">Fair Value platform</span>
+              </button>
               <button
                 type="button"
                 onClick={() => { setShowDcfModal(true); setIsSidebarFairValueOpen(false); }}
@@ -3715,6 +3756,25 @@ export default function App() {
         {/* Dedicated AI Analysis Tab (MASTER PROMPT 4.0) */}
     {activeMainTab === 'ai' && (
       <AiEquityResearchView stocks={stocks} />
+    )}
+
+    {/* Dedicated Fair Value platform (10-Calculator Suite) Tab */}
+    {activeMainTab === 'fair-value-suite' && (
+      <div className="animate-in fade-in zoom-in-95 duration-150">
+        <Suspense
+          fallback={
+            <div className="flex items-center justify-center py-24">
+              <div className="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
+            </div>
+          }
+        >
+          <FairValueSuiteApp
+            embedded={true}
+            initialTab="overview"
+            selectedTicker={fairValueSuiteTicker || undefined}
+          />
+        </Suspense>
+      </div>
     )}
 
     {/* Dedicated Other Category Tab */}

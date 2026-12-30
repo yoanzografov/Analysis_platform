@@ -1452,6 +1452,22 @@ export default function StockAnalysisExplorer({
 
             <button
               type="button"
+              onClick={() =>
+                window.open(
+                  `${window.location.origin}/#fair-value-suite?ticker=${encodeURIComponent(stock.ticker)}`,
+                  '_blank',
+                  'noopener,noreferrer'
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white transition-all cursor-pointer shadow-xs"
+              title="Отвори Fair Value platform (10 калкулатора) в нов прозорец с тази акция"
+            >
+              <Scale className="w-3.5 h-3.5" />
+              <span>Fair Value platform</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => window.open(`${window.location.origin}/#alerts`, '_blank', 'noopener,noreferrer')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#18558b] hover:bg-[#144775] text-white transition-colors cursor-pointer shadow-xs"
               title="Отвори PRICE ALERTS в нов прозорец"

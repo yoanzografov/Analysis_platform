@@ -834,6 +834,249 @@ export async function fetchTradingViewGlobalFundamentals(
   return null;
 }
 
+export interface TradingViewTickerSnapshot {
+  symbol: string;
+  companyName: string;
+  exchange: string;
+  currency: string;
+  close: number | null;
+  changeAbs: number | null;
+  changePctDecimal: number | null; // decimal ratio e.g. -0.0147
+  low52: number | null;
+  high52: number | null;
+  marketCap: number | null;
+  shares: number | null;
+  peRatio: number | null;
+  eps: number | null;
+  beta: number | null;
+  dividendYieldPct: number | null; // e.g. 2.5 means 2.50%
+  dividendPerShare: number | null;
+  revenue: number | null;
+  ebitda: number | null;
+  netIncome: number | null;
+  fcf: number | null;
+  cash: number | null;
+  totalDebt: number | null;
+  sector: string | null;
+  industry: string | null;
+  return1Y: number | null; // decimal ratio
+  return3Y: number | null; // decimal ratio
+  return5Y: number | null; // decimal ratio
+}
+
+/**
+ * 5b. TradingView Full Ticker Snapshot (native local reporting currency) for Fair Value Suite `/api/ticker-lookup`
+ * failover across ~100+ global exchanges including Sofia BSE (`BSESOF:`), Europe, Asia & LatAm.
+ */
+export async function fetchTradingViewTickerSnapshot(
+  rawTicker: string
+): Promise<TradingViewTickerSnapshot | null> {
+  const clean = (rawTicker || '').trim().toUpperCase();
+  if (!clean || clean.includes('=') || clean.startsWith('^')) return null;
+
+  const candidates: string[] = [];
+  let scannerEndpoint = 'global';
+  const addBase = (exchanges: string[], base: string) => {
+    const variants = base.includes('-')
+      ? [base.replace(/-/g, '_'), base.replace(/-/g, '.'), base]
+      : [base];
+    for (const ex of exchanges) {
+      for (const v of variants) candidates.push(`${ex}:${v}`);
+    }
+  };
+
+  if (clean.includes(':')) {
+    const [ex, t] = clean.split(':');
+    const exMap: Record<string, { tvEx: string[]; market: string }> = {
+      ETR: { tvEx: ['XETR', 'FWB'], market: 'germany' },
+      XETRA: { tvEx: ['XETR', 'FWB'], market: 'germany' },
+      XETR: { tvEx: ['XETR', 'FWB'], market: 'germany' },
+      FRA: { tvEx: ['FWB', 'XETR'], market: 'germany' },
+      EPA: { tvEx: ['EURONEXT'], market: 'france' },
+      PAR: { tvEx: ['EURONEXT'], market: 'france' },
+      AMS: { tvEx: ['EURONEXT'], market: 'netherlands' },
+      EBR: { tvEx: ['EURONEXT'], market: 'belgium' },
+      LIS: { tvEx: ['EURONEXT'], market: 'portugal' },
+      LON: { tvEx: ['LSE'], market: 'uk' },
+      LSE: { tvEx: ['LSE'], market: 'uk' },
+      SWX: { tvEx: ['SIX'], market: 'switzerland' },
+      SIX: { tvEx: ['SIX'], market: 'switzerland' },
+      BIT: { tvEx: ['MIL'], market: 'italy' },
+      MIL: { tvEx: ['MIL'], market: 'italy' },
+      BME: { tvEx: ['BME'], market: 'spain' },
+      STO: { tvEx: ['OMXSTO'], market: 'sweden' },
+      CPH: { tvEx: ['OMXCOP'], market: 'denmark' },
+      OSL: { tvEx: ['OSL'], market: 'norway' },
+      HEL: { tvEx: ['OMXHEX'], market: 'finland' },
+      VIE: { tvEx: ['VIE'], market: 'austria' },
+      WSE: { tvEx: ['GPW'], market: 'poland' },
+      GPW: { tvEx: ['GPW'], market: 'poland' },
+      BUL: { tvEx: ['BSESOF'], market: 'bulgaria' },
+      SOF: { tvEx: ['BSESOF'], market: 'bulgaria' },
+      BSESOF: { tvEx: ['BSESOF'], market: 'bulgaria' },
+      TYO: { tvEx: ['TSE'], market: 'japan' },
+      TSE: { tvEx: ['TSE'], market: 'japan' },
+      HKG: { tvEx: ['HKEX'], market: 'hongkong' },
+      HKEX: { tvEx: ['HKEX'], market: 'hongkong' },
+      NASDAQ: { tvEx: ['NASDAQ'], market: 'america' },
+      NYSE: { tvEx: ['NYSE'], market: 'america' },
+      AMEX: { tvEx: ['AMEX'], market: 'america' },
+    };
+    const mapped = exMap[ex];
+    if (mapped) {
+      scannerEndpoint = mapped.market;
+      addBase(mapped.tvEx, t);
+    } else {
+      addBase([ex], t);
+    }
+  } else if (clean.includes('.')) {
+    const idx = clean.lastIndexOf('.');
+    const base = clean.slice(0, idx);
+    const suf = clean.slice(idx + 1);
+    const sufMap: Record<string, { tvEx: string[]; market: string }> = {
+      DE: { tvEx: ['XETR', 'FWB'], market: 'germany' },
+      F: { tvEx: ['FWB', 'XETR'], market: 'germany' },
+      PA: { tvEx: ['EURONEXT'], market: 'france' },
+      AS: { tvEx: ['EURONEXT'], market: 'netherlands' },
+      BR: { tvEx: ['EURONEXT'], market: 'belgium' },
+      LS: { tvEx: ['EURONEXT'], market: 'portugal' },
+      L: { tvEx: ['LSE'], market: 'uk' },
+      SW: { tvEx: ['SIX'], market: 'switzerland' },
+      MI: { tvEx: ['MIL'], market: 'italy' },
+      MC: { tvEx: ['BME'], market: 'spain' },
+      ST: { tvEx: ['OMXSTO'], market: 'sweden' },
+      CO: { tvEx: ['OMXCOP'], market: 'denmark' },
+      OL: { tvEx: ['OSL'], market: 'norway' },
+      HE: { tvEx: ['OMXHEX'], market: 'finland' },
+      VI: { tvEx: ['VIE'], market: 'austria' },
+      WA: { tvEx: ['GPW'], market: 'poland' },
+      SO: { tvEx: ['BSESOF'], market: 'bulgaria' },
+      T: { tvEx: ['TSE'], market: 'japan' },
+      HK: { tvEx: ['HKEX'], market: 'hongkong' },
+      AX: { tvEx: ['ASX'], market: 'australia' },
+      TO: { tvEx: ['TSX'], market: 'canada' },
+      NS: { tvEx: ['NSE'], market: 'india' },
+      BO: { tvEx: ['BSE'], market: 'india' },
+      KS: { tvEx: ['KRX'], market: 'korea' },
+      KQ: { tvEx: ['KRX'], market: 'korea' },
+      TW: { tvEx: ['TWSE'], market: 'taiwan' },
+      SI: { tvEx: ['SGX'], market: 'singapore' },
+      SA: { tvEx: ['BMFBOVESPA'], market: 'brazil' },
+      MX: { tvEx: ['BMV'], market: 'mexico' },
+      TA: { tvEx: ['TASE'], market: 'israel' },
+      JO: { tvEx: ['JSE'], market: 'rsa' },
+    };
+    const mapped = sufMap[suf];
+    if (mapped) {
+      scannerEndpoint = mapped.market;
+      addBase(mapped.tvEx, base);
+    }
+  } else {
+    scannerEndpoint = 'america';
+    addBase(['NASDAQ', 'NYSE', 'AMEX'], clean);
+  }
+
+  if (candidates.length === 0) return null;
+
+  const columns = [
+    'name',                              // 0
+    'description',                       // 1
+    'exchange',                          // 2
+    'currency',                          // 3
+    'close',                             // 4
+    'change_abs',                        // 5
+    'change',                            // 6 (in %)
+    'price_52_week_low',                 // 7
+    'price_52_week_high',                // 8
+    'market_cap_basic',                  // 9
+    'total_shares_outstanding_fundamental', // 10
+    'price_earnings_ttm',                // 11
+    'earnings_per_share_diluted_ttm',    // 12
+    'beta_1_year',                       // 13
+    'dividend_yield_recent',             // 14 (in %)
+    'dps_common_stock_prim_issue_fy',    // 15
+    'total_revenue_ttm',                 // 16
+    'ebitda_ttm',                        // 17
+    'net_income_ttm',                    // 18
+    'free_cash_flow_ttm',                // 19
+    'cash_f_operating_activities_ttm',   // 20
+    'capital_expenditures_ttm',          // 21
+    'cash_n_short_term_invest_fq',       // 22
+    'total_debt_fq',                     // 23
+    'sector',                            // 24
+    'industry',                          // 25
+    'Perf.Y',                            // 26 (in %)
+    'Perf.3Y',                           // 27 (in %)
+    'Perf.5Y',                           // 28 (in %)
+  ];
+
+  const endpointsToTry = scannerEndpoint !== 'global' ? [scannerEndpoint, 'global'] : ['global'];
+  for (const ep of endpointsToTry) {
+    try {
+      const res = await fetch(`https://scanner.tradingview.com/${ep}/scan`, {
+        method: 'POST',
+        headers: { ...BROWSER_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbols: { tickers: candidates }, columns }),
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as any;
+      const row = json?.data?.[0];
+      const d = row?.d;
+      if (!Array.isArray(d)) continue;
+
+      const num = (i: number): number | null =>
+        typeof d[i] === 'number' && Number.isFinite(d[i]) ? d[i] : null;
+      const str = (i: number): string | null =>
+        typeof d[i] === 'string' && d[i].trim() ? d[i].trim() : null;
+
+      const close = num(4);
+      const mcap = num(9);
+      if (close === null && mcap === null && num(16) === null) continue;
+
+      const ocf = num(20);
+      const capex = num(21);
+      const fcf = ocf !== null && capex !== null ? ocf - Math.abs(capex) : num(19);
+      const chgPct = num(6);
+      const rawEx = str(2) || '';
+      const normEx = rawEx === 'BSESOF' ? 'BSE Sofia' : rawEx;
+
+      return {
+        symbol: str(0) || clean,
+        companyName: str(1) || str(0) || clean,
+        exchange: normEx,
+        currency: str(3) || 'USD',
+        close,
+        changeAbs: num(5),
+        changePctDecimal: chgPct !== null ? chgPct / 100 : null,
+        low52: num(7),
+        high52: num(8),
+        marketCap: mcap,
+        shares: num(10) ?? (mcap !== null && close && close > 0 ? mcap / close : null),
+        peRatio: num(11),
+        eps: num(12),
+        beta: num(13),
+        dividendYieldPct: num(14),
+        dividendPerShare: num(15),
+        revenue: num(16),
+        ebitda: num(17),
+        netIncome: num(18),
+        fcf,
+        cash: num(22),
+        totalDebt: num(23),
+        sector: str(24),
+        industry: str(25),
+        return1Y: num(26) !== null ? num(26)! / 100 : null,
+        return3Y: num(27) !== null ? num(27)! / 100 : null,
+        return5Y: num(28) !== null ? num(28)! / 100 : null,
+      };
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 // Twelve Data sliding-window rate guard (max 7 calls / 60s to respect free 8/min tier)
 const tdCalls: number[] = [];
 function allowTwelveDataCall(): boolean {

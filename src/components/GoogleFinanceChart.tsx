@@ -102,7 +102,15 @@ export default function GoogleFinanceChart({
 
   // Fetch real historical data from /api/stock-history
   useEffect(() => {
-    if (!cleanTicker) return;
+    if (!cleanTicker) {
+      setChartPoints([]);
+      setIsLoading(false);
+      setHoverIndex(null);
+      setDragStartIndex(null);
+      setDragEndIndex(null);
+      setIsDragging(false);
+      return;
+    }
     let active = true;
     setIsLoading(true);
     setChartPoints([]);

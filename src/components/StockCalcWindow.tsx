@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Stock } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageToggle from './LanguageToggle';
 import ThemeToggle from './ThemeToggle';
 import FairValueCalculatorModal from './FairValueCalculatorModal';
 import DcfCalculatorModal from './DcfCalculatorModal';
+const FairValueSuiteApp = lazy(() =>
+  import('./fair-value-suite/FairValueSuiteApp').then((m) => ({ default: m.FairValueSuiteApp }))
+);
 import {
   SavedStockCalculation,
   loadSavedStockCalc,
@@ -23,6 +26,7 @@ import {
   FileText,
   Layers,
   Save,
+  Scale,
   TrendingDown,
   TrendingUp,
   X,
@@ -38,7 +42,7 @@ export interface StockCalcWindowProps {
   sellThreshold: number;
 }
 
-type CalcTabId = 'pe' | 'dcf';
+type CalcTabId = 'suite' | 'pe' | 'dcf';
 
 function detectInitialEditMode(saved: SavedStockCalculation | null): boolean {
   if (typeof window !== 'undefined') {
@@ -75,8 +79,21 @@ export default function StockCalcWindow({
   );
   const [activeTab, setActiveTab] = useState<CalcTabId>(() => {
     const existing = loadSavedStockCalc(cleanTicker);
-    return existing?.activeModelId === 'dcf' ? 'dcf' : 'pe';
+    if (existing?.activeModelId === 'dcf') return 'dcf';
+    if (existing?.activeModelId === 'pe') return 'pe';
+    return 'suite';
   });
+  const suiteSummaryRef = useRef<{ ticker: string; fairValue: number | null; currentPrice: number | null }>({
+    ticker: cleanTicker,
+    fairValue: null,
+    currentPrice: null,
+  });
+  const handleSuiteFairValueChange = useCallback(
+    (summary: { ticker: string; fairValue: number | null; currentPrice: number | null }) => {
+      suiteSummaryRef.current = summary;
+    },
+    []
+  );
   const [isEditing, setIsEditing] = useState<boolean>(() =>
     detectInitialEditMode(loadSavedStockCalc(cleanTicker))
   );
@@ -115,7 +132,7 @@ export default function StockCalcWindow({
           : ''
     );
     setIsEditing(detectInitialEditMode(local));
-    if (local?.activeModelId === 'dcf' || local?.activeModelId === 'pe') {
+    if (local?.activeModelId === 'dcf' || local?.activeModelId === 'pe' || local?.activeModelId === 'suite') {
       setActiveTab(local.activeModelId);
     }
 
@@ -131,7 +148,7 @@ export default function StockCalcWindow({
           setNotes(remote.notes || '');
           setDraftFairPrice(remote.fairPrice != null ? String(remote.fairPrice) : '');
           setDraftPriceOfCalc(remote.priceOfCalc != null ? String(remote.priceOfCalc) : '');
-          if (remote.activeModelId === 'dcf' || remote.activeModelId === 'pe') {
+          if (remote.activeModelId === 'dcf' || remote.activeModelId === 'pe' || remote.activeModelId === 'suite') {
             setActiveTab(remote.activeModelId);
           }
         }
@@ -264,9 +281,13 @@ export default function StockCalcWindow({
 
   const handleManualSave = () => {
     const parsedFair =
-      draftFairPrice.trim() === '' ? null : parseFloat(draftFairPrice.replace(',', '.'));
+      draftFairPrice.trim() === ''
+        ? (activeTab === 'suite' ? suiteSummaryRef.current.fairValue : null)
+        : parseFloat(draftFairPrice.replace(',', '.'));
     const parsedPoc =
-      draftPriceOfCalc.trim() === '' ? null : parseFloat(draftPriceOfCalc.replace(',', '.'));
+      draftPriceOfCalc.trim() === ''
+        ? (activeTab === 'suite' ? suiteSummaryRef.current.currentPrice : null)
+        : parseFloat(draftPriceOfCalc.replace(',', '.'));
     if (parsedFair !== null && (!Number.isFinite(parsedFair) || parsedFair <= 0)) {
       alert(tx('Моля, въведете валидна Fair Price стойност.', 'Please enter a valid Fair Price value.'));
       return;
@@ -332,6 +353,7 @@ export default function StockCalcWindow({
       : null;
 
   const modelLabel = (id: string | undefined) => {
+    if (id === 'suite') return 'Fair Value platform';
     if (id === 'dcf') return 'DCF Calculator';
     return 'Fair Value (P/E)';
   };
@@ -340,7 +362,7 @@ export default function StockCalcWindow({
     <div className={`min-h-screen bg-bg text-ink flex flex-col antialiased ${isDark ? 'dark' : ''}`}>
       {/* Sticky Top Header for Separate Calculator Window */}
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-md">
-        <div className="max-w-[1360px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-[1680px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
           {/* Left: Company Identity & Live Price */}
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shrink-0">
@@ -443,9 +465,21 @@ export default function StockCalcWindow({
           </div>
         </div>
 
-        {/* Calculator Model Tabs Bar (ready for custom calculators!) */}
-        <div className="max-w-[1360px] mx-auto px-3 sm:px-5 pb-2 flex flex-wrap items-center justify-between gap-2">
+        {/* Calculator Model Tabs Bar */}
+        <div className="max-w-[1680px] mx-auto px-3 sm:px-5 pb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setActiveTab('suite')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === 'suite'
+                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-600/30'
+                  : 'bg-bg text-ink-muted hover:text-ink border border-border/70'
+              }`}
+            >
+              <Scale className="w-3.5 h-3.5" />
+              <span>Fair Value platform</span>
+            </button>
             <button
               type="button"
               onClick={() => setActiveTab('pe')}
@@ -482,7 +516,7 @@ export default function StockCalcWindow({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+      <main className="flex-1 max-w-[1680px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
         {/* Per-Company Saved Calculation / Edit Bar */}
         {isEditing ? (
           <div className="rounded-xl border border-indigo-500/40 bg-card p-3.5 shadow-xs space-y-3">
@@ -621,7 +655,27 @@ export default function StockCalcWindow({
         )}
 
         {/* Active Calculator */}
-        {activeTab === 'pe' ? (
+        {activeTab === 'suite' ? (
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-24">
+                <div className="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
+              </div>
+            }
+          >
+            <FairValueSuiteApp
+              embedded={true}
+              initialTab="overview"
+              selectedTicker={cleanTicker}
+              onFairValueChange={handleSuiteFairValueChange}
+              onSaveFairValue={(_t, fv, poc) => {
+                setDraftFairPrice(fv.toFixed(2));
+                if (poc > 0) setDraftPriceOfCalc(poc.toFixed(2));
+                void persistCalculation(fv, 'suite', poc > 0 ? poc : undefined);
+              }}
+            />
+          </Suspense>
+        ) : activeTab === 'pe' ? (
           <FairValueCalculatorModal
             isOpen={true}
             standalone={true}
