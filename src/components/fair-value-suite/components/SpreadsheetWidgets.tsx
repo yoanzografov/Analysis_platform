@@ -247,7 +247,7 @@ export const YellowNumberInput: React.FC<YellowNumberInputProps> = ({
   return (
     <div
       title={title || 'Жълто поле за ръчно въвеждане'}
-      className={`inline-flex items-center gap-1 bg-amber-50/95 hover:bg-amber-100/80 dark:bg-amber-400/[0.11] dark:hover:bg-amber-400/[0.16] border border-amber-300/90 dark:border-amber-400/35 focus-within:bg-amber-100/90 dark:focus-within:bg-amber-400/[0.18] focus-within:border-amber-500 dark:focus-within:border-amber-400/80 focus-within:ring-2 focus-within:ring-amber-400/20 rounded-xl px-2.5 py-1.5 transition-all shadow-inner ${className}`}
+      className={`inline-flex items-center gap-1 bg-gradient-to-b from-[#fef9c3] to-[#fef08a] hover:from-[#fef08a] hover:to-[#fde047]/80 dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] dark:hover:from-[#facc15]/[0.24] dark:hover:to-[#eab308]/[0.18] border border-[#eab308]/60 dark:border-[#facc15]/45 focus-within:from-[#fef9c3] focus-within:to-[#fde047]/75 dark:focus-within:from-[#facc15]/[0.26] dark:focus-within:to-[#eab308]/[0.20] focus-within:border-[#ca8a04] dark:focus-within:border-[#fde047] focus-within:ring-2 focus-within:ring-[#facc15]/45 dark:focus-within:ring-[#facc15]/30 rounded-xl px-2.5 py-1.5 transition-all shadow-2xs ${className}`}
     >
       {prefix && (
         <span className="text-xs font-bold text-amber-700/80 dark:text-amber-400/80 select-none">
@@ -325,7 +325,7 @@ export const YellowTextInput: React.FC<YellowTextInputProps> = ({
 }) => (
   <div
     title="Жълто поле за ръчно въвеждане"
-    className={`inline-flex items-center bg-amber-50/95 hover:bg-amber-100/80 dark:bg-amber-400/[0.11] dark:hover:bg-amber-400/[0.16] border border-amber-300/90 dark:border-amber-400/35 focus-within:bg-amber-100/90 dark:focus-within:bg-amber-400/[0.18] focus-within:border-amber-500 dark:focus-within:border-amber-400/80 focus-within:ring-2 focus-within:ring-amber-400/20 rounded-xl px-2.5 py-1.5 transition-all shadow-inner ${className}`}
+    className={`inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] hover:from-[#fef08a] hover:to-[#fde047]/80 dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] dark:hover:from-[#facc15]/[0.24] dark:hover:to-[#eab308]/[0.18] border border-[#eab308]/60 dark:border-[#facc15]/45 focus-within:from-[#fef9c3] focus-within:to-[#fde047]/75 dark:focus-within:from-[#facc15]/[0.26] dark:focus-within:to-[#eab308]/[0.20] focus-within:border-[#ca8a04] dark:focus-within:border-[#fde047] focus-within:ring-2 focus-within:ring-[#facc15]/45 dark:focus-within:ring-[#facc15]/30 rounded-xl px-2.5 py-1.5 transition-all shadow-2xs ${className}`}
   >
     <input
       type="text"
@@ -396,8 +396,8 @@ export const SheetTopBanner: React.FC<{
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-amber-50/90 dark:bg-amber-400/[0.11] border border-amber-300/90 dark:border-amber-400/35 text-amber-800 dark:text-amber-200">
-            <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-gradient-to-b from-[#fef9c3] to-[#fef08a] dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] border border-[#eab308]/60 dark:border-[#facc15]/45 text-amber-950 dark:text-[#fef08a]">
+            <span className="w-2 h-2 rounded-full bg-[#eab308] dark:bg-[#facc15] inline-block shadow-2xs" />
             Полета за попълване
           </span>
           {onResetSheet && (

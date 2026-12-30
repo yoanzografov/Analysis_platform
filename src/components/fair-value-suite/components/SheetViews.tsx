@@ -284,7 +284,7 @@ export const OverviewView: React.FC<{
                 <div className="flex items-center gap-1.5">
                   <div
                     title="Въведете тикър (напр. META, AAPL, MSFT) и данните ще се заредят автоматично"
-                    className="inline-flex items-center bg-amber-50/95 hover:bg-amber-100/80 dark:bg-amber-400/[0.11] dark:hover:bg-amber-400/[0.16] border border-amber-300/90 dark:border-amber-400/35 focus-within:bg-amber-100/90 dark:focus-within:bg-amber-400/[0.18] focus-within:border-amber-500 dark:focus-within:border-amber-400/80 focus-within:ring-2 focus-within:ring-amber-400/20 rounded-xl px-2.5 py-1.5 transition-all shadow-inner w-24"
+                    className="inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] hover:from-[#fef08a] hover:to-[#fde047]/80 dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] dark:hover:from-[#facc15]/[0.24] dark:hover:to-[#eab308]/[0.18] border border-[#eab308]/60 dark:border-[#facc15]/45 focus-within:from-[#fef9c3] focus-within:to-[#fde047]/75 dark:focus-within:from-[#facc15]/[0.26] dark:focus-within:to-[#eab308]/[0.20] focus-within:border-[#ca8a04] dark:focus-within:border-[#fde047] focus-within:ring-2 focus-within:ring-[#facc15]/45 dark:focus-within:ring-[#facc15]/30 rounded-xl px-2.5 py-1.5 transition-all shadow-2xs w-24"
                   >
                     <input
                       type="text"
@@ -2594,7 +2594,7 @@ export const MultipleModelsView: React.FC<{
                   <tr className="bg-indigo-500/[0.08] dark:bg-indigo-500/[0.14]">
                     <td className="py-1.5 px-1.5 whitespace-nowrap border-l-2 border-l-indigo-500">
                       <div className="flex items-center gap-1">
-                        <div className="inline-flex items-center bg-amber-50/95 dark:bg-amber-400/[0.11] border border-amber-300/90 dark:border-amber-400/35 rounded-md px-1 py-0.5 w-[44px]">
+                        <div className="inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] border border-[#eab308]/60 dark:border-[#facc15]/45 rounded-md px-1 py-0.5 w-[44px]">
                           <input
                             type="text"
                             value={state.targetTicker}
@@ -2790,7 +2790,7 @@ export const MultipleModelsView: React.FC<{
                       >
                         <td className="py-1.5 px-1.5 whitespace-nowrap">
                           <div className="flex items-center gap-1">
-                            <div className="inline-flex items-center bg-amber-50/95 dark:bg-amber-400/[0.11] border border-amber-300/90 dark:border-amber-400/35 rounded-md px-1 py-0.5 w-[44px]">
+                            <div className="inline-flex items-center bg-gradient-to-b from-[#fef9c3] to-[#fef08a] dark:from-[#facc15]/[0.18] dark:to-[#eab308]/[0.12] border border-[#eab308]/60 dark:border-[#facc15]/45 rounded-md px-1 py-0.5 w-[44px]">
                               <input
                                 type="text"
                                 value={p.ticker}
