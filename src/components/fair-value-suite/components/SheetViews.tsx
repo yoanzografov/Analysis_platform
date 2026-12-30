@@ -267,7 +267,7 @@ export const OverviewView: React.FC<{
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-end gap-3 text-xs">
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white">
                   Тикър
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -310,7 +310,7 @@ export const OverviewView: React.FC<{
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white">
                   Име на компания
                 </span>
                 <YellowTextInput
@@ -321,7 +321,7 @@ export const OverviewView: React.FC<{
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white">
                   Борса
                 </span>
                 <YellowTextInput
@@ -332,7 +332,7 @@ export const OverviewView: React.FC<{
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white">
                   Дата
                 </span>
                 <YellowTextInput
@@ -370,7 +370,7 @@ export const OverviewView: React.FC<{
           {/* Right Live Price & 52W Bar */}
           <div className="flex flex-wrap items-center gap-5">
             <div className="text-right">
-              <div className="text-xs uppercase tracking-wider text-ink-faint font-bold">
+              <div className="text-xs uppercase tracking-wider text-ink-faint dark:text-white font-bold">
                 Текуща Пазарна Цена
               </div>
               <div className="flex items-baseline gap-2.5 mt-1">
@@ -452,7 +452,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">
                       Current Price ($)
                     </span>
                     {grip}
@@ -469,7 +469,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">
                       Market Cap (в хил. K)
                     </span>
                     {grip}
@@ -485,7 +485,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">
                       Shares (в хил. K)
                     </span>
                     {grip}
@@ -501,7 +501,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">
                       P/E Ratio
                     </span>
                     {grip}
@@ -518,7 +518,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">
                       EPS (Печалба/акция)
                     </span>
                     {grip}
@@ -549,7 +549,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">Beta</span>
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">Beta</span>
                     {grip}
                   </div>
                   <YellowNumberInput
@@ -563,7 +563,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">Div Yield</span>
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">Div Yield</span>
                     {grip}
                   </div>
                   <YellowTextInput
@@ -578,7 +578,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">1Y Return</span>
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">1Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -592,7 +592,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">3Y Return</span>
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">3Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -606,7 +606,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">5Y Return</span>
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">5Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -620,7 +620,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink-faint font-bold text-xs truncate">10Y Return</span>
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">10Y Return</span>
                     {grip}
                   </div>
                   <YellowPercentInput
@@ -634,7 +634,7 @@ export const OverviewView: React.FC<{
               content = (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-faint font-bold text-xs truncate">
+                    <span className="text-ink-faint dark:text-white font-bold text-xs truncate">
                       52-Седмичен Диапазон (Low / High)
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -652,7 +652,7 @@ export const OverviewView: React.FC<{
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex items-center justify-between gap-1.5 min-w-0">
-                      <span className="text-[11px] text-ink-faint font-medium shrink-0">
+                      <span className="text-[11px] text-ink-faint dark:text-white font-medium shrink-0">
                         Low:
                       </span>
                       <YellowNumberInput
@@ -662,7 +662,7 @@ export const OverviewView: React.FC<{
                       />
                     </div>
                     <div className="flex items-center justify-between gap-1.5 min-w-0">
-                      <span className="text-[11px] text-ink-faint font-medium shrink-0">
+                      <span className="text-[11px] text-ink-faint dark:text-white font-medium shrink-0">
                         High:
                       </span>
                       <YellowNumberInput
@@ -993,7 +993,7 @@ export const FcfMultipleView: React.FC<{
       <div className="bg-card border border-border rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-ink-faint font-semibold">
+            <span className="text-ink-faint dark:text-white font-bold">
               Брой акции в обръщение (E41, в хил.):
             </span>
             <YellowNumberInput
@@ -1005,7 +1005,7 @@ export const FcfMultipleView: React.FC<{
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-ink-faint font-semibold">
+            <span className="text-ink-faint dark:text-white font-bold">
               Пазарна цена на акция (E42):
             </span>
             <YellowNumberInput
@@ -1436,7 +1436,7 @@ export const PeterLynchView: React.FC<{
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="text-ink-faint font-semibold">Тикър:</span>
+            <span className="text-ink-faint dark:text-white font-bold">Тикър:</span>
             <YellowTextInput
               value={state.ticker}
               onChange={(ticker) => onChange({ ...state, ticker })}
@@ -1444,7 +1444,7 @@ export const PeterLynchView: React.FC<{
             />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-ink-faint font-semibold">Дата:</span>
+            <span className="text-ink-faint dark:text-white font-bold">Дата:</span>
             <YellowTextInput
               value={state.dataDate}
               onChange={(dataDate) => onChange({ ...state, dataDate })}
@@ -1490,7 +1490,7 @@ export const PeterLynchView: React.FC<{
           {/* Growth Rate Input */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-semibold text-ink-muted">
+              <span className="font-bold text-ink-muted dark:text-white">
                 1. Очакван Ръст (Growth Rate C14, като число за %)
               </span>
               <YellowNumberInput
@@ -1521,7 +1521,7 @@ export const PeterLynchView: React.FC<{
           {/* EPS TTM */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-semibold text-ink-muted">
+              <span className="font-bold text-ink-muted dark:text-white">
                 2. Печалба на Акция — EPS (TTM) (D14)
               </span>
               <YellowNumberInput
@@ -1536,7 +1536,7 @@ export const PeterLynchView: React.FC<{
           {/* PEG Ratio */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-semibold text-ink-muted">
+              <span className="font-bold text-ink-muted dark:text-white">
                 3. Целеви PEG Коефициент (E14, еталон = 1.0)
               </span>
               <YellowNumberInput
@@ -1562,7 +1562,7 @@ export const PeterLynchView: React.FC<{
           {/* Current Stock Price */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-semibold text-ink-muted">
+              <span className="font-bold text-ink-muted dark:text-white">
                 4. Текуща Пазарна Цена (Stock Price G14)
               </span>
               <YellowNumberInput
@@ -1579,7 +1579,7 @@ export const PeterLynchView: React.FC<{
         <div className="lg:col-span-7 flex flex-col gap-4">
           <div className="bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">
+              <span className="text-xs font-bold uppercase tracking-wider text-ink-faint dark:text-white">
                 Peter Lynch Fair Price (F14 = Growth × EPS × PEG)
               </span>
               <div className="mt-1.5 flex items-baseline gap-3 flex-wrap">
@@ -1612,7 +1612,7 @@ export const PeterLynchView: React.FC<{
 
             <div className="flex items-center gap-4">
               <div className="text-right">
-                <div className="text-xs uppercase text-ink-faint font-bold">
+                <div className="text-xs uppercase text-ink-faint dark:text-white font-bold">
                   Текуща цена
                 </div>
                 <div className="text-xl font-mono font-extrabold tabular-nums text-ink">
@@ -2174,7 +2174,7 @@ export const MultipleModelsView: React.FC<{
           <div className="bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5 relative overflow-hidden">
             <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-indigo-500 to-violet-500" />
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint dark:text-white">
                 Текуща пазарна цена ({state.targetTicker || 'Target'})
               </span>
               <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
@@ -3560,7 +3560,7 @@ export const StockValuationView: React.FC<{
               <div className="bg-bg/80 border border-border rounded-xl p-3.5 flex flex-col justify-between gap-1.5 relative overflow-hidden min-w-0">
                 <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-indigo-500 to-sky-400" />
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint truncate">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint dark:text-white truncate">
                     Пазарна цена
                   </span>
                   <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
@@ -3569,7 +3569,7 @@ export const StockValuationView: React.FC<{
                   ${fmtNum(state.currentPrice, 2)}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-semibold text-ink-faint shrink-0">
+                  <span className="text-[10px] font-bold text-ink-faint dark:text-white shrink-0">
                     Цена:
                   </span>
                   <YellowNumberInput
