@@ -1076,30 +1076,8 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
             </div>
           )}
 
-          {/* 2. SINGLE-ROW HORIZONTAL CALCULATORS BAR (Stock Check List -> 10 models left-to-right with scroll) */}
+          {/* 2. SINGLE-ROW HORIZONTAL CALCULATORS BAR (Stock Check List -> Overview -> 10 models left-to-right with scroll) */}
           <div className="bg-card border border-border rounded-2xl px-2.5 py-2 shadow-xs flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
-                if (onOpenChecklist) {
-                  onOpenChecklist(sym || undefined);
-                } else {
-                  const target = sym
-                    ? `${window.location.origin}/#checklist?ticker=${encodeURIComponent(sym)}`
-                    : `${window.location.origin}/#checklist`;
-                  window.open(target, '_blank', 'noopener,noreferrer');
-                }
-              }}
-              className="px-2.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/35 text-cyan-400 text-[11px] font-black uppercase tracking-wide inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-all shadow-2xs"
-              title="Стъпка 1: Попълни Stock Check List преди да смяташ Fair Value"
-            >
-              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
-              <span className="whitespace-nowrap">Stock Check List</span>
-            </button>
-
-            <div className="h-5 w-px bg-border/70 shrink-0" aria-hidden="true" />
-
             <button
               type="button"
               onClick={() => tabsScrollRef.current?.scrollBy({ left: -260, behavior: 'smooth' })}
@@ -1119,6 +1097,26 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               }}
               className="flex-1 min-w-0 flex items-center flex-nowrap gap-1.5 overflow-x-auto scroll-smooth pb-0.5"
             >
+              <button
+                type="button"
+                onClick={() => {
+                  const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
+                  if (onOpenChecklist) {
+                    onOpenChecklist(sym || undefined);
+                  } else {
+                    const target = sym
+                      ? `${window.location.origin}/#checklist?ticker=${encodeURIComponent(sym)}`
+                      : `${window.location.origin}/#checklist`;
+                    window.open(target, '_blank', 'noopener,noreferrer');
+                  }
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/35 text-cyan-400 text-[11px] font-black uppercase tracking-wide inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-all shadow-2xs"
+                title="Стъпка 1: Попълни Stock Check List преди да смяташ Fair Value"
+              >
+                <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+                <span className="whitespace-nowrap">Stock Check List</span>
+              </button>
+
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
