@@ -343,6 +343,68 @@ export const YellowTextInput: React.FC<YellowTextInputProps> = ({
   </div>
 );
 
+interface YellowDateInputProps {
+  value: string;
+  onChange: (val: string) => void;
+  className?: string;
+}
+
+function toIsoDateValue(raw: string): string {
+  const s = (raw || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dotMatch = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (dotMatch) {
+    const dd = dotMatch[1].padStart(2, '0');
+    const mm = dotMatch[2].padStart(2, '0');
+    return `${dotMatch[3]}-${mm}-${dd}`;
+  }
+  const parsed = Date.parse(s);
+  if (!Number.isNaN(parsed)) {
+    const d = new Date(parsed);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return '';
+}
+
+export const YellowDateInput: React.FC<YellowDateInputProps> = ({
+  value,
+  onChange,
+  className = '',
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isoVal = toIsoDateValue(value);
+
+  const openPicker = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    try {
+      (el as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+    } catch {
+      // Fallback for browsers where showPicker is unsupported
+    }
+  };
+
+  return (
+    <div
+      title="Изберете дата от календара"
+      onClick={openPicker}
+      className={`inline-flex items-center gap-1.5 bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 hover:border-indigo-400 dark:hover:border-indigo-400/60 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 focus-within:ring-[3px] focus-within:ring-indigo-500/20 dark:focus-within:ring-indigo-400/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none cursor-pointer ${className}`}
+    >
+      <input
+        ref={inputRef}
+        type="date"
+        value={isoVal}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full bg-transparent text-xs font-mono font-bold text-indigo-950 dark:text-indigo-100 focus:outline-none cursor-pointer dark:[color-scheme:dark]"
+      />
+    </div>
+  );
+};
+
 // ============================================================================
 // SHEET TOP BANNER (RayVes Capital Calculator Header Card)
 // ============================================================================
@@ -474,7 +536,7 @@ export const SheetTopBanner: React.FC<{
           <span className="truncate whitespace-nowrap">Дата на анализа</span>
           <Calendar className="w-3.5 h-3.5 text-ink-faint shrink-0" />
         </label>
-        <YellowTextInput
+        <YellowDateInput
           value={dataDate}
           onChange={onDateChange}
           className="w-full"

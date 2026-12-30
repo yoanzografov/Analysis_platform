@@ -52,6 +52,7 @@ import {
   SheetTopBanner,
   UnitConverterCard,
   WeightedSummaryTable,
+  YellowDateInput,
   YellowNumberInput,
   YellowPercentInput,
   YellowTextInput,
@@ -335,10 +336,10 @@ export const OverviewView: React.FC<{
                 <span className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white">
                   Дата
                 </span>
-                <YellowTextInput
+                <YellowDateInput
                   value={state.dataDate}
                   onChange={(dataDate) => onChange({ ...state, dataDate })}
-                  className="w-32"
+                  className="w-36"
                 />
               </div>
             </div>
@@ -1469,10 +1470,10 @@ export const PeterLynchView: React.FC<{
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-ink dark:text-white font-bold">Дата:</span>
-            <YellowTextInput
+            <YellowDateInput
               value={state.dataDate}
               onChange={(dataDate) => onChange({ ...state, dataDate })}
-              className="w-28"
+              className="w-36"
             />
           </div>
           <button
