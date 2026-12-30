@@ -73,6 +73,7 @@ const STORAGE_KEY_SUITE = 'aed_fair_value_suite_state_2026_v4';
 export interface FairValueSuiteProps {
   initialTab?: SheetTabId;
   embedded?: boolean;
+  startEmpty?: boolean;
   selectedTicker?: string;
   onSaveFairValue?: (ticker: string, fairValue: number, priceOfCalc: number) => void;
   onFairValueChange?: (summary: { ticker: string; fairValue: number | null; currentPrice: number | null }) => void;
@@ -173,6 +174,7 @@ const TABS: {
 export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   initialTab = 'overview',
   embedded = false,
+  startEmpty = false,
   selectedTicker,
   onSaveFairValue,
   onFairValueChange,
@@ -212,11 +214,19 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
 
   // Main Structured Investor State (1:1 verified with all 10 Excel sheets)
   const [state, setState] = useState<SuiteState>(() => {
+    if (startEmpty) {
+      return createEmptySuiteState();
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY_SUITE);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.dcf10 && parsed.stockValuation) {
+          const targetSym = (selectedTicker || '').trim().toUpperCase();
+          const savedSym = (parsed.overview?.symbol || '').trim().toUpperCase();
+          if (targetSym && savedSym && targetSym !== savedSym) {
+            return createEmptySuiteState();
+          }
           const def = createDefaultSuiteState();
           return {
             ...def,
@@ -806,27 +816,35 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               </span>
               <span className="text-border">|</span>
               <span className="text-ink-faint text-[11px] font-semibold">Composite Fair Value:</span>
-              <span className="text-sm font-black text-ink">
-                ${fmtNum(liveSummary.master.averageFairValue, 2)}
-              </span>
-              <span
-                className={`text-xs font-extrabold ${
-                  (liveSummary.master.underOverValued ?? 0) >= 0
-                    ? 'text-emerald-400'
-                    : 'text-rose-400'
-                }`}
-              >
-                {fmtPct(liveSummary.master.underOverValued, 2)}
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
-                  liveSummary.master.buySell === 'BUY'
-                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                    : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                }`}
-              >
-                {liveSummary.master.buySell}
-              </span>
+              {liveSummary.master.averageFairValue > 0 ? (
+                <>
+                  <span className="text-sm font-black text-ink">
+                    ${fmtNum(liveSummary.master.averageFairValue, 2)}
+                  </span>
+                  {liveSummary.master.underOverValued !== null && (
+                    <span
+                      className={`text-xs font-extrabold ${
+                        liveSummary.master.underOverValued >= 0
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                      }`}
+                    >
+                      {fmtPct(liveSummary.master.underOverValued, 2)}
+                    </span>
+                  )}
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                      liveSummary.master.buySell === 'BUY'
+                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                    }`}
+                  >
+                    {liveSummary.master.buySell}
+                  </span>
+                </>
+              ) : (
+                <span className="text-sm font-black text-ink-faint">—</span>
+              )}
             </div>
 
             {/* Action Controls */}

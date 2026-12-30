@@ -3703,6 +3703,7 @@ export default function App() {
         >
           <FairValueSuiteApp
             embedded={true}
+            startEmpty={!fairValueSuiteTicker}
             initialTab="overview"
             selectedTicker={fairValueSuiteTicker || undefined}
             onOpenChecklist={(sym) => {
