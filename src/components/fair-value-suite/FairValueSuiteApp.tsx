@@ -16,7 +16,6 @@ import {
   X,
   Sun,
   Moon,
-  Compass,
   Scale,
   BookOpen,
   Search,
@@ -1086,13 +1085,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               <span className="whitespace-nowrap">Stock Check List</span>
             </button>
 
-            <div className="flex items-center gap-1.5 pl-2 pr-2 border-l border-r border-border/70 text-[11px] font-black uppercase tracking-wider text-ink-muted shrink-0">
-              <Compass className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              <span className="hidden sm:inline">Калкулатори</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-mono font-bold">
-                10
-              </span>
-            </div>
+            <div className="h-5 w-px bg-border/70 shrink-0" aria-hidden="true" />
 
             <button
               type="button"
