@@ -206,6 +206,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const [quickLoading, setQuickLoading] = useState<boolean>(false);
   const [lastLiveTickerData, setLastLiveTickerData] = useState<LiveTickerData | null>(null);
   const [checklistClearSignal, setChecklistClearSignal] = useState<number>(0);
+  const [checklistViewMode, setChecklistViewMode] = useState<'cards' | 'table'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'table'
+  );
   const lastAutoLoadedTickerRef = useRef<string>('');
   const tabsScrollRef = useRef<HTMLElement | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -1271,6 +1274,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       stock={activeChecklistStock}
                       liveTickerData={lastLiveTickerData}
                       clearSignal={checklistClearSignal}
+                      externalViewMode={checklistViewMode}
                       stocks={platformStocks}
                       baseCurrency={baseCurrency === 'EUR' ? 'EUR' : 'USD'}
                       onSaveToTable={onSaveChecklistToTable}
@@ -1527,22 +1531,55 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
           {/* 4. BOTTOM INSTRUCTIONS SECTION */}
           <section className="mt-5 pt-4 border-t border-border/70 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowGuide((prev) => !prev);
-                  setShowQuickSync(false);
-                }}
-                className={`h-9 px-3.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer border shadow-xs ${
-                  showGuide
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
-                    : 'bg-card hover:bg-indigo-500/10 text-indigo-400 border-indigo-500/30'
-                }`}
-                title="Точни инструкции къде какво се попълва и откъде се взимат числата"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>{showGuide ? 'Скрий Инструкция' : 'Инструкция: Къде какво се попълва'}</span>
-              </button>
+              <div className="flex items-center flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowGuide((prev) => !prev);
+                    setShowQuickSync(false);
+                  }}
+                  className={`h-9 px-3.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer border shadow-xs ${
+                    showGuide
+                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
+                      : 'bg-card hover:bg-indigo-500/10 text-indigo-400 border-indigo-500/30'
+                  }`}
+                  title="Точни инструкции къде какво се попълва и откъде се взимат числата"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>{showGuide ? 'Скрий Инструкция' : 'Инструкция: Къде какво се попълва'}</span>
+                </button>
+
+                {activeTab === 'checklist' && (
+                  <div className="h-9 flex items-center bg-card border border-border rounded-xl p-0.5 text-xs font-bold shrink-0 shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => setChecklistViewMode('cards')}
+                      className={`h-full px-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                        checklistViewMode === 'cards'
+                          ? 'bg-indigo-600 text-white font-black shadow-xs'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                      title="Преглед като адаптивни мобилни карти (без скрити елементи)"
+                    >
+                      <span>📱</span>
+                      <span className="text-[11px]">Карти</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChecklistViewMode('table')}
+                      className={`h-full px-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                        checklistViewMode === 'table'
+                          ? 'bg-indigo-600 text-white font-black shadow-xs'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                      title="Преглед като класическа електронна таблица"
+                    >
+                      <span>📊</span>
+                      <span className="text-[11px]">Таблица</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {showGuide && (

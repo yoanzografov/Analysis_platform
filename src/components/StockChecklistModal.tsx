@@ -20,6 +20,7 @@ interface StockChecklistModalProps {
   onLiveTickerLoaded?: (data: LiveTickerData) => void;
   liveTickerData?: LiveTickerData | null;
   clearSignal?: number;
+  externalViewMode?: 'cards' | 'table';
   baseCurrency?: 'USD' | 'EUR';
   embedded?: boolean;
 }
@@ -394,7 +395,7 @@ export function formatLargeNum(num: number | null | undefined): string {
   return num.toLocaleString('en-US');
 }
 
-export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, onLiveTickerLoaded, liveTickerData = null, clearSignal = 0, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
+export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, onLiveTickerLoaded, liveTickerData = null, clearSignal = 0, externalViewMode, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
   const [selectedTicker, setSelectedTicker] = useState<string>(stock?.ticker || '');
   const lastLoadedBySelfRef = useRef<string>('');
   const [activeInfoModalRow, setActiveInfoModalRow] = useState<SheetRowDefinition | null>(null);
@@ -422,11 +423,18 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
   // View mode: 'cards' on mobile screens by default, 'table' on desktop
   const [viewMode, setViewMode] = useState<'cards' | 'table'>(() => {
+    if (externalViewMode) return externalViewMode;
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       return 'cards';
     }
     return 'table';
   });
+
+  useEffect(() => {
+    if (externalViewMode) {
+      setViewMode(externalViewMode);
+    }
+  }, [externalViewMode]);
 
   const toolsMenuRef = useRef<HTMLDivElement>(null);
   const searchDropdownRef = useRef<HTMLDivElement>(null);
@@ -2608,35 +2616,37 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             )}
           </div>
 
-          {/* View Mode Switcher [ 📱 Карти | 📊 Таблица ] */}
-          <div className="flex items-center bg-bg border border-border rounded-xl p-0.5 text-xs font-bold shrink-0 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
-                viewMode === 'cards'
-                  ? 'bg-indigo-600 text-white font-black shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-              title="Преглед като адаптивни мобилни карти (без скрити елементи)"
-            >
-              <span>📱</span>
-              <span className="text-[11px]">Карти</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
-                viewMode === 'table'
-                  ? 'bg-indigo-600 text-white font-black shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-              title="Преглед като класическа електронна таблица"
-            >
-              <span>📊</span>
-              <span className="text-[11px]">Таблица</span>
-            </button>
-          </div>
+          {/* View Mode Switcher [ 📱 Карти | 📊 Таблица ] (moved to bottom bar when embedded) */}
+          {!embedded && (
+            <div className="flex items-center bg-bg border border-border rounded-xl p-0.5 text-xs font-bold shrink-0 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                  viewMode === 'cards'
+                    ? 'bg-indigo-600 text-white font-black shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+                title="Преглед като адаптивни мобилни карти (без скрити елементи)"
+              >
+                <span>📱</span>
+                <span className="text-[11px]">Карти</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                  viewMode === 'table'
+                    ? 'bg-indigo-600 text-white font-black shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+                title="Преглед като класическа електронна таблица"
+              >
+                <span>📊</span>
+                <span className="text-[11px]">Таблица</span>
+              </button>
+            </div>
+          )}
 
           {/* Secondary Quick Buttons */}
           <div className="flex items-center gap-1.5 shrink-0">
