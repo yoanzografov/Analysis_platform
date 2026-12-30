@@ -384,18 +384,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     };
   }, [state]);
 
-  // Quick badge values per tab for sidebar (exact to 2 decimal places)
-  const tabBadges: Partial<Record<SheetTabId, string>> = {
-    dcf10: `$${fmtNum(liveSummary.dcf.perShareTable.averageIntrinsicValue, 2)}`,
-    fcfMultiple: `$${fmtNum(liveSummary.fcf.perShareTable.averageIntrinsicValue, 2)}`,
-    evEbitda: `$${fmtNum(liveSummary.ev.perShareTable.averageIntrinsicValue, 2)}`,
-    pe: `$${fmtNum(liveSummary.pe.summaryTable.averageIntrinsicValue, 2)}`,
-    dividends: `$${fmtNum(liveSummary.div.primaryTable.averageIntrinsicValue, 2)}`,
-    peterLynch: `$${fmtNum(liveSummary.lynch.fairPrice, 2)}`,
-    multipleModels: `$${fmtNum(liveSummary.peers.impliedStockPrice, 2)}`,
-    stockValuation: `$${fmtNum(liveSummary.master.averageFairValue, 2)}`,
-  };
-
   const handleApplyLiveTicker = (data: LiveTickerData) => {
     setLastLiveTickerData(data);
     setState((prev) => {
@@ -1211,13 +1199,12 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
-                const badgeVal = tabBadges[t.id];
                 return (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 group ${
+                    className={`px-3 py-1.5 rounded-xl text-[11px] uppercase font-sans transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 group ${
                       active
                         ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30 font-black'
                         : 'bg-bg/60 hover:bg-indigo-500/10 text-ink-muted hover:text-ink border-border/60 hover:border-indigo-500/30 font-bold'
@@ -1231,17 +1218,6 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       }`}
                     />
                     <span className="whitespace-nowrap">{t.shortTitle}</span>
-                    {badgeVal && (
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
-                          active
-                            ? 'bg-white/20 text-white'
-                            : 'bg-card border border-border text-ink-faint'
-                        }`}
-                      >
-                        {badgeVal}
-                      </span>
-                    )}
                   </button>
                 );
               })}
