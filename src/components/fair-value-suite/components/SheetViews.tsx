@@ -2138,6 +2138,39 @@ export const PeterLynchView: React.FC<{
         onChange={(netIncome10) => onChange({ ...state, netIncome10 })}
         decimals={0}
       />
+
+      {/* Peter Lynch Philosophy & Formula Guide */}
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 border-b border-border/70 pb-2.5">
+          <BookOpen className="w-4 h-4 text-indigo-400 shrink-0" />
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-ink dark:text-white">
+            {tx('За модела на Питър Линч (Peter Lynch Fair Value)', 'About Peter Lynch Fair Value')}
+          </h3>
+        </div>
+        <div className="text-xs leading-relaxed text-ink-muted space-y-2.5">
+          <p>
+            {tx(
+              'Питър Линч е един от най-легендарните инвеститори и фонд мениджъри на всички времена. Неговата философия за инвестиране в акции е изключително проста и ясна: той инвестира в подценени компании, чийто P/E коефициент е по-малък или равен на темпа на растеж на печалбата им. Той вярва, че ако една акция се търгува на своята справедлива стойност, PEG коефициентът (създаден именно от него) трябва да бъде равен на 1.',
+              'Peter Lynch is one of the most legendary investors/fund managers of all time. His philosophy for stock investing is very simple and straightforward: he invests in stocks that are undervalued, meaning its P/E is less than or equal to its earnings growth rate. He believes that if a stock is trading at its fair value, the PEG ratio, which was also invented by him, should be 1.'
+            )}
+          </p>
+          <p>
+            {tx(
+              'Затова неговата формула за определяне на справедливата стойност на една компания е:',
+              "Therefore, his formula to determine a company's fair value is:"
+            )}
+          </p>
+          <div className="px-4 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 font-mono text-xs font-extrabold text-indigo-600 dark:text-indigo-300">
+            Peter Lynch Fair Value = Earnings Growth Rate * EPS * PEG
+          </div>
+          <p>
+            {tx(
+              'Когато PEG е зададен на 1, той на практика не променя крайния резултат. Според формулата, ако темпът на растеж на печалбата на една компания е 15%, Питър Линч е готов да купува нейните акции до P/E = 15.',
+              'PEG is set to 1 so we can ignore it in the calculation. Based on the formula, if the earnings growth rate of a company is 15%, Peter Lynch is willing to buy its share up to P/E = 15.'
+            )}
+          </p>
+        </div>
+      </div>
     </div>
   );
 };
