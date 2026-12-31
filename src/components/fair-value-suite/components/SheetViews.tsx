@@ -19,9 +19,14 @@ import {
   GripVertical,
   BookOpen,
   RefreshCw,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { LiveTickerData, fetchLiveTickerData } from '../engine/tickerLookup';
 import GoogleFinanceChart from '../../GoogleFinanceChart';
+import MetricTooltipLabel from '../../MetricTooltipLabel';
+import { lookupStatisticTooltip } from '../../../data/statisticsTooltips';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import {
   Dcf10State,
@@ -61,55 +66,76 @@ import {
 import { fmtCompact, fmtNum, fmtPct } from '../utils/format';
 
 // ============================================================================
-// 1. OVERVIEW VIEW (Executive Stock Snapshot + 10Y Interactive Area Chart)
+// 1. OVERVIEW VIEW (1:1 Stocks Overview 2-Col Key Stats + GoogleFinanceChart)
 // ============================================================================
-type OverviewKpiId =
-  | 'currentPrice'
-  | 'marketCap'
-  | 'shares'
-  | 'peRatio'
-  | 'eps'
-  | 'avg10Y'
-  | 'beta'
-  | 'divYield'
-  | 'return1Y'
-  | 'return3Y'
-  | 'return5Y'
-  | 'return10Y'
-  | 'range52W';
+interface OverviewAnalysisSnapshot {
+  currency?: string;
+  overview?: {
+    currentPrice?: number;
+    dailyChangePct?: number;
+    marketCap?: number;
+    marketCapGrowth?: number | null;
+    revenueGrowth?: number | null;
+    netIncomeGrowth?: number | null;
+    epsGrowth?: number | null;
+    sharesOut?: number | null;
+    peRatio?: number | null;
+    forwardPE?: number | null;
+    dividendYield?: number | null;
+    dividendAmount?: number | null;
+    exDividendDate?: string | null;
+    volume?: number | null;
+    open?: number | null;
+    previousClose?: number | null;
+    dayLow?: number | null;
+    dayHigh?: number | null;
+    week52Low?: number | null;
+    week52High?: number | null;
+    beta?: number | null;
+    analystsRecommendation?: string | null;
+    priceTarget?: number | null;
+    nextEarningsDate?: string | null;
+  };
+  financials?: {
+    revenue?: number | null;
+    netIncome?: number | null;
+  };
+  metrics?: {
+    epsTrailing?: number | null;
+  };
+  forecast?: {
+    recommendationKey?: string | null;
+    targetMean?: number | null;
+  };
+}
 
-const DEFAULT_OVERVIEW_KPI_ORDER: OverviewKpiId[] = [
-  'currentPrice',
-  'marketCap',
-  'shares',
-  'peRatio',
-  'eps',
-  'avg10Y',
-  'beta',
-  'divYield',
-  'return1Y',
-  'return3Y',
-  'return5Y',
-  'return10Y',
-  'range52W',
-];
+const overviewAnalysisCache = new Map<
+  string,
+  { data: OverviewAnalysisSnapshot; ts: number }
+>();
 
-const OVERVIEW_KPI_STORAGE_KEY = 'rayves_overview_kpi_order_v1';
+function formatOverviewCurrencyLarge(
+  rawNum: number | null | undefined,
+  sym: string
+): string {
+  if (rawNum == null || !Number.isFinite(rawNum) || rawNum === 0) return '—';
+  const abs = Math.abs(rawNum);
+  const sign = rawNum < 0 ? '-' : '';
+  if (abs >= 1e12) return `${sign}${sym}${(abs / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${sign}${sym}${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}${sym}${(abs / 1e6).toFixed(1)}M`;
+  return `${sign}${sym}${abs.toLocaleString('en-US')}`;
+}
 
-function loadOverviewKpiOrder(): OverviewKpiId[] {
-  try {
-    const raw = localStorage.getItem(OVERVIEW_KPI_STORAGE_KEY);
-    if (!raw) return DEFAULT_OVERVIEW_KPI_ORDER;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return DEFAULT_OVERVIEW_KPI_ORDER;
-    const valid = parsed.filter((id): id is OverviewKpiId =>
-      DEFAULT_OVERVIEW_KPI_ORDER.includes(id as OverviewKpiId)
-    );
-    const missing = DEFAULT_OVERVIEW_KPI_ORDER.filter((id) => !valid.includes(id));
-    return [...valid, ...missing];
-  } catch {
-    return DEFAULT_OVERVIEW_KPI_ORDER;
-  }
+function formatOverviewCount(val: number | null | undefined): string {
+  if (val == null || !Number.isFinite(val) || val === 0) return '—';
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  if (abs >= 1e12) return `${sign}${(abs / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(1)}K`;
+  return `${sign}${abs.toLocaleString('en-US')}`;
 }
 
 export const OverviewView: React.FC<{
@@ -125,48 +151,60 @@ export const OverviewView: React.FC<{
     'idle' | 'loading' | 'success' | 'error'
   >('idle');
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
+  const [analysisData, setAnalysisData] =
+    useState<OverviewAnalysisSnapshot | null>(() => {
+      const sym = state.symbol.trim().toUpperCase();
+      if (!sym) return null;
+      const hit = overviewAnalysisCache.get(sym);
+      return hit && Date.now() - hit.ts < 300_000 ? hit.data : null;
+    });
+  const [analysisLoading, setAnalysisLoading] = useState<boolean>(false);
+  const [showManualOverrides, setShowManualOverrides] = useState<boolean>(false);
+
   const lastFetchedRef = useRef<string>(state.symbol.trim().toUpperCase());
   const userEditedTickerRef = useRef<boolean>(false);
   const abortRef = useRef<AbortController | null>(null);
+  const analysisAbortRef = useRef<AbortController | null>(null);
 
-  // Drag-and-drop customizable KPI card order (persisted in localStorage)
-  const [kpiOrder, setKpiOrder] = useState<OverviewKpiId[]>(() =>
-    loadOverviewKpiOrder()
-  );
-  const [draggedKpi, setDraggedKpi] = useState<OverviewKpiId | null>(null);
-  const [dragOverKpi, setDragOverKpi] = useState<OverviewKpiId | null>(null);
-
-  const isCustomKpiOrder = useMemo(
-    () =>
-      kpiOrder.some((id, idx) => id !== DEFAULT_OVERVIEW_KPI_ORDER[idx]),
-    [kpiOrder]
-  );
-
-  const updateKpiOrder = (next: OverviewKpiId[]) => {
-    setKpiOrder(next);
-    try {
-      localStorage.setItem(OVERVIEW_KPI_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const handleKpiDrop = (targetId: OverviewKpiId) => {
-    if (!draggedKpi || draggedKpi === targetId) {
-      setDraggedKpi(null);
-      setDragOverKpi(null);
+  const fetchAnalysisDetails = (rawSym: string, force = false) => {
+    const sym = rawSym.trim().toUpperCase();
+    if (!sym) {
+      setAnalysisData(null);
+      setAnalysisLoading(false);
       return;
     }
-    const next = [...kpiOrder];
-    const fromIdx = next.indexOf(draggedKpi);
-    const toIdx = next.indexOf(targetId);
-    if (fromIdx !== -1 && toIdx !== -1) {
-      next.splice(fromIdx, 1);
-      next.splice(toIdx, 0, draggedKpi);
-      updateKpiOrder(next);
+    const cached = overviewAnalysisCache.get(sym);
+    if (!force && cached && Date.now() - cached.ts < 300_000) {
+      setAnalysisData(cached.data);
+      setAnalysisLoading(false);
+      return;
     }
-    setDraggedKpi(null);
-    setDragOverKpi(null);
+
+    analysisAbortRef.current?.abort();
+    const controller = new AbortController();
+    analysisAbortRef.current = controller;
+    setAnalysisLoading(true);
+
+    fetch(`/api/stock-analysis-details?symbol=${encodeURIComponent(sym)}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: OverviewAnalysisSnapshot | null) => {
+        if (!json) return;
+        overviewAnalysisCache.set(sym, { data: json, ts: Date.now() });
+        setAnalysisData(json);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          console.warn('Overview analysis details fetch error:', err);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setAnalysisLoading(false);
+        }
+      });
   };
 
   const triggerTickerLookup = async (rawSym: string) => {
@@ -179,6 +217,7 @@ export const OverviewView: React.FC<{
 
     setLookupStatus('loading');
     setLookupMessage(tx(`Зареждане на ${sym}...`, `Loading ${sym}...`));
+    fetchAnalysisDetails(sym, true);
 
     try {
       const data = await fetchLiveTickerData(sym, controller.signal);
@@ -216,12 +255,17 @@ export const OverviewView: React.FC<{
 
       setLookupStatus('success');
       setLookupMessage(
-        tx(`Заредено от Yahoo Finance (${data.symbol} • ${data.companyName})`, `Loaded from Yahoo Finance (${data.symbol} • ${data.companyName})`)
+        tx(
+          `Заредено (${data.symbol} • ${data.companyName})`,
+          `Loaded (${data.symbol} • ${data.companyName})`
+        )
       );
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
       setLookupStatus('error');
-      setLookupMessage(err?.message || tx(`Грешка при зареждане на ${sym}`, `Error loading ${sym}`));
+      setLookupMessage(
+        err?.message || tx(`Грешка при зареждане на ${sym}`, `Error loading ${sym}`)
+      );
     }
   };
 
@@ -231,9 +275,13 @@ export const OverviewView: React.FC<{
       lastFetchedRef.current = '';
       setLookupStatus('idle');
       setLookupMessage(null);
+      setAnalysisData(null);
       return;
     }
-    if (!userEditedTickerRef.current) return;
+    if (!userEditedTickerRef.current) {
+      fetchAnalysisDetails(sym, false);
+      return;
+    }
     if (sym === lastFetchedRef.current) return;
     const timer = window.setTimeout(() => {
       triggerTickerLookup(sym);
@@ -243,31 +291,96 @@ export const OverviewView: React.FC<{
   }, [state.symbol]);
 
   useEffect(() => {
-    // Auto-restore 10Y chart & average price after browser reload for non-SYK tickers
-    if (state.priceHistory.length === 0 && state.symbol.trim()) {
-      triggerTickerLookup(state.symbol);
+    const sym = state.symbol.trim().toUpperCase();
+    if (sym) {
+      fetchAnalysisDetails(sym, false);
+      if (state.priceHistory.length === 0) {
+        triggerTickerLookup(sym);
+      }
     }
     return () => {
       abortRef.current?.abort();
+      analysisAbortRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 52-week range position
-  const low52 = v(state.low52);
-  const high52 = v(state.high52);
-  const curP = v(state.currentPrice);
-  const pos52Pct =
-    high52 > low52
-      ? Math.min(100, Math.max(0, ((curP - low52) / (high52 - low52)) * 100))
-      : 50;
+  const cleanSym = state.symbol.trim().toUpperCase();
+  const ov = analysisData?.overview;
+  const fin = analysisData?.financials;
+  const met = analysisData?.metrics;
+  const fc = analysisData?.forecast;
+  const currencyCode = analysisData?.currency || 'USD';
+  const currencySymbol =
+    currencyCode === 'EUR' ? '€' : currencyCode === 'GBP' ? '£' : '$';
+  const activeStockPrice =
+    isNum(state.currentPrice) && state.currentPrice > 0
+      ? state.currentPrice
+      : ov?.currentPrice && ov.currentPrice > 0
+      ? ov.currentPrice
+      : 0;
+
+  // Fallback-aware values so manually edited or ticker-lookup numbers always appear cleanly
+  const marketCapAbs =
+    ov?.marketCap && ov.marketCap > 0
+      ? ov.marketCap
+      : isNum(state.marketCap) && state.marketCap > 0
+      ? state.marketCap * 1000
+      : null;
+  const sharesAbs =
+    ov?.sharesOut && ov.sharesOut > 0
+      ? ov.sharesOut
+      : isNum(state.shares) && state.shares > 0
+      ? state.shares * 1000
+      : null;
+  const epsVal =
+    met?.epsTrailing != null
+      ? met.epsTrailing
+      : isNum(state.eps) && state.eps !== 0
+      ? state.eps
+      : ov?.peRatio && activeStockPrice > 0
+      ? activeStockPrice / ov.peRatio
+      : null;
+  const peVal =
+    ov?.peRatio && ov.peRatio > 0
+      ? ov.peRatio
+      : isNum(state.peRatio) && state.peRatio > 0
+      ? state.peRatio
+      : null;
+  const betaVal =
+    typeof ov?.beta === 'number' && Number.isFinite(ov.beta)
+      ? ov.beta
+      : isNum(state.beta) && state.beta !== 0
+      ? state.beta
+      : null;
+  const week52LowVal =
+    typeof ov?.week52Low === 'number' && ov.week52Low > 0
+      ? ov.week52Low
+      : isNum(state.low52) && state.low52 > 0
+      ? state.low52
+      : null;
+  const week52HighVal =
+    typeof ov?.week52High === 'number' && ov.week52High > 0
+      ? ov.week52High
+      : isNum(state.high52) && state.high52 > 0
+      ? state.high52
+      : null;
+
+  const openInStocksAnalysis = () => {
+    if (!cleanSym) return;
+    window.open(
+      `${window.location.origin}/#stocks?ticker=${encodeURIComponent(cleanSym)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Executive Header Card */}
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-          <div className="flex flex-col gap-2">
+    <div className="space-y-4">
+      {/* Compact Executive Ticker & Live Price Header */}
+      <div className="bg-card border border-border rounded-2xl p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-end gap-3 text-xs">
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white">
@@ -275,7 +388,10 @@ export const OverviewView: React.FC<{
                 </span>
                 <div className="flex items-center gap-1.5">
                   <div
-                    title={tx('Въведете тикър (напр. META, AAPL, MSFT) и данните ще се заредят автоматично', 'Enter a ticker (e.g. META, AAPL, MSFT) to load live data automatically')}
+                    title={tx(
+                      'Въведете тикър (напр. META, AAPL, MSFT) и данните ще се заредят автоматично',
+                      'Enter a ticker (e.g. META, AAPL, MSFT) to load live data automatically'
+                    )}
                     className="inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 hover:border-indigo-400 dark:hover:border-indigo-400/60 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 focus-within:ring-[3px] focus-within:ring-indigo-500/20 dark:focus-within:ring-indigo-400/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none w-24"
                   >
                     <input
@@ -300,7 +416,10 @@ export const OverviewView: React.FC<{
                     type="button"
                     disabled={lookupStatus === 'loading' || !state.symbol.trim()}
                     onClick={() => triggerTickerLookup(state.symbol)}
-                    title={tx('Зареди актуални данни от Yahoo Finance', 'Fetch live data from Yahoo Finance')}
+                    title={tx(
+                      'Зареди актуални данни от Yahoo Finance',
+                      'Fetch live data from Yahoo Finance'
+                    )}
                     className="h-[30px] px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-xs transition-colors shrink-0"
                   >
                     {lookupStatus === 'loading' ? (
@@ -370,21 +489,22 @@ export const OverviewView: React.FC<{
             )}
           </div>
 
-          {/* Right Live Price & 52W Bar */}
-          <div className="flex flex-wrap items-center gap-5">
+          {/* Right Live Price & Reset */}
+          <div className="flex flex-wrap items-center gap-4">
             <div className="text-right">
               <div className="text-xs uppercase tracking-wider text-ink dark:text-white font-bold">
                 {tx('Текуща Пазарна Цена', 'Current Market Price')}
               </div>
-              <div className="flex items-baseline gap-2.5 mt-1">
+              <div className="flex items-baseline gap-2.5 mt-1 justify-end">
                 <span className="text-2xl font-mono font-extrabold tabular-nums text-ink">
-                  ${fmtNum(state.currentPrice, 2)}
+                  {currencySymbol}
+                  {fmtNum(activeStockPrice, 2)}
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded-lg text-xs font-bold ${
                     v(state.change) >= 0
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                      ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 border border-emerald-500/30'
+                      : 'bg-rose-500/15 text-rose-500 dark:text-rose-300 border border-rose-500/30'
                   }`}
                 >
                   {v(state.change) >= 0 ? '+' : ''}
@@ -403,371 +523,581 @@ export const OverviewView: React.FC<{
             </button>
           </div>
         </div>
-
-        {/* Drag-and-Drop Reorderable KPI Cards Grid (Row 1 + Row 2) */}
-        {(() => {
-          const getWeight = (id: OverviewKpiId) => (id === 'range52W' ? 5 : 2);
-          const row1: OverviewKpiId[] = [];
-          const row2: OverviewKpiId[] = [];
-          let row1Weight = 0;
-          for (const id of kpiOrder) {
-            const w = getWeight(id);
-            if (row2.length === 0 && row1Weight + w <= 13) {
-              row1.push(id);
-              row1Weight += w;
-            } else {
-              row2.push(id);
-            }
-          }
-          const row2Weight = row2.reduce((acc, id) => acc + getWeight(id), 0);
-
-          const renderKpiCard = (id: OverviewKpiId) => {
-            const isDragging = draggedKpi === id;
-            const isDragOver = dragOverKpi === id && draggedKpi !== id;
-            const isWide = id === 'range52W';
-            const isAvg10Y = id === 'avg10Y';
-
-            const spanClass = isWide
-              ? 'col-span-2 sm:col-span-4 lg:col-span-5'
-              : 'col-span-1 lg:col-span-2';
-
-            const baseBg = isAvg10Y
-              ? 'bg-emerald-500/10 border-emerald-500/30'
-              : 'bg-bg/70 border-border/80';
-
-            const dragClasses = isDragging
-              ? 'opacity-45 scale-[0.97] ring-2 ring-indigo-500/50'
-              : isDragOver
-              ? 'ring-2 ring-indigo-500 border-indigo-500 bg-indigo-500/5 shadow-md'
-              : 'hover:border-indigo-400/50';
-
-            const grip = (
-              <span
-                title={tx('Влачи, за да преместиш картата', 'Drag to reorder card')}
-                className="text-ink-faint/40 group-hover/kpi:text-indigo-400 transition-colors shrink-0 cursor-grab active:cursor-grabbing"
-              >
-                <GripVertical className="w-3.5 h-3.5" />
-              </span>
-            );
-
-            let content: React.ReactNode = null;
-            if (id === 'currentPrice') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      Current Price ($)
-                    </span>
-                    {grip}
-                  </div>
-                  <YellowNumberInput
-                    value={state.currentPrice}
-                    onChange={(currentPrice) => onChange({ ...state, currentPrice })}
-                    prefix="$"
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'marketCap') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      {tx('Market Cap (в хил. K)', 'Market Cap (in K)')}
-                    </span>
-                    {grip}
-                  </div>
-                  <YellowNumberInput
-                    value={state.marketCap}
-                    onChange={(marketCap) => onChange({ ...state, marketCap })}
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'shares') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      {tx('Shares (в хил. K)', 'Shares (in K)')}
-                    </span>
-                    {grip}
-                  </div>
-                  <YellowNumberInput
-                    value={state.shares}
-                    onChange={(shares) => onChange({ ...state, shares })}
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'peRatio') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      P/E Ratio
-                    </span>
-                    {grip}
-                  </div>
-                  <YellowNumberInput
-                    value={state.peRatio}
-                    onChange={(peRatio) => onChange({ ...state, peRatio })}
-                    suffix="x"
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'eps') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      {tx('EPS (Печалба/акция)', 'EPS (TTM)')}
-                    </span>
-                    {grip}
-                  </div>
-                  <YellowNumberInput
-                    value={state.eps}
-                    onChange={(eps) => onChange({ ...state, eps })}
-                    prefix="$"
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'avg10Y') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-emerald-400 font-bold truncate">
-                      10Y Average Price
-                    </span>
-                    {grip}
-                  </div>
-                  <div className="text-base font-mono font-extrabold text-emerald-400 text-right tabular-nums">
-                    ${fmtNum(res.averagePrice, 2)}
-                  </div>
-                </>
-              );
-            } else if (id === 'beta') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">Beta</span>
-                    {grip}
-                  </div>
-                  <YellowNumberInput
-                    value={state.beta}
-                    onChange={(beta) => onChange({ ...state, beta })}
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'divYield') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">Div Yield</span>
-                    {grip}
-                  </div>
-                  <YellowTextInput
-                    value={state.dividendYield}
-                    onChange={(dividendYield) => onChange({ ...state, dividendYield })}
-                    align="right"
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'return1Y') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">1Y Return</span>
-                    {grip}
-                  </div>
-                  <YellowPercentInput
-                    value={state.return1Y ?? null}
-                    onChange={(return1Y) => onChange({ ...state, return1Y })}
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'return3Y') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">3Y Return</span>
-                    {grip}
-                  </div>
-                  <YellowPercentInput
-                    value={state.return3Y}
-                    onChange={(return3Y) => onChange({ ...state, return3Y })}
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'return5Y') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">5Y Return</span>
-                    {grip}
-                  </div>
-                  <YellowPercentInput
-                    value={state.return5Y}
-                    onChange={(return5Y) => onChange({ ...state, return5Y })}
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'return10Y') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">10Y Return</span>
-                    {grip}
-                  </div>
-                  <YellowPercentInput
-                    value={state.return10Y}
-                    onChange={(return10Y) => onChange({ ...state, return10Y })}
-                    className="w-full"
-                  />
-                </>
-              );
-            } else if (id === 'range52W') {
-              content = (
-                <>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      {tx('52-Седмичен Диапазон (Low / High)', '52-Week Range (Low / High)')}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-ink-muted font-bold tabular-nums whitespace-nowrap">
-                        ${fmtNum(state.low52, 2)} — ${fmtNum(state.high52, 2)}
-                      </span>
-                      {grip}
-                    </div>
-                  </div>
-                  <div className="relative h-2 bg-card-hover rounded-full overflow-hidden">
-                    <div
-                      className="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-amber-500 to-emerald-400 rounded-full"
-                      style={{ width: `${pos52Pct}%` }}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="flex items-center justify-between gap-1.5 min-w-0">
-                      <span className="text-[11px] text-ink dark:text-white font-medium shrink-0">
-                        Low:
-                      </span>
-                      <YellowNumberInput
-                        value={state.low52}
-                        onChange={(low52) => onChange({ ...state, low52 })}
-                        className="flex-1 min-w-0 px-2!"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-1.5 min-w-0">
-                      <span className="text-[11px] text-ink dark:text-white font-medium shrink-0">
-                        High:
-                      </span>
-                      <YellowNumberInput
-                        value={state.high52}
-                        onChange={(high52) => onChange({ ...state, high52 })}
-                        className="flex-1 min-w-0 px-2!"
-                      />
-                    </div>
-                  </div>
-                </>
-              );
-            }
-
-            return (
-              <div
-                key={id}
-                draggable
-                onDragStart={(e) => {
-                  const targetEl = e.target as HTMLElement | null;
-                  if (targetEl?.closest('input, textarea, button')) {
-                    e.preventDefault();
-                    return;
-                  }
-                  setDraggedKpi(id);
-                  e.dataTransfer.effectAllowed = 'move';
-                  e.dataTransfer.setData('text/plain', id);
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
-                  if (dragOverKpi !== id) setDragOverKpi(id);
-                }}
-                onDragLeave={() => {
-                  if (dragOverKpi === id) setDragOverKpi(null);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  handleKpiDrop(id);
-                }}
-                onDragEnd={() => {
-                  setDraggedKpi(null);
-                  setDragOverKpi(null);
-                }}
-                className={`${spanClass} ${baseBg} ${dragClasses} group/kpi border rounded-xl p-2.5 xl:p-3 flex flex-col justify-between gap-2 transition-all select-none cursor-grab active:cursor-grabbing min-w-0`}
-              >
-                {content}
-              </div>
-            );
-          };
-
-          return (
-            <div className="mt-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-ink-faint">
-                <span className="inline-flex items-center gap-1.5">
-                  <GripVertical className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>{tx('Хвани и влачи картите, за да ги подредиш по твой вкус', 'Drag and drop cards to customize your layout')}</span>
-                </span>
-                {isCustomKpiOrder && (
-                  <button
-                    type="button"
-                    onClick={() => updateKpiOrder(DEFAULT_OVERVIEW_KPI_ORDER)}
-                    className="text-[11px] font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer flex items-center gap-1"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>{tx('Върни подредбата', 'Reset order')}</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Row 1 */}
-              <div
-                style={{ '--row-cols': row1Weight } as React.CSSProperties}
-                className="grid grid-cols-2 sm:grid-cols-4 lg:[grid-template-columns:repeat(var(--row-cols),minmax(0,1fr))] gap-2.5 items-stretch text-xs"
-              >
-                {row1.map(renderKpiCard)}
-              </div>
-
-              {/* Row 2 */}
-              {row2.length > 0 && (
-                <div
-                  style={{ '--row-cols': row2Weight } as React.CSSProperties}
-                  className="grid grid-cols-2 sm:grid-cols-4 lg:[grid-template-columns:repeat(var(--row-cols),minmax(0,1fr))] gap-2.5 pt-3 border-t border-border/70 items-stretch text-xs"
-                >
-                  {row2.map(renderKpiCard)}
-                </div>
-              )}
-            </div>
-          );
-        })()}
       </div>
 
-      {/* Interactive Price Chart (1:1 RayVes #stocks Overview GoogleFinanceChart) + ROI Calculator */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 8 Cols: Interactive Timeframe Price Chart (1:1 Stocks Overview) */}
-        <div className="lg:col-span-8 bg-card border border-border rounded-2xl p-2 sm:p-3 shadow-xs flex flex-col justify-between">
+      {/* ─── 1:1 STOCKS OVERVIEW 2-COLUMN SPLIT (EXACT STOCKANALYSIS LAYOUT) ─── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 border border-border/70 rounded-xl bg-card overflow-hidden shadow-xs relative">
+        {analysisLoading && cleanSym && !analysisData && (
+          <div className="absolute top-2.5 right-3 z-10 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-[10px] font-bold text-indigo-400">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            <span>{tx('Зареждане...', 'Syncing...')}</span>
+          </div>
+        )}
+
+        {/* LEFT: 2-Column Key Statistics Table (18 Rows) */}
+        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 text-xs p-3 sm:p-4 border-b lg:border-b-0 lg:border-r border-border/70">
+          {/* Sub-column 1 */}
+          <div className="divide-y divide-border/60 sm:border-r sm:border-border/60 sm:pr-4">
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори детайлна графика Market Cap в Stocks Deep Analysis',
+                'Open Market Cap chart in Stocks Deep Analysis'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="Market Cap"
+                  tooltip={lookupStatisticTooltip('Market Cap')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums flex items-center font-mono">
+                {formatOverviewCurrencyLarge(marketCapAbs, currencySymbol)}
+                {ov?.marketCapGrowth != null && (
+                  <span
+                    className={`ml-1.5 text-[11px] font-bold ${
+                      ov.marketCapGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'
+                    }`}
+                  >
+                    {`${ov.marketCapGrowth > 0 ? '+' : ''}${ov.marketCapGrowth}%`}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори историческа графика на приходите (Revenue)',
+                'Open historical Revenue chart'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="Revenue (ttm)"
+                  tooltip={lookupStatisticTooltip('Revenue (ttm)')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums flex items-center font-mono">
+                {fin?.revenue != null
+                  ? formatOverviewCurrencyLarge(fin.revenue, currencySymbol)
+                  : '—'}
+                {ov?.revenueGrowth != null && (
+                  <span
+                    className={`ml-1.5 text-[11px] font-bold ${
+                      ov.revenueGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'
+                    }`}
+                  >
+                    {`${ov.revenueGrowth > 0 ? '+' : ''}${ov.revenueGrowth}%`}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори историческа графика на нетната печалба (Net Income)',
+                'Open historical Net Income chart'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="Net Income"
+                  tooltip={lookupStatisticTooltip('Net Income')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums flex items-center font-mono">
+                {fin?.netIncome != null
+                  ? formatOverviewCurrencyLarge(fin.netIncome, currencySymbol)
+                  : '—'}
+                {ov?.netIncomeGrowth != null && (
+                  <span
+                    className={`ml-1.5 text-[11px] font-bold ${
+                      ov.netIncomeGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'
+                    }`}
+                  >
+                    {`${ov.netIncomeGrowth > 0 ? '+' : ''}${ov.netIncomeGrowth}%`}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори историческа графика на EPS (Diluted)',
+                'Open historical EPS (Diluted) chart'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="EPS"
+                  tooltip={lookupStatisticTooltip('EPS')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums flex items-center font-mono">
+                {epsVal != null ? epsVal.toFixed(2) : '—'}
+                {ov?.epsGrowth != null && (
+                  <span
+                    className={`ml-1.5 text-[11px] font-bold ${
+                      ov.epsGrowth < 0 ? 'text-rose-500' : 'text-emerald-500'
+                    }`}
+                  >
+                    {`${ov.epsGrowth > 0 ? '+' : ''}${ov.epsGrowth}%`}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори историческа графика на броя акции (Shares Out)',
+                'Open historical Shares Out chart'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="Shares Out"
+                  tooltip={lookupStatisticTooltip('Shares Out')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {formatOverviewCount(sharesAbs)}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори интерактивна графика P/E Ratio',
+                'Open interactive P/E Ratio chart'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="PE Ratio"
+                  tooltip={lookupStatisticTooltip('PE Ratio')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {peVal != null ? peVal.toFixed(2) : '—'}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори интерактивна графика Forward P/E',
+                'Open interactive Forward P/E chart'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="Forward PE"
+                  tooltip={lookupStatisticTooltip('Forward PE')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {ov?.forwardPE && ov.forwardPE > 0 ? ov.forwardPE.toFixed(2) : '—'}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори детайли за дивидентите',
+                'Open dividend details'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
+                <MetricTooltipLabel
+                  label="Dividend"
+                  tooltip={lookupStatisticTooltip('Dividend')}
+                  allowClickBubble
+                />
+                <BarChart3 className="w-3 h-3 text-indigo-400/70 opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {ov?.dividendYield && ov.dividendYield > 0
+                  ? `${currencySymbol}${
+                      ov.dividendAmount
+                        ? ov.dividendAmount.toFixed(2)
+                        : (activeStockPrice * (ov.dividendYield / 100)).toFixed(2)
+                    } (${ov.dividendYield.toFixed(2)}%)`
+                  : state.dividendYield &&
+                    state.dividendYield !== 'N/A' &&
+                    state.dividendYield !== '—' &&
+                    state.dividendYield !== '0%' &&
+                    state.dividendYield !== '0.00%'
+                  ? state.dividendYield
+                  : '—'}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори пълна история на дивидентите',
+                'Open full dividend history'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
+                <MetricTooltipLabel
+                  label="Ex-Dividend Date"
+                  tooltip={lookupStatisticTooltip('Ex-Dividend Date')}
+                  allowClickBubble
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums">
+                {ov?.exDividendDate || '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* Sub-column 2 */}
+          <div className="divide-y divide-border/60 sm:pl-4">
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="Volume"
+                  tooltip={lookupStatisticTooltip('Volume')}
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {ov?.volume ? ov.volume.toLocaleString('en-US') : '—'}
+              </span>
+            </div>
+
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="Open"
+                  tooltip={lookupStatisticTooltip('Open')}
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {typeof ov?.open === 'number' && ov.open > 0
+                  ? ov.open.toFixed(2)
+                  : '—'}
+              </span>
+            </div>
+
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="Previous Close"
+                  tooltip={lookupStatisticTooltip('Previous Close')}
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {typeof ov?.previousClose === 'number' && ov.previousClose > 0
+                  ? ov.previousClose.toFixed(2)
+                  : '—'}
+              </span>
+            </div>
+
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="Day's Range"
+                  tooltip={lookupStatisticTooltip("Day's Range")}
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {typeof ov?.dayLow === 'number' &&
+                typeof ov?.dayHigh === 'number' &&
+                ov.dayLow > 0 &&
+                ov.dayHigh > 0
+                  ? `${ov.dayLow.toFixed(2)} - ${ov.dayHigh.toFixed(2)}`
+                  : '—'}
+              </span>
+            </div>
+
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="52-Week Range"
+                  tooltip={lookupStatisticTooltip('52-Week Range')}
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {week52LowVal !== null && week52HighVal !== null
+                  ? `${week52LowVal.toFixed(2)} - ${week52HighVal.toFixed(2)}`
+                  : '—'}
+              </span>
+            </div>
+
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="Beta"
+                  tooltip={lookupStatisticTooltip('Beta')}
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {betaVal !== null ? betaVal.toFixed(2) : '—'}
+              </span>
+            </div>
+
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="Analysts"
+                  tooltip={lookupStatisticTooltip('Analysts')}
+                />
+              </span>
+              <span
+                onClick={openInStocksAnalysis}
+                className="font-bold text-ink hover:text-indigo-400 underline cursor-pointer tabular-nums"
+              >
+                {ov?.analystsRecommendation || fc?.recommendationKey || '—'}
+              </span>
+            </div>
+
+            <div
+              onClick={openInStocksAnalysis}
+              className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
+              title={tx(
+                'Отвори прогнозите на анализаторите (Forecast)',
+                'Open analyst forecasts'
+              )}
+            >
+              <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
+                <MetricTooltipLabel
+                  label="Price Target"
+                  tooltip={lookupStatisticTooltip('Price Target')}
+                  allowClickBubble
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums font-mono">
+                {(() => {
+                  const rawPt =
+                    typeof ov?.priceTarget === 'number' && ov.priceTarget > 0
+                      ? ov.priceTarget
+                      : typeof fc?.targetMean === 'number' && fc.targetMean > 0
+                      ? fc.targetMean
+                      : null;
+                  if (rawPt === null) return '—';
+                  const upsidePct =
+                    activeStockPrice > 0
+                      ? ((rawPt - activeStockPrice) / activeStockPrice) * 100
+                      : null;
+                  return (
+                    <>
+                      {currencySymbol}
+                      {rawPt.toFixed(2)}
+                      {upsidePct !== null && Number.isFinite(upsidePct) && (
+                        <span
+                          className={`ml-1 text-[11px] font-bold font-mono ${
+                            upsidePct >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                          }`}
+                        >
+                          ({upsidePct >= 0 ? '+' : ''}
+                          {upsidePct.toFixed(1)}%)
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
+              </span>
+            </div>
+
+            <div className="py-2 flex items-center justify-between">
+              <span className="text-ink-faint">
+                <MetricTooltipLabel
+                  label="Earnings Date"
+                  tooltip={lookupStatisticTooltip('Earnings Date')}
+                />
+              </span>
+              <span className="font-bold text-ink tabular-nums">
+                {ov?.nextEarningsDate || '—'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT: Interactive Timeframe Price Chart (StockAnalysis 1:1) */}
+        <div className="lg:col-span-6 flex flex-col p-2 sm:p-3 bg-card justify-between">
           <GoogleFinanceChart
             ticker={state.symbol}
             companyName={state.companyName}
-            currentPrice={v(state.currentPrice)}
-            currency="USD"
+            currentPrice={activeStockPrice}
+            currency={currencyCode}
             height={235}
           />
+        </div>
+      </div>
+
+      {/* Bottom Strip: Historical Returns + Optional Manual Overrides (Left 8) & ROI Calculator (Right 4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-8 bg-card border border-border rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-ink dark:text-white">
+              {tx('Историческа доходност & 10Y Средна', 'Historical Returns & 10Y Average')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowManualOverrides((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-bg hover:bg-card-hover border border-border text-[11px] font-bold text-ink-muted hover:text-ink cursor-pointer transition-colors"
+            >
+              <SlidersHorizontal className="w-3 h-3 text-indigo-400" />
+              <span>{tx('Ръчна корекция', 'Manual Override')}</span>
+              {showManualOverrides ? (
+                <ChevronUp className="w-3 h-3" />
+              ) : (
+                <ChevronDown className="w-3 h-3" />
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col justify-between gap-1.5">
+              <span className="text-ink dark:text-white font-bold text-[11px]">1Y Return</span>
+              <YellowPercentInput
+                value={state.return1Y ?? null}
+                onChange={(return1Y) => onChange({ ...state, return1Y })}
+                className="w-full"
+              />
+            </div>
+            <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col justify-between gap-1.5">
+              <span className="text-ink dark:text-white font-bold text-[11px]">3Y Return</span>
+              <YellowPercentInput
+                value={state.return3Y}
+                onChange={(return3Y) => onChange({ ...state, return3Y })}
+                className="w-full"
+              />
+            </div>
+            <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col justify-between gap-1.5">
+              <span className="text-ink dark:text-white font-bold text-[11px]">5Y Return</span>
+              <YellowPercentInput
+                value={state.return5Y}
+                onChange={(return5Y) => onChange({ ...state, return5Y })}
+                className="w-full"
+              />
+            </div>
+            <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col justify-between gap-1.5">
+              <span className="text-ink dark:text-white font-bold text-[11px]">10Y Return</span>
+              <YellowPercentInput
+                value={state.return10Y}
+                onChange={(return10Y) => onChange({ ...state, return10Y })}
+                className="w-full"
+              />
+            </div>
+            <div className="col-span-2 sm:col-span-1 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-2.5 flex flex-col justify-between gap-1.5">
+              <span className="text-emerald-500 dark:text-emerald-400 font-bold text-[11px]">
+                10Y Avg Price
+              </span>
+              <div className="text-base font-mono font-extrabold text-emerald-500 dark:text-emerald-400 text-right tabular-nums">
+                {currencySymbol}
+                {fmtNum(res.averagePrice, 2)}
+              </div>
+            </div>
+          </div>
+
+          {showManualOverrides && (
+            <div className="pt-3 border-t border-border/70 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">
+                  Current Price ({currencySymbol})
+                </span>
+                <YellowNumberInput
+                  value={state.currentPrice}
+                  onChange={(currentPrice) => onChange({ ...state, currentPrice })}
+                  prefix={currencySymbol}
+                  className="w-full"
+                />
+              </div>
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">
+                  {tx('Market Cap (K)', 'Market Cap (K)')}
+                </span>
+                <YellowNumberInput
+                  value={state.marketCap}
+                  onChange={(marketCap) => onChange({ ...state, marketCap })}
+                  className="w-full"
+                />
+              </div>
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">
+                  {tx('Shares (K)', 'Shares (K)')}
+                </span>
+                <YellowNumberInput
+                  value={state.shares}
+                  onChange={(shares) => onChange({ ...state, shares })}
+                  className="w-full"
+                />
+              </div>
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">P/E Ratio</span>
+                <YellowNumberInput
+                  value={state.peRatio}
+                  onChange={(peRatio) => onChange({ ...state, peRatio })}
+                  suffix="x"
+                  className="w-full"
+                />
+              </div>
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">EPS (TTM)</span>
+                <YellowNumberInput
+                  value={state.eps}
+                  onChange={(eps) => onChange({ ...state, eps })}
+                  prefix={currencySymbol}
+                  className="w-full"
+                />
+              </div>
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">Beta</span>
+                <YellowNumberInput
+                  value={state.beta}
+                  onChange={(beta) => onChange({ ...state, beta })}
+                  className="w-full"
+                />
+              </div>
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">52W Low</span>
+                <YellowNumberInput
+                  value={state.low52}
+                  onChange={(low52) => onChange({ ...state, low52 })}
+                  prefix={currencySymbol}
+                  className="w-full"
+                />
+              </div>
+              <div className="bg-bg/70 border border-border/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+                <span className="text-ink dark:text-white font-bold text-[11px]">52W High</span>
+                <YellowNumberInput
+                  value={state.high52}
+                  onChange={(high52) => onChange({ ...state, high52 })}
+                  prefix={currencySymbol}
+                  className="w-full"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right 4 Cols: ROI Calculator */}
