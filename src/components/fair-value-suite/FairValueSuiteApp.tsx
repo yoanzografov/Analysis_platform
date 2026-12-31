@@ -531,13 +531,76 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
           sharesOutstanding: sh,
           marketPrice: p,
         },
-        peterLynch: {
-          ...prev.peterLynch,
-          ticker: data.symbol,
-          dataDate: data.dataDate,
-          epsTtm: eps,
-          stockPrice: p,
-        },
+        peterLynch: (() => {
+          const annualNi = Array.isArray(data.annualNetIncome)
+            ? data.annualNetIncome
+                .filter(
+                  (r) =>
+                    r &&
+                    typeof r.year === 'number' &&
+                    Number.isFinite(r.year) &&
+                    typeof r.netIncomeK === 'number' &&
+                    Number.isFinite(r.netIncomeK)
+                )
+                .sort((a, b) => a.year - b.year)
+            : [];
+
+          let years5 = prev.peterLynch.years5;
+          let netIncome5: (number | null)[] = Array(6).fill(null);
+          let growthRateInput: number | null = null;
+          let netIncome10 = {
+            startYear: new Date().getFullYear() - 10,
+            values: Array<number | null>(11).fill(null),
+          };
+
+          if (annualNi.length >= 2) {
+            const last6 = annualNi.slice(-6);
+            const endYr = last6[last6.length - 1].year;
+            const startYr5 = endYr - 5;
+            const niMap = new Map<number, number>(annualNi.map((r) => [r.year, r.netIncomeK]));
+            years5 = Array.from({ length: 6 }, (_, idx) => startYr5 + idx);
+            netIncome5 = years5.map((yr) => (niMap.has(yr) ? niMap.get(yr)! : null));
+
+            // Compute 5Y average YoY growth rate (matching ValueInvesting.io Peter Lynch 5%–25% cap)
+            const yoyList: number[] = [];
+            for (let i = 1; i < 6; i++) {
+              const prevVal = netIncome5[i - 1];
+              const curVal = netIncome5[i];
+              if (prevVal !== null && prevVal !== 0 && curVal !== null) {
+                yoyList.push((curVal - prevVal) / Math.abs(prevVal));
+              }
+            }
+            if (yoyList.length > 0) {
+              const rawAvgPct = (yoyList.reduce((acc, g) => acc + g, 0) / yoyList.length) * 100;
+              // Classic Peter Lynch / ValueInvesting.io guardrails: floor 5%, cap 25%
+              const clamped = Math.min(25, Math.max(5, rawAvgPct));
+              growthRateInput = Number(clamped.toFixed(2));
+            }
+
+            // Also auto-fill 10Y Net Income history table (11 slots)
+            const startYr10 = endYr - 10;
+            netIncome10 = {
+              startYear: startYr10,
+              values: Array.from({ length: 11 }, (_, idx) => {
+                const yr = startYr10 + idx;
+                return niMap.has(yr) ? niMap.get(yr)! : null;
+              }),
+            };
+          }
+
+          return {
+            ...prev.peterLynch,
+            ticker: data.symbol,
+            dataDate: data.dataDate,
+            years5,
+            netIncome5,
+            growthRateInput,
+            epsTtm: eps,
+            peg: prev.peterLynch.peg && prev.peterLynch.peg > 0 ? prev.peterLynch.peg : 1,
+            stockPrice: p,
+            netIncome10,
+          };
+        })(),
         multipleModels: {
           ...prev.multipleModels,
           targetTicker: data.symbol,

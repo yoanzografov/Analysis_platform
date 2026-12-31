@@ -1835,25 +1835,51 @@ export const PeterLynchView: React.FC<{
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left 5 Cols: Interactive Formula Inputs */}
         <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-extrabold text-ink uppercase tracking-wider">
               {tx('Параметри на Питър Линч', 'Peter Lynch Inputs')}
             </h3>
-            {isNum(res.avg5YGrowth) && (
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...state,
-                    growthRateInput: Number((res.avg5YGrowth! * 100).toFixed(2)),
-                  })
-                }
-                className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 cursor-pointer flex items-center gap-1"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>{tx('Ползвай 5Y ръст', 'Use 5Y growth')} ({fmtPct(res.avg5YGrowth, 2)})</span>
-              </button>
-            )}
+            {isNum(res.avg5YGrowth) && (() => {
+              const rawPct = res.avg5YGrowth! * 100;
+              const cappedPct = Number(Math.min(25, Math.max(5, rawPct)).toFixed(2));
+              const isCapped = rawPct < 5 || rawPct > 25;
+              return (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {isCapped && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...state,
+                          growthRateInput: cappedPct,
+                        })
+                      }
+                      title={tx(
+                        'Класическо правило на Питър Линч (ValueInvesting.io): ограничава автоматичния ръст в диапазона 5%–25%',
+                        'Classic Peter Lynch rule (ValueInvesting.io): caps automatic growth between 5% and 25%'
+                      )}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 dark:text-emerald-300 border border-emerald-500/30 cursor-pointer flex items-center gap-1"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>{tx('Lynch Cap (5–25%)', 'Lynch Cap (5–25%)')}: {cappedPct}%</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...state,
+                        growthRateInput: Number(rawPct.toFixed(2)),
+                      })
+                    }
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-500 dark:text-indigo-300 border border-indigo-500/30 cursor-pointer flex items-center gap-1"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>{tx('Ползвай 5Y ръст', 'Use 5Y growth')} ({fmtPct(res.avg5YGrowth, 2)})</span>
+                  </button>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Growth Rate Input */}
@@ -2004,7 +2030,10 @@ export const PeterLynchView: React.FC<{
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs flex-1">
             <div className="bg-bg/70 px-4 py-2.5 border-b border-border flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-extrabold text-ink">
-                {tx('5-Годишен Ръст на Нетната Печалба (Net Income 2020–2025)', '5-Year Net Income Growth (2020–2025)')}
+                {tx(
+                  `5-Годишен Ръст на Нетната Печалба (Net Income ${state.years5[0] ?? 2020}–${state.years5[state.years5.length - 1] ?? 2025}, в хил. K)`,
+                  `5-Year Net Income Growth (${state.years5[0] ?? 2020}–${state.years5[state.years5.length - 1] ?? 2025}, in K)`
+                )}
               </span>
               <div className="flex items-center gap-3">
                 <span className="text-ink-faint">

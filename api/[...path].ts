@@ -5610,6 +5610,51 @@ ${JSON.stringify(verifiedData)}
         return tvFallback !== null ? roundTo(tvFallback, 4) : null;
       };
 
+      // Build multi-year annual Net Income history (up to 11 fiscal years, in K) for Peter Lynch auto-sync
+      let annualNetIncome: Array<{ year: number; netIncomeK: number }> = [];
+      if (!fastMode) {
+        const extractAnnualNi = (rows: any[] | undefined | null): Array<{ year: number; netIncomeK: number }> => {
+          if (!Array.isArray(rows) || rows.length === 0) return [];
+          const byYear = new Map<number, number>();
+          for (const rec of rows) {
+            const rawDate = rec?.date;
+            const rawNi = finiteOrNull(
+              rec?.netIncome ??
+                rec?.netIncomeCommonStockholders ??
+                rec?.netIncomeContinuousOperations
+            );
+            if (!rawDate || rawNi === null) continue;
+            const d = new Date(rawDate);
+            const yr = d.getUTCFullYear();
+            if (!Number.isFinite(yr) || yr < 2005 || yr > 2100) continue;
+            byYear.set(yr, Math.round(rawNi / 1000));
+          }
+          return Array.from(byYear.entries())
+            .sort((a, b) => a[0] - b[0])
+            .slice(-11)
+            .map(([year, netIncomeK]) => ({ year, netIncomeK }));
+        };
+
+        annualNetIncome = extractAnnualNi(secBundle?.annual);
+        if (annualNetIncome.length < 2) {
+          const eodNi = extractAnnualNi(eodhdStmts?.annual);
+          if (eodNi.length > annualNetIncome.length) annualNetIncome = eodNi;
+        }
+        if (annualNetIncome.length < 2 && !isBulgarianTicker) {
+          const yfTs = await withTimeout(
+            (yahooFinance as any).fundamentalsTimeSeries(yahooSym, {
+              period1: "2015-01-01",
+              type: "annual",
+              module: "financials",
+            }) as Promise<any[]>,
+            3500,
+            []
+          );
+          const yfNi = extractAnnualNi(yfTs);
+          if (yfNi.length > annualNetIncome.length) annualNetIncome = yfNi;
+        }
+      }
+
       const displaySymbol = isBulgarianTicker
         ? yahooSym
         : (quote?.symbol || yahooSym || rawSymbolInput).toUpperCase();
@@ -5649,6 +5694,7 @@ ${JSON.stringify(verifiedData)}
         return3Y: calcPeriodReturn(3, tvSnap?.return3Y ?? null),
         return5Y: calcPeriodReturn(5, tvSnap?.return5Y ?? null),
         return10Y: calcPeriodReturn(10, null),
+        annualNetIncome,
         priceHistory,
       };
 

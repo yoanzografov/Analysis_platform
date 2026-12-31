@@ -30,6 +30,7 @@ export interface LiveTickerData {
   return3Y: number | null;
   return5Y: number | null;
   return10Y: number | null;
+  annualNetIncome?: Array<{ year: number; netIncomeK: number }>;
   priceHistory: PriceBar[];
 }
 
