@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { LiveTickerData, fetchLiveTickerData } from '../engine/tickerLookup';
 import GoogleFinanceChart from '../../GoogleFinanceChart';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import {
   Dcf10State,
   EvEbitdaState,
@@ -117,6 +118,7 @@ export const OverviewView: React.FC<{
   onReset: () => void;
   onLiveTickerLoaded?: (data: LiveTickerData) => void;
 }> = ({ state, onChange, onReset, onLiveTickerLoaded }) => {
+  const { tx } = useLanguage();
   const res = computeOverview(state);
 
   const [lookupStatus, setLookupStatus] = useState<
@@ -176,7 +178,7 @@ export const OverviewView: React.FC<{
     abortRef.current = controller;
 
     setLookupStatus('loading');
-    setLookupMessage(`Зареждане на ${sym}...`);
+    setLookupMessage(tx(`Зареждане на ${sym}...`, `Loading ${sym}...`));
 
     try {
       const data = await fetchLiveTickerData(sym, controller.signal);
@@ -214,12 +216,12 @@ export const OverviewView: React.FC<{
 
       setLookupStatus('success');
       setLookupMessage(
-        `Заредено от Yahoo Finance (${data.symbol} • ${data.companyName})`
+        tx(`Заредено от Yahoo Finance (${data.symbol} • ${data.companyName})`, `Loaded from Yahoo Finance (${data.symbol} • ${data.companyName})`)
       );
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
       setLookupStatus('error');
-      setLookupMessage(err?.message || `Грешка при зареждане на ${sym}`);
+      setLookupMessage(err?.message || tx(`Грешка при зареждане на ${sym}`, `Error loading ${sym}`));
     }
   };
 
@@ -269,11 +271,11 @@ export const OverviewView: React.FC<{
             <div className="flex flex-wrap items-end gap-3 text-xs">
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white">
-                  Тикър
+                  {tx('Тикър', 'Ticker')}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <div
-                    title="Въведете тикър (напр. META, AAPL, MSFT) и данните ще се заредят автоматично"
+                    title={tx('Въведете тикър (напр. META, AAPL, MSFT) и данните ще се заредят автоматично', 'Enter a ticker (e.g. META, AAPL, MSFT) to load live data automatically')}
                     className="inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 hover:border-indigo-400 dark:hover:border-indigo-400/60 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 focus-within:ring-[3px] focus-within:ring-indigo-500/20 dark:focus-within:ring-indigo-400/25 rounded-xl px-2.5 py-1.5 transition-all shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none w-24"
                   >
                     <input
@@ -298,7 +300,7 @@ export const OverviewView: React.FC<{
                     type="button"
                     disabled={lookupStatus === 'loading' || !state.symbol.trim()}
                     onClick={() => triggerTickerLookup(state.symbol)}
-                    title="Зареди актуални данни от Yahoo Finance"
+                    title={tx('Зареди актуални данни от Yahoo Finance', 'Fetch live data from Yahoo Finance')}
                     className="h-[30px] px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-xs transition-colors shrink-0"
                   >
                     {lookupStatus === 'loading' ? (
@@ -306,13 +308,13 @@ export const OverviewView: React.FC<{
                     ) : (
                       <Search className="w-3.5 h-3.5" />
                     )}
-                    <span className="hidden sm:inline">Зареди</span>
+                    <span className="hidden sm:inline">{tx('Зареди', 'Load')}</span>
                   </button>
                 </div>
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white">
-                  Име на компания
+                  {tx('Име на компания', 'Company Name')}
                 </span>
                 <YellowTextInput
                   value={state.companyName}
@@ -323,7 +325,7 @@ export const OverviewView: React.FC<{
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white">
-                  Борса
+                  {tx('Борса', 'Exchange')}
                 </span>
                 <YellowTextInput
                   value={state.exchange}
@@ -334,7 +336,7 @@ export const OverviewView: React.FC<{
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white">
-                  Дата
+                  {tx('Дата', 'Date')}
                 </span>
                 <YellowDateInput
                   value={state.dataDate}
@@ -372,7 +374,7 @@ export const OverviewView: React.FC<{
           <div className="flex flex-wrap items-center gap-5">
             <div className="text-right">
               <div className="text-xs uppercase tracking-wider text-ink dark:text-white font-bold">
-                Текуща Пазарна Цена
+                {tx('Текуща Пазарна Цена', 'Current Market Price')}
               </div>
               <div className="flex items-baseline gap-2.5 mt-1">
                 <span className="text-2xl font-mono font-extrabold tabular-nums text-ink">
@@ -397,7 +399,7 @@ export const OverviewView: React.FC<{
               className="px-3 py-2 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Нулирай</span>
+              <span>{tx('Нулирай', 'Reset')}</span>
             </button>
           </div>
         </div>
@@ -441,7 +443,7 @@ export const OverviewView: React.FC<{
 
             const grip = (
               <span
-                title="Влачи, за да преместиш картата"
+                title={tx('Влачи, за да преместиш картата', 'Drag to reorder card')}
                 className="text-ink-faint/40 group-hover/kpi:text-indigo-400 transition-colors shrink-0 cursor-grab active:cursor-grabbing"
               >
                 <GripVertical className="w-3.5 h-3.5" />
@@ -471,7 +473,7 @@ export const OverviewView: React.FC<{
                 <>
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      Market Cap (в хил. K)
+                      {tx('Market Cap (в хил. K)', 'Market Cap (in K)')}
                     </span>
                     {grip}
                   </div>
@@ -487,7 +489,7 @@ export const OverviewView: React.FC<{
                 <>
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      Shares (в хил. K)
+                      {tx('Shares (в хил. K)', 'Shares (in K)')}
                     </span>
                     {grip}
                   </div>
@@ -520,7 +522,7 @@ export const OverviewView: React.FC<{
                 <>
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      EPS (Печалба/акция)
+                      {tx('EPS (Печалба/акция)', 'EPS (TTM)')}
                     </span>
                     {grip}
                   </div>
@@ -636,7 +638,7 @@ export const OverviewView: React.FC<{
                 <>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-ink dark:text-white font-bold text-xs truncate">
-                      52-Седмичен Диапазон (Low / High)
+                      {tx('52-Седмичен Диапазон (Low / High)', '52-Week Range (Low / High)')}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-ink-muted font-bold tabular-nums whitespace-nowrap">
@@ -719,7 +721,7 @@ export const OverviewView: React.FC<{
               <div className="flex items-center justify-between gap-2 text-[11px] text-ink-faint">
                 <span className="inline-flex items-center gap-1.5">
                   <GripVertical className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Хвани и влачи картите, за да ги подредиш по твой вкус</span>
+                  <span>{tx('Хвани и влачи картите, за да ги подредиш по твой вкус', 'Drag and drop cards to customize your layout')}</span>
                 </span>
                 {isCustomKpiOrder && (
                   <button
@@ -728,7 +730,7 @@ export const OverviewView: React.FC<{
                     className="text-[11px] font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer flex items-center gap-1"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>Върни подредбата</span>
+                    <span>{tx('Върни подредбата', 'Reset order')}</span>
                   </button>
                 )}
               </div>
@@ -771,7 +773,7 @@ export const OverviewView: React.FC<{
         {/* Right 4 Cols: ROI Calculator */}
         <div className="lg:col-span-4 space-y-4">
           <RoiCalculatorCard
-            title="ROI Калкулатор (10Y Return)"
+            title={tx('ROI Калкулатор (10Y Return)', 'ROI Calculator (10Y Return)')}
             input={state.roi1}
             result={res.roi1}
             onChange={(roi1) => onChange({ ...state, roi1 })}
@@ -790,20 +792,21 @@ export const Dcf10View: React.FC<{
   onChange: (next: Dcf10State) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computeDcf10(state);
   const comments = SHEET_COMMENTS.dcf10 ?? {};
 
   return (
     <div className="space-y-5">
       <SheetTopBanner
-        modelTitle="DCF 10 Years — Дисконтирани Свободни Парични Потоци"
-        modelSubtitle="3-сценариен 10-годишен DCF модел с терминален растеж завинаги (Perpetual Growth) + оценка по Market Cap"
+        modelTitle={tx('DCF 10 Years — Дисконтирани Свободни Парични Потоци', 'DCF 10 Years — Discounted Free Cash Flow')}
+        modelSubtitle={tx('3-сценариен 10-годишен DCF модел с терминален растеж завинаги (Perpetual Growth) + оценка по Market Cap', '3-scenario 10-year DCF model with Perpetual Growth terminal value & Market Cap bridge')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Пазарна цена (E1)"
+        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="Акции в обръщение (K)"
+        extraLeftLabel={tx('Акции в обръщение (K)', 'Shares Out (K)')}
         extraLeftValue={state.sharesOutstanding}
         onExtraLeftChange={(sharesOutstanding) =>
           onChange({ ...state, sharesOutstanding })
@@ -815,11 +818,11 @@ export const Dcf10View: React.FC<{
 
       {/* Primary Hero Valuation Card (Per-Share Fair Value) */}
       <HeroValuationCard
-        title="Справедлива Цена на Акция (DCF 10Y Fair Value)"
-        subtitle="Претеглена стойност от 3-те сценария"
+        title={tx('Справедлива Цена на Акция (DCF 10Y Fair Value)', 'Fair Value Per Share (DCF 10Y)')}
+        subtitle={tx('Претеглена стойност от 3-те сценария', 'Probability-weighted across 3 scenarios')}
         table={res.perShareTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel="Пазарна цена"
+        marketBenchmarkLabel={tx('Пазарна цена', 'Market Price')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
@@ -846,10 +849,10 @@ export const Dcf10View: React.FC<{
       <ScenarioBlocks
         sheetId="dcf10"
         mode="cashflow"
-        terminalLabel="Perpetual Growth (Вечен ръст)"
+        terminalLabel={tx('Perpetual Growth (Вечен ръст)', 'Perpetual Growth Rate')}
         terminalIsPercent={true}
         editableBasePerScenario={true}
-        baseMetricLabel="Базов Free Cash Flow (2026)"
+        baseMetricLabel={tx('Базов Free Cash Flow (2026)', 'Base Free Cash Flow (TTM)')}
         scenariosInput={state.scenarios}
         scenariosResult={res.scenarios}
         onChangeScenario={(key, next) =>
@@ -877,7 +880,7 @@ export const Dcf10View: React.FC<{
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8">
           <WeightedSummaryTable
-            title="Market Cap DCF — Оценка на Пазарната Капитализация (в хил.)"
+            title={tx('Market Cap DCF — Оценка на Пазарната Капитализация (в хил.)', 'Market Cap DCF — Total Equity Valuation (in K)')}
             table={res.marketCapTable}
             sharesOutstanding={res.effectiveShares}
             currentSharesForMarketPrice={state.sharesOutstanding}
@@ -951,14 +954,15 @@ export const FcfMultipleView: React.FC<{
   onChange: (next: FcfMultipleState) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computeFcfMultiple(state);
   const comments = SHEET_COMMENTS.fcfMultiple ?? {};
 
   return (
     <div className="space-y-5">
       <SheetTopBanner
-        modelTitle="FCF Multiple — Оценка чрез Множител на Свободния Паричен Поток"
-        modelSubtitle="10-годишен DCF модел с изходен FCF Multiple (Price / FCF) на 10-тата година"
+        modelTitle={tx('FCF Multiple — Оценка чрез Множител на Свободния Паричен Поток', 'FCF Multiple — Free Cash Flow Exit Multiple Model')}
+        modelSubtitle={tx('10-годишен DCF модел с изходен FCF Multiple (Price / FCF) на 10-тата година', '10-year FCF projection with Year-10 Price / FCF terminal multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
         priceLabel="Market Cap (E1, K)"
@@ -975,11 +979,11 @@ export const FcfMultipleView: React.FC<{
 
       {/* Per-Share Hero Valuation Card */}
       <HeroValuationCard
-        title="Справедлива Цена на Акция (FCF Multiple Per-Share)"
-        subtitle="Изчислена спрямо броя акции и пазарната цена"
+        title={tx('Справедлива Цена на Акция (FCF Multiple Per-Share)', 'Fair Value Per Share (FCF Multiple)')}
+        subtitle={tx('Изчислена спрямо броя акции и пазарната цена', 'Implied per share from shares outstanding and market price')}
         table={res.perShareTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel="Пазарна цена (E42)"
+        marketBenchmarkLabel={tx('Пазарна цена (E42)', 'Market Price (E42)')}
         onWeightChange={(key, w) =>
           onChange({
             ...state,
@@ -995,7 +999,7 @@ export const FcfMultipleView: React.FC<{
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="text-ink dark:text-white font-bold">
-              Брой акции в обръщение (E41, в хил.):
+              {tx('Брой акции в обръщение (E41, в хил.):', 'Shares Outstanding (E41, in K):')}
             </span>
             <YellowNumberInput
               value={state.sharesOutstanding}
@@ -1007,7 +1011,7 @@ export const FcfMultipleView: React.FC<{
           </div>
           <div className="flex items-center gap-2">
             <span className="text-ink dark:text-white font-bold">
-              Пазарна цена на акция (E42):
+              {tx('Пазарна цена на акция (E42):', 'Market Price per Share (E42):')}
             </span>
             <YellowNumberInput
               value={state.marketPrice}
@@ -1018,7 +1022,7 @@ export const FcfMultipleView: React.FC<{
           </div>
         </div>
         <span className="text-[11px] text-ink-faint">
-          Справедлива пазарна капитализация (Market Cap IV):{' '}
+          {tx('Справедлива пазарна капитализация (Market Cap IV):', 'Implied Fair Market Cap (IV):')}{' '}
           <strong className="text-emerald-400">
             {fmtNum(res.primaryTable.averageIntrinsicValue, 0)} K
           </strong>
@@ -1044,7 +1048,7 @@ export const FcfMultipleView: React.FC<{
       <ScenarioBlocks
         sheetId="fcfMultiple"
         mode="cashflow"
-        terminalLabel="FCF Multiple (Множител P/FCF)"
+        terminalLabel={tx('FCF Multiple (Множител P/FCF)', 'FCF Multiple (P/FCF)')}
         terminalIsPercent={false}
         editableBasePerScenario={false}
         scenariosInput={state.scenarios}
@@ -1064,7 +1068,7 @@ export const FcfMultipleView: React.FC<{
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8">
           <WeightedSummaryTable
-            title="Оценка на цялата компания (Market Cap Intrinsic Value vs Текущ Market Cap)"
+            title={tx('Оценка на цялата компания (Market Cap Intrinsic Value vs Текущ Market Cap)', 'Total Company Valuation (Market Cap Intrinsic Value vs Current Market Cap)')}
             table={res.primaryTable}
             sharesOutstanding={res.effectiveShares}
             currentSharesForMarketPrice={state.sharesOutstanding}
@@ -1111,6 +1115,7 @@ export const EvEbitdaView: React.FC<{
   onChange: (next: EvEbitdaState) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computeEvEbitda(state);
   const missingMultipleScenarios = (
     [
@@ -1128,14 +1133,14 @@ export const EvEbitdaView: React.FC<{
   return (
     <div className="space-y-5">
       <SheetTopBanner
-        modelTitle="EV / EBITDA Модел — Оценка чрез Предприятие към EBITDA"
-        modelSubtitle="10-годишна проекция на EBITDA и оценка чрез изходен EV/EBITDA мултипъл"
+        modelTitle={tx('EV / EBITDA Модел — Оценка чрез Предприятие към EBITDA', 'EV / EBITDA Model — Enterprise Value Multiple')}
+        modelSubtitle={tx('10-годишна проекция на EBITDA и оценка чрез изходен EV/EBITDA мултипъл', '10-year EBITDA projection with Year-10 EV/EBITDA exit multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Пазарна цена (E1)"
+        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="Акции в обръщение (K)"
+        extraLeftLabel={tx('Акции в обръщение (K)', 'Shares Out (K)')}
         extraLeftValue={state.sharesOutstanding}
         onExtraLeftChange={(sharesOutstanding) =>
           onChange({ ...state, sharesOutstanding })
@@ -1150,19 +1155,19 @@ export const EvEbitdaView: React.FC<{
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 animate-pulse" />
           <div className="flex-1">
             <span>
-              Сигнал: Полето <strong>„EBITDA Multiple (EV/EBITDA)“</strong> не е попълнено в{' '}
-              <strong>{missingMultipleScenarios.join(', ')}</strong>. Въведете стойност по-голяма от 0 (напр. 12x – 25x), иначе оценката е непълна!
+              {tx('Сигнал: Полето', 'Alert: Field')} <strong>„EBITDA Multiple (EV/EBITDA)“</strong> {tx('не е попълнено в', 'is empty in')}{' '}
+              <strong>{missingMultipleScenarios.join(', ')}</strong>. {tx('Въведете стойност по-голяма от 0 (напр. 12x – 25x), иначе оценката е непълна!', 'Enter a value greater than 0 (e.g. 12x – 25x), otherwise the valuation is incomplete!')}
             </span>
           </div>
         </div>
       )}
 
       <HeroValuationCard
-        title="Справедлива Цена на Акция (EV/EBITDA Fair Value)"
-        subtitle="Претеглена стойност от 3-те сценария"
+        title={tx('Справедлива Цена на Акция (EV/EBITDA Fair Value)', 'Fair Value Per Share (EV/EBITDA)')}
+        subtitle={tx('Претеглена стойност от 3-те сценария', 'Probability-weighted across 3 scenarios')}
         table={res.perShareTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel="Пазарна цена"
+        marketBenchmarkLabel={tx('Пазарна цена', 'Market Price')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
@@ -1191,7 +1196,7 @@ export const EvEbitdaView: React.FC<{
         terminalLabel="EBITDA Multiple (EV/EBITDA)"
         terminalIsPercent={false}
         editableBasePerScenario={true}
-        baseMetricLabel="Базова EBITDA (2026)"
+        baseMetricLabel={tx('Базова EBITDA (2026)', 'Base EBITDA (TTM)')}
         scenariosInput={state.scenarios}
         scenariosResult={res.scenarios}
         onChangeScenario={(key, next) =>
@@ -1216,7 +1221,7 @@ export const EvEbitdaView: React.FC<{
       />
 
       <WeightedSummaryTable
-        title="Market Cap EV/EBITDA Оценка (в хил.)"
+        title={tx('Market Cap EV/EBITDA Оценка (в хил.)', 'Market Cap EV/EBITDA Valuation (in K)')}
         table={res.marketCapTable}
         sharesOutstanding={res.effectiveShares}
         currentSharesForMarketPrice={state.sharesOutstanding}
@@ -1265,17 +1270,18 @@ export const PeView: React.FC<{
   onChange: (next: PeSheetState) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computePeSheet(state, false);
   const comments = SHEET_COMMENTS.pe ?? {};
 
   return (
     <div className="space-y-5">
       <SheetTopBanner
-        modelTitle="P/E Multiple Модел — Оценка чрез Печалба на Акция (EPS) и P/E Множител"
-        modelSubtitle="10-годишна проекция на EPS и обратно дисконтиране от терминалния P/E Multiple"
+        modelTitle={tx('P/E Multiple Модел — Оценка чрез Печалба на Акция (EPS) и P/E Множител', 'P/E Multiple Model — EPS & Terminal P/E Valuation')}
+        modelSubtitle={tx('10-годишна проекция на EPS и обратно дисконтиране от терминалния P/E Multiple', '10-year EPS projection discounted back from terminal P/E multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Пазарна цена (E1)"
+        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
         extraLeftLabel="EPS TTM (B2)"
@@ -1288,11 +1294,11 @@ export const PeView: React.FC<{
       />
 
       <HeroValuationCard
-        title="Справедлива Цена на Акция (P/E Multiple Fair Value)"
-        subtitle="Обратно дисконтирана от 10-тата година"
+        title={tx('Справедлива Цена на Акция (P/E Multiple Fair Value)', 'Fair Value Per Share (P/E Multiple)')}
+        subtitle={tx('Обратно дисконтирана от 10-тата година', 'Discounted back from Year 10')}
         table={res.summaryTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel="Пазарна цена (E1)"
+        marketBenchmarkLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
@@ -1303,7 +1309,7 @@ export const PeView: React.FC<{
       <ScenarioBlocks
         sheetId="pe"
         mode="backwardsMultiple"
-        terminalLabel="P/E Multiple (Година 10)"
+        terminalLabel={tx('P/E Multiple (Година 10)', 'Terminal P/E Multiple (Year 10)')}
         terminalIsPercent={false}
         editableBasePerScenario={false}
         scenariosInput={state.scenarios}
@@ -1320,7 +1326,7 @@ export const PeView: React.FC<{
       />
 
       <History10YTable
-        title="10 Years P/E Ratio / EPS — Исторически Анализатор"
+        title={tx('10 Years EPS — Исторически Анализатор', '10 Years EPS — Historical Analyzer')}
         input={state.peHistory}
         result={res.peHistory}
         onChange={(peHistory) => onChange({ ...state, peHistory })}
@@ -1350,19 +1356,20 @@ export const DividendsView: React.FC<{
   onChange: (next: FcfMultipleState) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computeFcfMultiple(state);
 
   return (
     <div className="space-y-5">
       <SheetTopBanner
-        modelTitle="Dividend Discount & Multiple Модел — Оценка на Дивидентни Акции"
-        modelSubtitle="10-годишна проекция на дивидента за 1 дял + терминален Dividend Multiple"
+        modelTitle={tx('Dividend Discount & Multiple Модел — Оценка на Дивидентни Акции', 'Dividend Discount & Multiple Model')}
+        modelSubtitle={tx('10-годишна проекция на дивидента за 1 дял + терминален Dividend Multiple', '10-year dividend per share projection + terminal Dividend Multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Пазарна цена (E1)"
+        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
         priceValue={state.marketCap}
         onPriceChange={(marketCap) => onChange({ ...state, marketCap })}
-        extraLeftLabel="Дивидент / акция (B2)"
+        extraLeftLabel={tx('Дивидент / акция (B2)', 'Dividend / Share (B2)')}
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         dataDate={state.dataDate}
@@ -1371,11 +1378,11 @@ export const DividendsView: React.FC<{
       />
 
       <HeroValuationCard
-        title="Справедлива Цена по Дивидентен Модел"
-        subtitle="Дисконтирани бъдещи дивиденти + терминален дивидент мултипъл"
+        title={tx('Справедлива Цена по Дивидентен Модел', 'Fair Value Per Share (Dividend Model)')}
+        subtitle={tx('Дисконтирани бъдещи дивиденти + терминален дивидент мултипъл', 'Discounted future dividends + terminal dividend multiple')}
         table={res.primaryTable}
         marketBenchmark={state.marketCap}
-        marketBenchmarkLabel="Пазарна цена (E1)"
+        marketBenchmarkLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
@@ -1386,7 +1393,7 @@ export const DividendsView: React.FC<{
       <ScenarioBlocks
         sheetId="dividends"
         mode="cashflow"
-        terminalLabel="Dividend Multiple (Цена / Дивидент)"
+        terminalLabel={tx('Dividend Multiple (Цена / Дивидент)', 'Dividend Multiple (Price / Dividend)')}
         terminalIsPercent={false}
         editableBasePerScenario={false}
         scenariosInput={state.scenarios}
@@ -1422,6 +1429,7 @@ export const PeterLynchView: React.FC<{
   onChange: (next: PeterLynchState) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computePeterLynch(state);
   const isBuy = res.buySell === 'BUY';
   const diffPct = (res.difference ?? 0) * 100;
@@ -1448,20 +1456,20 @@ export const PeterLynchView: React.FC<{
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-ink flex items-center gap-2">
-              Peter Lynch Fair Value — Оценка по Формулата на Питър Линч
+              {tx('Peter Lynch Fair Value — Оценка по Формулата на Питър Линч', 'Peter Lynch Fair Value — Growth × EPS × PEG')}
               <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                 PEG × Growth × EPS
               </span>
             </h2>
             <p className="text-xs text-ink-faint">
-              Справедлива цена = Среден годишен ръст на нетната печалба (%) × EPS (TTM) × PEG Ratio
+              {tx('Справедлива цена = Среден годишен ръст на нетната печалба (%) × EPS (TTM) × PEG Ratio', 'Fair Value = Expected Annual Earnings Growth (%) × EPS (TTM) × PEG Ratio')}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="text-ink dark:text-white font-bold">Тикър:</span>
+            <span className="text-ink dark:text-white font-bold">{tx('Тикър:', 'Ticker:')}</span>
             <YellowTextInput
               value={state.ticker}
               onChange={(ticker) => onChange({ ...state, ticker })}
@@ -1469,7 +1477,7 @@ export const PeterLynchView: React.FC<{
             />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-ink dark:text-white font-bold">Дата:</span>
+            <span className="text-ink dark:text-white font-bold">{tx('Дата:', 'Date:')}</span>
             <YellowDateInput
               value={state.dataDate}
               onChange={(dataDate) => onChange({ ...state, dataDate })}
@@ -1482,7 +1490,7 @@ export const PeterLynchView: React.FC<{
             className="px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-ink-muted hover:text-ink font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Нулирай</span>
+            <span>{tx('Нулирай', 'Reset')}</span>
           </button>
         </div>
       </div>
@@ -1493,7 +1501,7 @@ export const PeterLynchView: React.FC<{
         <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h3 className="text-sm font-extrabold text-ink uppercase tracking-wider">
-              Параметри на Питър Линч
+              {tx('Параметри на Питър Линч', 'Peter Lynch Inputs')}
             </h3>
             {isNum(res.avg5YGrowth) && (
               <button
@@ -1507,7 +1515,7 @@ export const PeterLynchView: React.FC<{
                 className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 cursor-pointer flex items-center gap-1"
               >
                 <Sparkles className="w-3 h-3" />
-                <span>Ползвай 5Y ръст ({fmtPct(res.avg5YGrowth, 2)})</span>
+                <span>{tx('Ползвай 5Y ръст', 'Use 5Y growth')} ({fmtPct(res.avg5YGrowth, 2)})</span>
               </button>
             )}
           </div>
@@ -1516,7 +1524,7 @@ export const PeterLynchView: React.FC<{
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-ink dark:text-white">
-                1. Очакван Ръст (Growth Rate C14, като число за %)
+                {tx('1. Очакван Ръст (Growth Rate C14, като число за %)', '1. Expected Growth Rate (C14, as % number)')}
               </span>
               <YellowNumberInput
                 value={state.growthRateInput}
@@ -1547,7 +1555,7 @@ export const PeterLynchView: React.FC<{
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-ink dark:text-white">
-                2. Печалба на Акция — EPS (TTM) (D14)
+                {tx('2. Печалба на Акция — EPS (TTM) (D14)', '2. Earnings Per Share — EPS (TTM) (D14)')}
               </span>
               <YellowNumberInput
                 value={state.epsTtm}
@@ -1562,7 +1570,7 @@ export const PeterLynchView: React.FC<{
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-ink dark:text-white">
-                3. Целеви PEG Коефициент (E14, еталон = 1.0)
+                {tx('3. Целеви PEG Коефициент (E14, еталон = 1.0)', '3. Target PEG Ratio (E14, benchmark = 1.0)')}
               </span>
               <YellowNumberInput
                 value={state.peg}
@@ -1588,7 +1596,7 @@ export const PeterLynchView: React.FC<{
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-ink dark:text-white">
-                4. Текуща Пазарна Цена (Stock Price G14)
+                {tx('4. Текуща Пазарна Цена (Stock Price G14)', '4. Current Stock Price (G14)')}
               </span>
               <YellowNumberInput
                 value={state.stockPrice}
@@ -1638,7 +1646,7 @@ export const PeterLynchView: React.FC<{
             <div className="flex items-center gap-4">
               <div className="text-right">
                 <div className="text-xs uppercase text-ink dark:text-white font-bold">
-                  Текуща цена
+                  {tx('Текуща цена', 'Current Price')}
                 </div>
                 <div className="text-xl font-mono font-extrabold tabular-nums text-ink">
                   ${fmtNum(state.stockPrice, 2)}
@@ -1660,17 +1668,17 @@ export const PeterLynchView: React.FC<{
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs flex-1">
             <div className="bg-bg/70 px-4 py-2.5 border-b border-border flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-extrabold text-ink">
-                5-Годишен Ръст на Нетната Печалба (Net Income 2020–2025)
+                {tx('5-Годишен Ръст на Нетната Печалба (Net Income 2020–2025)', '5-Year Net Income Growth (2020–2025)')}
               </span>
               <div className="flex items-center gap-3">
                 <span className="text-ink-faint">
-                  5Y Средна печалба:{' '}
+                  {tx('5Y Средна печалба:', '5Y Avg Net Income:')}{' '}
                   <strong className="text-ink">
                     {fmtNum(res.avg5YNetIncome, 0)}
                   </strong>
                 </span>
                 <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
-                  5Y Среден ръст: {fmtPct(res.avg5YGrowth, 2)}
+                  {tx('5Y Среден ръст:', '5Y Avg Growth:')} {fmtPct(res.avg5YGrowth, 2)}
                 </span>
               </div>
             </div>
@@ -1679,7 +1687,7 @@ export const PeterLynchView: React.FC<{
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-bg/70 text-ink-faint border-b border-border">
-                    <th className="p-2 text-left">Показател</th>
+                    <th className="p-2 text-left">{tx('Показател', 'Metric')}</th>
                     {state.years5.map((yr, i) => (
                       <th key={i} className="p-1.5 text-center min-w-[96px]">
                         <YellowNumberInput
@@ -1735,7 +1743,7 @@ export const PeterLynchView: React.FC<{
 
       {/* 10 Years Net Income History */}
       <History10YTable
-        title="10 Years Net Income — Десетилетна История на Нетната Печалба"
+        title={tx('10 Years Net Income — Десетилетна История на Нетната Печалба', '10 Years Net Income — Historical Analyzer')}
         input={state.netIncome10}
         result={res.netIncome10}
         onChange={(netIncome10) => onChange({ ...state, netIncome10 })}
@@ -1753,6 +1761,7 @@ export const MultipleModelsView: React.FC<{
   onChange: (next: MultipleModelsState) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computeMultipleModels(state);
   const [tableMode, setTableMode] = useState<'compact' | 'full'>('full');
   const [editNumbers, setEditNumbers] = useState<boolean>(false);
@@ -1848,12 +1857,12 @@ export const MultipleModelsView: React.FC<{
       });
       setStatusMsg({
         type: 'ok',
-        text: `Заредени данни за целевата компания ${data.symbol} (${data.companyName})`,
+        text: tx(`Заредени данни за целевата компания ${data.symbol} (${data.companyName})`, `Loaded target company ${data.symbol} (${data.companyName})`),
       });
     } catch (err: any) {
       setStatusMsg({
         type: 'err',
-        text: err?.message || `Грешка при зареждане на ${sym}`,
+        text: err?.message || tx(`Грешка при зареждане на ${sym}`, `Error loading ${sym}`),
       });
     } finally {
       setLoadingTarget(false);
@@ -1881,12 +1890,12 @@ export const MultipleModelsView: React.FC<{
       });
       setStatusMsg({
         type: 'ok',
-        text: `Зареден конкурент ${data.symbol} (${data.companyName}) от Yahoo Finance`,
+        text: tx(`Зареден конкурент ${data.symbol} (${data.companyName}) от Yahoo Finance`, `Loaded peer ${data.symbol} (${data.companyName}) from Yahoo Finance`),
       });
     } catch (err: any) {
       setStatusMsg({
         type: 'err',
-        text: err?.message || `Грешка при зареждане на ${sym}`,
+        text: err?.message || tx(`Грешка при зареждане на ${sym}`, `Error loading ${sym}`),
       });
     } finally {
       setLoadingPeerIdx((prev) => ({ ...prev, [idx]: false }));
@@ -1952,11 +1961,11 @@ export const MultipleModelsView: React.FC<{
         loadedCount > 0
           ? {
               type: 'ok',
-              text: `Обновени реални данни от Yahoo Finance за ${loadedCount} компании (всички в хил. K)!`,
+              text: tx(`Обновени реални данни от Yahoo Finance за ${loadedCount} компании (всички в хил. K)!`, `Refreshed live Yahoo Finance data for ${loadedCount} companies (all in K)!`),
             }
           : {
               type: 'err',
-              text: 'Въведи поне един валиден тикър (напр. PFE, AMGN, MRK, LLY), за да заредиш данни.',
+              text: tx('Въведи поне един валиден тикър (напр. PFE, AMGN, MRK, LLY), за да заредиш данни.', 'Enter at least one valid ticker (e.g. PFE, AMGN, MRK, LLY) to load data.'),
             }
       );
     } finally {
@@ -1991,7 +2000,7 @@ export const MultipleModelsView: React.FC<{
     {
       key: 'evRevenue',
       title: 'EV / Revenue',
-      subtitle: 'Стойност на бизнеса към приходи (идеален за растящи/Tech)',
+      subtitle: tx('Стойност на бизнеса към приходи (идеален за растящи/Tech)', 'Enterprise Value to Revenue (ideal for high-growth / Tech)'),
       color: '#6366f1',
       targetMult: res.targetComputed.evRevenue,
       peerMult: res.implied.evRevenue.appliedMultiple,
@@ -2000,7 +2009,7 @@ export const MultipleModelsView: React.FC<{
     {
       key: 'evEbitda',
       title: 'EV / EBITDA',
-      subtitle: 'Wall Street стандарт — отчита Net Debt и оперативната печалба',
+      subtitle: tx('Wall Street стандарт — отчита Net Debt и оперативната печалба', 'Wall Street standard — accounts for Net Debt and operating profit'),
       color: '#0ea5e9',
       targetMult: res.targetComputed.evEbitda,
       peerMult: res.implied.evEbitda.appliedMultiple,
@@ -2009,7 +2018,7 @@ export const MultipleModelsView: React.FC<{
     {
       key: 'pe',
       title: 'P / E Ratio',
-      subtitle: 'Пазарна капитализация към нетна печалба (зрели компании)',
+      subtitle: tx('Пазарна капитализация към нетна печалба (зрели компании)', 'Market Cap to Net Income (mature profitable companies)'),
       color: '#10b981',
       targetMult: res.targetComputed.pe,
       peerMult: res.implied.pe.appliedMultiple,
@@ -2033,14 +2042,14 @@ export const MultipleModelsView: React.FC<{
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm sm:text-base font-extrabold text-ink tracking-tight">
-                  Peers Comps — Сравнителна Оценка (Multiples)
+                  {tx('Peers Comps — Сравнителна Оценка (Multiples)', 'Peers Comps — Comparable Multiples Valuation')}
                 </h2>
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                   EV/Rev • EV/EBITDA • P/E
                 </span>
               </div>
               <p className="text-xs text-ink-faint mt-0.5">
-                Институционален Wall Street Comps модел с автоматично зареждане на конкурентите от Yahoo Finance
+                {tx('Институционален Wall Street Comps модел с автоматично зареждане на конкурентите от Yahoo Finance', 'Institutional Wall Street Comps model with automatic Yahoo Finance peer sync')}
               </p>
             </div>
           </div>
@@ -2057,7 +2066,7 @@ export const MultipleModelsView: React.FC<{
                     : 'text-ink-muted hover:text-indigo-400'
                 }`}
               >
-                Медиана (Median)
+                {tx('Медиана (Median)', 'Median')}
               </button>
               <button
                 type="button"
@@ -2068,7 +2077,7 @@ export const MultipleModelsView: React.FC<{
                     : 'text-ink-muted hover:text-indigo-400'
                 }`}
               >
-                Средна (Average)
+                {tx('Средна (Average)', 'Average')}
               </button>
             </div>
 
@@ -2083,7 +2092,7 @@ export const MultipleModelsView: React.FC<{
                     : 'text-ink-muted hover:text-indigo-400'
                 }`}
               >
-                Пълен
+                {tx('Пълен', 'Full')}
               </button>
               <button
                 type="button"
@@ -2094,7 +2103,7 @@ export const MultipleModelsView: React.FC<{
                     : 'text-ink-muted hover:text-indigo-400'
                 }`}
               >
-                Компактен
+                {tx('Компактен', 'Compact')}
               </button>
             </div>
 
@@ -2109,7 +2118,7 @@ export const MultipleModelsView: React.FC<{
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Описание</span>
+              <span>{tx('Описание', 'Guide')}</span>
             </button>
 
             <button
@@ -2118,7 +2127,7 @@ export const MultipleModelsView: React.FC<{
               className="px-2.5 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-              <span>Нулирай</span>
+              <span>{tx('Нулирай', 'Reset')}</span>
             </button>
           </div>
         </div>
@@ -2129,37 +2138,37 @@ export const MultipleModelsView: React.FC<{
             <div className="flex items-center justify-between gap-2">
               <span className="font-extrabold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5 text-[11px]">
                 <BookOpen className="w-3.5 h-3.5" />
-                Как работи сравнителната оценка (Wall Street Comps) и как да я ползваш
+                {tx('Как работи сравнителната оценка (Wall Street Comps) и как да я ползваш', 'How Comparable Company Valuation (Wall Street Comps) Works')}
               </span>
               <button
                 type="button"
                 onClick={() => setShowDesc(false)}
                 className="text-[11px] font-bold text-ink-faint hover:text-ink cursor-pointer"
               >
-                Скрий ✕
+                {tx('Скрий ✕', 'Hide ✕')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] leading-relaxed text-ink-muted">
               <div className="bg-card/80 border border-border/70 rounded-xl p-2.5">
-                <div className="font-extrabold text-indigo-400 mb-1">1. EV / Revenue (Приходи)</div>
-                Сравнява общата стойност на бизнеса (<code>EV = Market Cap + Net Debt</code>) спрямо годишните приходи. Най-полезен за <strong>бързорастящи / Tech / SaaS</strong> компании или бизнеси с временно ниска печалба.
+                <div className="font-extrabold text-indigo-400 mb-1">{tx('1. EV / Revenue (Приходи)', '1. EV / Revenue')}</div>
+                {tx('Сравнява общата стойност на бизнеса (EV = Market Cap + Net Debt) спрямо годишните приходи. Най-полезен за бързорастящи / Tech / SaaS компании или бизнеси с временно ниска печалба.', 'Compares Enterprise Value (EV = Market Cap + Net Debt) to annual revenue. Best for high-growth / Tech / SaaS businesses or temporarily low-margin firms.')}
               </div>
               <div className="bg-card/80 border border-border/70 rounded-xl p-2.5">
-                <div className="font-extrabold text-sky-400 mb-1">2. EV / EBITDA (Оперативна печалба)</div>
-                <strong>Златният стандарт на инвестиционните банки</strong> — отчита нетния дълг (<code>Net Debt = Дълг − Кеш</code>) и позволява честно сравнение на компании с различна задлъжнялост и данъци.
+                <div className="font-extrabold text-sky-400 mb-1">{tx('2. EV / EBITDA (Оперативна печалба)', '2. EV / EBITDA')}</div>
+                {tx('Златният стандарт на инвестиционните банки — отчита нетния дълг (Net Debt = Дълг − Кеш) и позволява честно сравнение на компании с различна задлъжнялост и данъци.', 'The investment-banking gold standard — accounts for Net Debt (Debt − Cash) and enables capital-structure-neutral comparisons across peers.')}
               </div>
               <div className="bg-card/80 border border-border/70 rounded-xl p-2.5">
-                <div className="font-extrabold text-emerald-400 mb-1">3. P / E (Нетна печалба)</div>
-                Класическо сравнение <code>Equity Value / Net Income</code>. Най-точен за <strong>зрели, стабилно печеливши</strong> компании. Всички 3 мултипъла се включват/изключват с 1 клик от картите отдолу.
+                <div className="font-extrabold text-emerald-400 mb-1">{tx('3. P / E (Нетна печалба)', '3. P / E (Net Income)')}</div>
+                {tx('Класическо сравнение Equity Value / Net Income. Най-точен за зрели, стабилно печеливши компании. Всички 3 мултипъла се включват/изключват с 1 клик от картите отдолу.', 'Classic Equity Value / Net Income comparison. Most accurate for mature, consistently profitable firms. Toggle any multiple with 1 click below.')}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-faint pt-1 border-t border-indigo-500/20">
-              <span>• <strong>Целевата компания</strong> е умишлено изключена от статистиката на конкурентите.</span>
-              <span>• <strong>Медиана (Median)</strong> е препоръчителна, защото не се изкривява от екстремни компании.</span>
-              <span>• <strong>NM</strong> = отрицателна или нулева база (автоматично се игнорира).</span>
-              <span>• <strong>Бърз старт:</strong> напиши само тикърите на 3–5 конкурента и кликни <strong>„⚡ Зареди всички от Yahoo“</strong>!</span>
+              <span>{tx('• Целевата компания е умишлено изключена от статистиката на конкурентите.', '• The target company is intentionally excluded from peer statistics.')}</span>
+              <span>• <strong>{tx('Медиана (Median)', 'Median')}</strong> е препоръчителна, защото не се изкривява от екстремни компании.</span>
+              <span>{tx('• NM = отрицателна или нулева база (автоматично се игнорира).', '• NM = Not Meaningful (negative or zero base, automatically ignored).')}</span>
+              <span>{tx('• Бърз старт: напиши само тикърите на 3–5 конкурента и кликни „⚡ Зареди всички от Yahoo“!', '• Quick start: enter 3–5 peer tickers and click "⚡ Load All from Yahoo"!')}</span>
             </div>
           </div>
         )}
@@ -2174,7 +2183,7 @@ export const MultipleModelsView: React.FC<{
             <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-400" />
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
-                Справедлива цена ({basis === 'median' ? 'Median' : 'Average'})
+                {tx('Справедлива цена', 'Implied Fair Value')} ({basis === 'median' ? 'Median' : 'Average'})
               </span>
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
             </div>
@@ -2184,13 +2193,13 @@ export const MultipleModelsView: React.FC<{
             <div className="text-xs font-medium text-ink-faint">
               {isNum(res.rangeLow) && isNum(res.rangeHigh) ? (
                 <>
-                  25th–75th диапазон:{' '}
+                  {tx('25th–75th диапазон:', '25th–75th Range:')}{' '}
                   <strong className="text-ink-muted">
                     ${fmtNum(res.rangeLow, 2)} – ${fmtNum(res.rangeHigh, 2)}
                   </strong>
                 </>
               ) : (
-                `Средно от ${activeCount} избрани мултипъла`
+                tx(`Средно от ${activeCount} избрани мултипъла`, `Average of ${activeCount} selected multiples`)
               )}
             </div>
           </div>
@@ -2200,7 +2209,7 @@ export const MultipleModelsView: React.FC<{
             <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-indigo-500 to-violet-500" />
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink dark:text-white">
-                Текуща пазарна цена ({state.targetTicker || 'Target'})
+                {tx('Текуща пазарна цена', 'Current Market Price')} ({state.targetTicker || 'Target'})
               </span>
               <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
             </div>
@@ -2208,7 +2217,7 @@ export const MultipleModelsView: React.FC<{
               ${fmtNum(curP, 2)}
             </div>
             <div className="text-xs font-medium text-ink-faint truncate">
-              {state.targetCompany || 'Целева компания'} • {state.peers.length} конкурента
+              {state.targetCompany || tx('Целева компания', 'Target Company')} • {state.peers.length} {tx('конкурента', 'peers')}
             </div>
           </div>
 
@@ -2231,7 +2240,7 @@ export const MultipleModelsView: React.FC<{
                   isBuy ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
-                {isBuy ? 'Подценена (Upside)' : 'Надценена (Downside)'}
+                {isBuy ? tx('Подценена (Upside)', 'Undervalued (Upside)') : tx('Надценена (Downside)', 'Overvalued (Downside)')}
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-md font-extrabold text-[10px] tracking-widest border ${
@@ -2258,7 +2267,7 @@ export const MultipleModelsView: React.FC<{
               </span>
             </div>
             <div className="text-xs font-bold text-ink-muted">
-              Разлика:{' '}
+              {tx('Разлика:', 'Difference:')}{' '}
               <span className={isBuy ? 'text-emerald-400' : 'text-rose-400'}>
                 {diffAbs >= 0 ? '+' : '-'}${fmtNum(Math.abs(diffAbs), 2)}
               </span>
@@ -2319,7 +2328,7 @@ export const MultipleModelsView: React.FC<{
                 <div className="flex items-baseline justify-between gap-2">
                   <div>
                     <div className="text-[10px] font-bold uppercase text-ink-faint">
-                      Implied Цена
+                      {tx('Implied Цена', 'Implied Price')}
                     </div>
                     <div className="text-2xl font-extrabold text-ink">
                       {isNum(impliedP) ? `$${fmtNum(impliedP, 2)}` : 'n/a'}
@@ -2349,7 +2358,7 @@ export const MultipleModelsView: React.FC<{
 
                 <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-border/60 text-ink-faint">
                   <span>
-                    Конкуренти ({basis === 'median' ? 'Med' : 'Avg'}):{' '}
+                    {tx('Конкуренти', 'Peers')} ({basis === 'median' ? 'Med' : 'Avg'}):{' '}
                     <strong className="text-indigo-400">{fmtStatMult(mc.peerMult)}</strong>
                   </span>
                   <span>
@@ -2370,11 +2379,11 @@ export const MultipleModelsView: React.FC<{
             <div className="text-xs font-extrabold uppercase tracking-wider text-ink flex items-center gap-2 flex-wrap">
               <span>Comparable Company Valuation Multiples</span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                Суми в хил. (K)
+                {tx('Суми в хил. (K)', 'Values in K')}
               </span>
             </div>
             <p className="text-[11px] text-ink-faint mt-0.5">
-              Ред 1 е целевата компания (изключена от статистиката). Въведи тикър + Enter/🔍 или зареди всички от Yahoo.
+              {tx('Ред 1 е целевата компания (изключена от статистиката). Въведи тикър + Enter/🔍 или зареди всички от Yahoo.', 'Row 1 is the target company (excluded from peer stats). Type a ticker + Enter/🔍 or load all from Yahoo.')}
             </p>
           </div>
 
@@ -2387,9 +2396,9 @@ export const MultipleModelsView: React.FC<{
                   ? 'bg-amber-400/20 border-amber-400/60 text-amber-400 shadow-xs'
                   : 'bg-bg hover:bg-indigo-500/10 border-border text-ink-muted hover:text-indigo-400'
               }`}
-              title="Превключи между прегледен изглед ($B / $M) и ръчно редактиране на числата в хиляди (K)"
+              title={tx('Превключи между прегледен изглед ($B / $M) и ръчно редактиране на числата в хиляди (K)', 'Toggle between formatted view ($B / $M) and manual editing in thousands (K)')}
             >
-              <span>{editNumbers ? '✓ Готово (Преглед)' : '✎ Редактирай числата'}</span>
+              <span>{editNumbers ? tx('✓ Готово (Преглед)', '✓ Done (View)') : tx('✎ Редактирай числата', '✎ Edit Numbers')}</span>
             </button>
 
             <button
@@ -2403,7 +2412,7 @@ export const MultipleModelsView: React.FC<{
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" />
               )}
-              <span>⚡ Зареди всички от Yahoo</span>
+              <span>{tx('⚡ Зареди всички от Yahoo', '⚡ Load All from Yahoo')}</span>
             </button>
 
             <button
@@ -2412,7 +2421,7 @@ export const MultipleModelsView: React.FC<{
               className="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-400 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Добави конкурент</span>
+              <span>{tx('Добави конкурент', 'Add Peer')}</span>
             </button>
           </div>
         </div>
@@ -2530,7 +2539,7 @@ export const MultipleModelsView: React.FC<{
                           type="button"
                           disabled={loadingTarget || !state.targetTicker.trim()}
                           onClick={fetchTargetLive}
-                          title="Зареди целевата компания от Yahoo Finance"
+                          title={tx('Зареди целевата компания от Yahoo Finance', 'Load target company from Yahoo Finance')}
                           className="h-5 w-5 rounded bg-gradient-to-r from-indigo-600 to-violet-600 hover:opacity-90 disabled:opacity-40 text-white inline-flex items-center justify-center cursor-pointer shrink-0"
                         >
                           {loadingTarget ? (
@@ -2548,12 +2557,12 @@ export const MultipleModelsView: React.FC<{
                           onChange={(targetCompany) =>
                             onChange({ ...state, targetCompany })
                           }
-                          placeholder="Целева компания"
+                          placeholder={tx('Целева компания', 'Target Company')}
                           className="w-32 py-0.5!"
                         />
                       ) : (
                         <span
-                          title={`${state.targetCompany} (Целева компания)`}
+                          title={`${state.targetCompany} (${tx('Целева компания', 'Target Company')})`}
                           className="font-extrabold text-indigo-400 truncate block"
                         >
                           {state.targetCompany || '—'}
@@ -2683,7 +2692,7 @@ export const MultipleModelsView: React.FC<{
                     </td>
                     <td
                       className="py-1.5 px-0.5 text-center text-indigo-400 font-extrabold"
-                      title="Целева компания (изключена от статистиката)"
+                      title={tx('Целева компания (изключена от статистиката)', 'Target company (excluded from peer stats)')}
                     >
                       ★
                     </td>
@@ -2725,7 +2734,7 @@ export const MultipleModelsView: React.FC<{
                               type="button"
                               disabled={isRowLoading || !p.ticker.trim()}
                               onClick={() => fetchPeerLive(idx)}
-                              title="Зареди конкурента от Yahoo Finance"
+                              title={tx('Зареди конкурента от Yahoo Finance', 'Load peer from Yahoo Finance')}
                               className="h-5 w-5 rounded bg-bg hover:bg-indigo-600 hover:text-white border border-border disabled:opacity-40 text-ink-muted inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
                             >
                               {isRowLoading ? (
@@ -2741,7 +2750,7 @@ export const MultipleModelsView: React.FC<{
                             <YellowTextInput
                               value={p.company}
                               onChange={(company) => updatePeer(idx, { company })}
-                              placeholder="Конкурент"
+                              placeholder={tx('Конкурент', 'Peer')}
                               className="w-32 py-0.5!"
                             />
                           ) : (
@@ -2870,7 +2879,7 @@ export const MultipleModelsView: React.FC<{
                               type="button"
                               onClick={() => removePeer(idx)}
                               className="p-0.5 rounded hover:bg-rose-500/20 text-ink-faint hover:text-rose-400 cursor-pointer"
-                              title="Премахни конкурент"
+                              title={tx('Премахни конкурент', 'Remove peer')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -2920,7 +2929,7 @@ export const MultipleModelsView: React.FC<{
                           <span>{row.label}</span>
                           {row.active && (
                             <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-gradient-to-r from-indigo-600 to-violet-600 text-white">
-                              Избрана база
+                              {tx('Избрана база', 'Selected Basis')}
                             </span>
                           )}
                         </div>
@@ -2946,7 +2955,7 @@ export const MultipleModelsView: React.FC<{
                   {/* ROW 23: TARGET IMPLIED VALUATION SUBHEADER (Exact Excel Row 23) */}
                   <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] uppercase tracking-wider font-extrabold">
                     <td colSpan={leftSpan} className="py-2 px-3">
-                      {state.targetCompany || state.targetTicker || 'Target Company'} — Оценка по конкуренти ({basis === 'median' ? 'Median' : 'Average'})
+                      {state.targetCompany || state.targetTicker || 'Target Company'} — {tx('Оценка по конкуренти', 'Peer Implied Valuation')} ({basis === 'median' ? 'Median' : 'Average'})
                     </td>
                     <td className="py-2 px-2 text-right text-indigo-300 border-l border-slate-700/80 whitespace-nowrap">
                       EV/REV
@@ -2968,7 +2977,7 @@ export const MultipleModelsView: React.FC<{
                         <InfoBadge
                           title="Implied Enterprise Value"
                           textBg={
-                            '„Приблизителна стойност на предприятието“.\n\nТеоретична оценка на общата стойност на компанията (собствен капитал + нетен дълг), изчислена чрез умножаване на секторния мултипъл по Приходите или EBITDA на целевата компания.'
+                            tx('„Приблизителна стойност на предприятието“.\n\nТеоретична оценка на общата стойност на компанията (собствен капитал + нетен дълг), изчислена чрез умножаване на секторния мултипъл по Приходите или EBITDA на целевата компания.', 'Implied Enterprise Value.\n\nTotal theoretical firm value (Equity + Net Debt) calculated by multiplying the peer group multiple by target Revenue or EBITDA.')
                           }
                         />
                       </span>
@@ -3019,7 +3028,7 @@ export const MultipleModelsView: React.FC<{
                         <InfoBadge
                           title="Implied Market Value"
                           textBg={
-                            '„Приблизителна пазарна стойност“ (Equity Value).\n\nИзчислена стойност на собствения капитал на акционерите: Implied EV − Net Debt (или Median P/E × Net Income).'
+                            tx('„Приблизителна пазарна стойност“ (Equity Value).\n\nИзчислена стойност на собствения капитал на акционерите: Implied EV − Net Debt (или Median P/E × Net Income).', 'Implied Market Value (Equity Value).\n\nCalculated shareholder equity value: Implied EV − Net Debt (or Peer P/E × Net Income).')
                           }
                         />
                       </span>
@@ -3070,7 +3079,7 @@ export const MultipleModelsView: React.FC<{
                         <InfoBadge
                           title="Implied Value Per Share"
                           textBg={
-                            '„Приблизителна справедлива стойност на 1 акция“.\n\nИзчислява се като Implied Market Value се раздели на Shares Outstanding.'
+                            tx('„Приблизителна справедлива стойност на 1 акция“.\n\nИзчислява се като Implied Market Value се раздели на Shares Outstanding.', 'Implied Fair Value per Share.\n\nCalculated as Implied Market Value divided by Shares Outstanding.')
                           }
                         />
                       </span>
@@ -3101,16 +3110,16 @@ export const MultipleModelsView: React.FC<{
         {/* ROWS 30-33: EXACT NOTES FROM UPLOADED EXCEL */}
         <div className="bg-bg/60 border-t border-border px-4 py-3 text-[11px] text-ink-faint space-y-1">
           <div className="font-extrabold text-ink-muted uppercase tracking-wider text-[10px]">
-            Бележки:
+            {tx('Бележки:', 'Notes:')}
           </div>
           <div>
-            • Сините полета са входни данни (в хиляди K) — можеш да ги попълваш ръчно или автоматично от Yahoo Finance.
+            {tx('• Сините полета са входни данни (в хиляди K) — можеш да ги попълваш ръчно или автоматично от Yahoo Finance.', '• Blue fields are editable inputs (in thousands K) — enter manually or load automatically from Yahoo Finance.')}
           </div>
           <div>
-            • Статистиката (High…Low) е само по конкурентите; целевата компания (първият ред) е умишлено изключена.
+            {tx('• Статистиката (High…Low) е само по конкурентите; целевата компания (първият ред) е умишлено изключена.', '• Summary statistics (High…Low) cover peers only; the target company (Row 1) is intentionally excluded.')}
           </div>
           <div>
-            • &quot;NM&quot; = не е смислено (отрицателна или нулева база); &quot;n/a&quot; = недостатъчно данни. И двете се игнорират в статистиката.
+            {tx('• "NM" = не е смислено (отрицателна или нулева база); "n/a" = недостатъчно данни. И двете се игнорират в статистиката.', '• "NM" = Not Meaningful (negative or zero base); "n/a" = insufficient data. Both are excluded from statistics.')}
           </div>
         </div>
       </div>
@@ -3126,19 +3135,20 @@ export const RandomMultipleView: React.FC<{
   onChange: (next: PeSheetState) => void;
   onReset: () => void;
 }> = ({ state, onChange, onReset }) => {
+  const { tx } = useLanguage();
   const res = computePeSheet(state, true);
 
   return (
     <div className="space-y-5">
       <SheetTopBanner
-        modelTitle="Random Multiple — Универсален Модел с Избран Множител (P/S, P/FCF, EV/Sales)"
-        modelSubtitle="Проекция на базова метрика (Revenue / FCF) и обратно дисконтиране от избран мултипъл на 10-тата година"
+        modelTitle={tx('Random Multiple — Универсален Модел с Избран Множител (P/S, P/FCF, EV/Sales)', 'Random Multiple — Custom Exit Multiple Model (P/S, P/FCF, EV/Sales)')}
+        modelSubtitle={tx('Проекция на базова метрика (Revenue / FCF) и обратно дисконтиране от избран мултипъл на 10-тата година', '10-year projection of any base metric (Revenue / FCF) discounted back from Year-10 multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Market Cap / Цена (E1)"
+        priceLabel={tx('Market Cap / Цена (E1)', 'Market Cap / Price (E1)')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="Базова метрика (B2)"
+        extraLeftLabel={tx('Базова метрика (B2)', 'Base Metric (B2)')}
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         dataDate={state.dataDate}
@@ -3147,11 +3157,11 @@ export const RandomMultipleView: React.FC<{
       />
 
       <HeroValuationCard
-        title="Справедлива Стойност по Избран Множител (Random Multiple)"
-        subtitle="Обратно дисконтирана от Година 10 с Margin of Safety"
+        title={tx('Справедлива Стойност по Избран Множител (Random Multiple)', 'Fair Value by Custom Multiple (Random Multiple)')}
+        subtitle={tx('Обратно дисконтирана от Година 10 с Margin of Safety', 'Discounted back from Year 10 with Margin of Safety')}
         table={res.summaryTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel="Текущ Market Cap (E1)"
+        marketBenchmarkLabel={tx('Текущ Market Cap (E1)', 'Current Market Cap (E1)')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
@@ -3162,7 +3172,7 @@ export const RandomMultipleView: React.FC<{
       <ScenarioBlocks
         sheetId="randomMultiple"
         mode="backwardsMultiple"
-        terminalLabel="Price to FCF / Избран Множител"
+        terminalLabel={tx('Price to FCF / Избран Множител', 'Price to FCF / Custom Multiple')}
         terminalIsPercent={false}
         editableBasePerScenario={false}
         scenariosInput={state.scenarios}
@@ -3208,6 +3218,7 @@ export const StockValuationView: React.FC<{
   onReset: () => void;
   onNavigateTab?: (tabId: any) => void;
 }> = ({ state, linkedModels, onChange, onReset, onNavigateTab }) => {
+  const { tx } = useLanguage();
   const res = computeStockValuation(state, linkedModels);
   const isBuy = res.buySell === 'BUY';
   const curPrice = v(state.currentPrice);
@@ -3246,7 +3257,7 @@ export const StockValuationView: React.FC<{
       key: 'dcf',
       label: 'DCF 10 Years',
       shortLabel: 'DCF 10Y',
-      subtitle: 'Дисконтирани свободни парични потоци (10 г.)',
+      subtitle: tx('Дисконтирани свободни парични потоци (10 г.)', 'Discounted Free Cash Flow (10Y)'),
       tabId: 'dcf10',
       color: '#6366f1',
       value: res.modelValues.dcf,
@@ -3257,7 +3268,7 @@ export const StockValuationView: React.FC<{
       key: 'fcfMultiple',
       label: 'FCF Multiple',
       shortLabel: 'FCF Mult',
-      subtitle: 'Множител на свободния паричен поток (P/FCF)',
+      subtitle: tx('Множител на свободния паричен поток (P/FCF)', 'Free Cash Flow Exit Multiple (P/FCF)'),
       tabId: 'fcfMultiple',
       color: '#10b981',
       value: res.modelValues.fcfMultiple,
@@ -3268,7 +3279,7 @@ export const StockValuationView: React.FC<{
       key: 'evEbitda',
       label: 'EV / EBITDA',
       shortLabel: 'EV/EBITDA',
-      subtitle: 'Оценка чрез Enterprise Value към EBITDA',
+      subtitle: tx('Оценка чрез Enterprise Value към EBITDA', 'Enterprise Value to EBITDA Valuation'),
       tabId: 'evEbitda',
       color: '#0ea5e9',
       value: res.modelValues.evEbitda,
@@ -3279,7 +3290,7 @@ export const StockValuationView: React.FC<{
       key: 'pe',
       label: 'P/E Model',
       shortLabel: 'P/E',
-      subtitle: 'Проекция на EPS и терминален P/E множител',
+      subtitle: tx('Проекция на EPS и терминален P/E множител', 'EPS Projection & Terminal P/E Multiple'),
       tabId: 'pe',
       color: '#8b5cf6',
       value: res.modelValues.pe,
@@ -3290,7 +3301,7 @@ export const StockValuationView: React.FC<{
       key: 'dividend',
       label: 'Dividends Model',
       shortLabel: 'Dividends',
-      subtitle: 'Дисконтирани дивиденти и дивидент мултипъл',
+      subtitle: tx('Дисконтирани дивиденти и дивидент мултипъл', 'Discounted Dividends & Dividend Multiple'),
       tabId: 'dividends',
       color: '#06b6d4',
       value: res.modelValues.dividend,
@@ -3301,7 +3312,7 @@ export const StockValuationView: React.FC<{
       key: 'peterLynch',
       label: 'Peter Lynch',
       shortLabel: 'Lynch',
-      subtitle: 'Формула на Питър Линч (Growth × EPS × PEG)',
+      subtitle: tx('Формула на Питър Линч (Growth × EPS × PEG)', 'Peter Lynch Formula (Growth × EPS × PEG)'),
       tabId: 'peterLynch',
       color: '#ec4899',
       value: res.modelValues.peterLynch,
@@ -3312,7 +3323,7 @@ export const StockValuationView: React.FC<{
       key: 'multiple',
       label: 'Peers P/E (Multiples)',
       shortLabel: 'Peers P/E',
-      subtitle: 'Сравнителна оценка спрямо конкурентите',
+      subtitle: tx('Сравнителна оценка спрямо конкурентите', 'Relative Valuation vs. Peer Group'),
       tabId: 'multipleModels',
       color: '#f59e0b',
       value: res.modelValues.multiple,
@@ -3507,7 +3518,7 @@ export const StockValuationView: React.FC<{
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm sm:text-base font-extrabold text-ink tracking-tight">
-                  Stock Valuation — Модели и Тегла
+                  {tx('Stock Valuation — Модели и Тегла', 'Stock Valuation — Models & Weights')}
                 </h2>
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                   {state.ticker || '—'}
@@ -3515,7 +3526,7 @@ export const StockValuationView: React.FC<{
                 </span>
               </div>
               <p className="text-xs text-ink-faint mt-0.5">
-                Интерактивно претегляне на справедливата стойност от всички активни модели
+                {tx('Интерактивно претегляне на справедливата стойност от всички активни модели', 'Interactive probability-weighted Fair Value across all active models')}
               </p>
             </div>
           </div>
@@ -3532,7 +3543,7 @@ export const StockValuationView: React.FC<{
                     : 'text-ink-muted hover:text-indigo-400'
                 }`}
               >
-                🔗 Автоматично
+                {tx('🔗 Автоматично', '🔗 Auto-Linked')}
               </button>
               <button
                 type="button"
@@ -3543,7 +3554,7 @@ export const StockValuationView: React.FC<{
                     : 'text-ink-muted hover:text-indigo-400'
                 }`}
               >
-                ✍️ Ръчно
+                {tx('✍️ Ръчно', '✍️ Manual')}
               </button>
             </div>
 
@@ -3553,7 +3564,7 @@ export const StockValuationView: React.FC<{
               className="px-3 py-1.5 rounded-xl bg-bg hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-              <span>Нулирай</span>
+              <span>{tx('Нулирай', 'Reset')}</span>
             </button>
           </div>
         </div>
@@ -3569,7 +3580,7 @@ export const StockValuationView: React.FC<{
                 <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-400" />
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 truncate">
-                    Справедлива цена
+                    {tx('Справедлива цена', 'Fair Value')}
                   </span>
                   <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                 </div>
@@ -3577,7 +3588,7 @@ export const StockValuationView: React.FC<{
                   ${fmtNum(fv, 2)}
                 </div>
                 <div className="text-xs font-medium text-ink-faint truncate">
-                  Претеглена ({activeModels.length} активни модела)
+                  {tx('Претеглена', 'Weighted')} ({activeModels.length} {tx('активни модела', 'active models')})
                 </div>
               </div>
 
@@ -3586,7 +3597,7 @@ export const StockValuationView: React.FC<{
                 <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-indigo-500 to-sky-400" />
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink dark:text-white truncate">
-                    Пазарна цена
+                    {tx('Пазарна цена', 'Market Price')}
                   </span>
                   <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
                 </div>
@@ -3595,7 +3606,7 @@ export const StockValuationView: React.FC<{
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-bold text-ink dark:text-white shrink-0">
-                    Цена:
+                    {tx('Цена:', 'Price:')}
                   </span>
                   <YellowNumberInput
                     value={state.currentPrice}
@@ -3625,7 +3636,7 @@ export const StockValuationView: React.FC<{
                       isBuy ? 'text-emerald-400' : 'text-rose-400'
                     }`}
                   >
-                    {isBuy ? 'Подценена' : 'Надценена'}
+                    {isBuy ? tx('Подценена', 'Undervalued') : tx('Надценена', 'Overvalued')}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-md font-extrabold text-[10px] tracking-widest border shrink-0 ${
@@ -3652,7 +3663,7 @@ export const StockValuationView: React.FC<{
                   </span>
                 </div>
                 <div className="text-xs font-bold text-ink-muted truncate">
-                  Разлика:{' '}
+                  {tx('Разлика:', 'Difference:')}{' '}
                   <span className={isBuy ? 'text-emerald-400' : 'text-rose-400'}>
                     {diffAbs >= 0 ? '+' : '-'}${fmtNum(Math.abs(diffAbs), 2)}
                   </span>
@@ -3664,17 +3675,17 @@ export const StockValuationView: React.FC<{
             <div className="bg-bg/80 border border-border/80 rounded-xl p-3.5 space-y-2.5 tabular-nums">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <span className="font-bold text-ink-faint">
-                  Диапазон на моделите спрямо пазарната цена
+                  {tx('Диапазон на моделите спрямо пазарната цена', 'Model Range vs. Current Market Price')}
                 </span>
                 <div className="flex items-center gap-3 text-ink-faint">
                   <span>
-                    Мин: <strong className="text-ink-muted">${fmtNum(minModelPrice, 2)}</strong>
+                    {tx('Мин:', 'Min:')} <strong className="text-ink-muted">${fmtNum(minModelPrice, 2)}</strong>
                   </span>
                   <span>
-                    Медиана: <strong className="text-indigo-400">${fmtNum(medianModelPrice, 2)}</strong>
+                    {tx('Медиана:', 'Median:')} <strong className="text-indigo-400">${fmtNum(medianModelPrice, 2)}</strong>
                   </span>
                   <span>
-                    Макс: <strong className="text-ink-muted">${fmtNum(maxModelPrice, 2)}</strong>
+                    {tx('Макс:', 'Max:')} <strong className="text-ink-muted">${fmtNum(maxModelPrice, 2)}</strong>
                   </span>
                 </div>
               </div>
@@ -3692,14 +3703,14 @@ export const StockValuationView: React.FC<{
                   <div
                     className="absolute top-0 bottom-0 w-1 bg-emerald-400 shadow-[0_0_8px_#34d399] z-10"
                     style={{ left: `${pctOfScale(fv)}%` }}
-                    title={`Комбинирана Fair Value: $${fmtNum(fv, 2)}`}
+                    title={`${tx('Комбинирана Fair Value:', 'Composite Fair Value:')} $${fmtNum(fv, 2)}`}
                   />
                 )}
                 {curPrice > 0 && (
                   <div
                     className="absolute top-0 bottom-0 w-1 bg-rose-500 shadow-[0_0_8px_#f43f5e] z-20"
                     style={{ left: `${pctOfScale(curPrice)}%` }}
-                    title={`Пазарна цена: $${fmtNum(curPrice, 2)}`}
+                    title={`${tx('Пазарна цена:', 'Market Price:')} $${fmtNum(curPrice, 2)}`}
                   />
                 )}
               </div>
@@ -3713,12 +3724,12 @@ export const StockValuationView: React.FC<{
                   {curPrice > 0 && (
                     <span className="inline-flex items-center gap-1.5 text-rose-400 font-bold">
                       <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
-                      Пазар: ${fmtNum(curPrice, 2)}
+                      {tx('Пазар:', 'Market:')} ${fmtNum(curPrice, 2)}
                     </span>
                   )}
                 </div>
                 <span className="text-ink-faint">
-                  Тегло: <strong className={isWeightExact ? 'text-emerald-400' : 'text-rose-400'}>{fmtPct(res.totalWeight, 0)}</strong>
+                  {tx('Тегло:', 'Weight:')} <strong className={isWeightExact ? 'text-emerald-400' : 'text-rose-400'}>{fmtPct(res.totalWeight, 0)}</strong>
                 </span>
               </div>
             </div>
@@ -3729,7 +3740,7 @@ export const StockValuationView: React.FC<{
             <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Разпределение на теглата</span>
+                <span>{tx('Разпределение на теглата', 'Weight Allocation')}</span>
               </span>
               {!isWeightExact ? (
                 <button
@@ -3738,11 +3749,11 @@ export const StockValuationView: React.FC<{
                   className="px-2.5 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-extrabold cursor-pointer shadow-xs flex items-center gap-1 transition-colors"
                 >
                   <Sparkles className="w-3 h-3" />
-                  <span>До 100%</span>
+                  <span>{tx('До 100%', 'Normalize 100%')}</span>
                 </button>
               ) : (
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
-                  ✓ 100% Балансирано
+                  {tx('✓ 100% Балансирано', '✓ 100% Balanced')}
                 </span>
               )}
             </div>
@@ -3785,7 +3796,7 @@ export const StockValuationView: React.FC<{
                     {fmtPct(res.totalWeight, 0)}
                   </span>
                   <span className="text-[9px] font-bold uppercase tracking-wider text-ink-faint mt-1">
-                    Общо
+                    {tx('Общо', 'Total')}
                   </span>
                 </div>
               </div>
@@ -3793,7 +3804,7 @@ export const StockValuationView: React.FC<{
               <div className="flex-1 min-w-0 space-y-1.5 text-[11px] tabular-nums">
                 {activeModels.length === 0 ? (
                   <p className="text-ink-faint italic">
-                    Включи поне един модел от списъка отдолу или избери готов пресет.
+                    {tx('Включи поне един модел от списъка отдолу или избери готов пресет.', 'Enable at least one model below or pick a preset.')}
                   </p>
                 ) : (
                   activeModels.map((m) => (
@@ -3820,15 +3831,15 @@ export const StockValuationView: React.FC<{
             {/* Quick Presets Row */}
             <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint mr-0.5">
-                Пресети:
+                {tx('Пресети:', 'Presets:')}
               </span>
               {(
                 [
-                  { id: 'aed', label: 'АЕД (30/30/20/20)' },
-                  { id: 'equal', label: 'Равни' },
+                  { id: 'aed', label: tx('АЕД (30/30/20/20)', 'Core (30/30/20/20)') },
+                  { id: 'equal', label: tx('Равни', 'Equal') },
                   { id: 'cashflow', label: 'Cash Flow' },
                   { id: 'growth', label: 'Growth' },
-                  { id: 'dividend', label: 'Дивидентна' },
+                  { id: 'dividend', label: tx('Дивидентна', 'Dividend') },
                 ] as const
               ).map((p) => {
                 const isSelected = activePreset === p.id;
@@ -3858,14 +3869,14 @@ export const StockValuationView: React.FC<{
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
             <span className="text-xs font-extrabold uppercase tracking-wider text-ink">
-              Конфигурация на 7-те Модела за Оценка
+              {tx('Конфигурация на 7-те Модела за Оценка', '7 Valuation Models Configuration')}
             </span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 tabular-nums">
-              {activeModels.length} / {modelRows.length} активни
+              {activeModels.length} / {modelRows.length} {tx('активни', 'active')}
             </span>
           </div>
           <span className="text-[11px] text-ink-faint">
-            Кликни името на модел, за да го отвориш директно ↗
+            {tx('Кликни името на модел, за да го отвориш директно ↗', 'Click any model name to jump directly to it ↗')}
           </span>
         </div>
 
@@ -3873,16 +3884,16 @@ export const StockValuationView: React.FC<{
           <table className="w-full text-xs border-collapse tabular-nums">
             <thead>
               <tr className="bg-bg/50 text-ink-faint border-b border-border text-[10px] uppercase tracking-wider">
-                <th className="py-2.5 pl-4 pr-2 text-left font-extrabold w-14">Статус</th>
-                <th className="py-2.5 px-2 text-left font-extrabold">Модел</th>
-                <th className="py-2.5 px-2 text-right font-extrabold">Справедлива цена</th>
+                <th className="py-2.5 pl-4 pr-2 text-left font-extrabold w-14">{tx('Статус', 'Status')}</th>
+                <th className="py-2.5 px-2 text-left font-extrabold">{tx('Модел', 'Model')}</th>
+                <th className="py-2.5 px-2 text-right font-extrabold">{tx('Справедлива цена', 'Fair Value')}</th>
                 <th className="py-2.5 px-3 text-left font-extrabold hidden xl:table-cell w-44">
-                  Спрямо пазара
+                  {tx('Спрямо пазара', 'vs. Market')}
                 </th>
                 <th className="py-2.5 px-2 text-center font-extrabold min-w-[215px]">
-                  Тегло (%)
+                  {tx('Тегло (%)', 'Weight (%)')}
                 </th>
-                <th className="py-2.5 pl-2 pr-4 text-right font-extrabold">Принос ($)</th>
+                <th className="py-2.5 pl-2 pr-4 text-right font-extrabold">{tx('Принос ($)', 'Contribution ($)')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -3910,7 +3921,7 @@ export const StockValuationView: React.FC<{
                         role="switch"
                         aria-checked={isActive}
                         onClick={() => toggleModel(m.key)}
-                        title={isActive ? 'Изключи модела (0%)' : 'Включи модела (15%)'}
+                        title={isActive ? tx('Изключи модела (0%)', 'Disable model (0%)') : tx('Включи модела (15%)', 'Enable model (15%)')}
                         className={`relative inline-flex h-5 w-9 items-center rounded-full transition-all cursor-pointer ${
                           isActive
                             ? 'bg-gradient-to-r from-indigo-600 to-violet-600 shadow-sm shadow-indigo-600/35'
@@ -3941,7 +3952,7 @@ export const StockValuationView: React.FC<{
                                 type="button"
                                 onClick={() => onNavigateTab(m.tabId)}
                                 className="font-extrabold text-ink hover:text-indigo-400 cursor-pointer text-left transition-colors"
-                                title={`Отвори ${m.label}`}
+                                title={`${tx('Отвори', 'Open')} ${m.label}`}
                               >
                                 {m.label} ↗
                               </button>
@@ -4017,7 +4028,7 @@ export const StockValuationView: React.FC<{
                           <div
                             className="absolute top-0 bottom-0 w-0.5 bg-rose-500 z-10"
                             style={{ left: `${mpPct}%` }}
-                            title={`Пазарна цена: $${fmtNum(curPrice, 2)}`}
+                            title={`${tx('Пазарна цена:', 'Market Price:')} $${fmtNum(curPrice, 2)}`}
                           />
                         )}
                       </div>
@@ -4061,7 +4072,7 @@ export const StockValuationView: React.FC<{
             <tfoot>
               <tr className="bg-bg/80 border-t border-border font-extrabold">
                 <td colSpan={3} className="py-3 pl-4 pr-2 text-ink uppercase text-[11px] tracking-wider">
-                  Комбинирана Справедлива Цена ({activeModels.length} модела)
+                  {tx('Комбинирана Справедлива Цена', 'Composite Fair Value')} ({activeModels.length} {tx('модела', 'models')})
                 </td>
                 <td className="hidden xl:table-cell" />
                 <td className="py-3 px-2 text-right">
@@ -4072,7 +4083,7 @@ export const StockValuationView: React.FC<{
                         : 'bg-rose-500/15 border-rose-500/40 text-rose-400'
                     }`}
                   >
-                    Общо тегло: {fmtPct(res.totalWeight, 0)}
+                    {tx('Общо тегло:', 'Total Weight:')} {fmtPct(res.totalWeight, 0)}
                   </span>
                 </td>
                 <td className="py-3 pl-2 pr-4 text-right text-base text-emerald-400">

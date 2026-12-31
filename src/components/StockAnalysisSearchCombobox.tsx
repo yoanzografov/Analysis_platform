@@ -25,7 +25,7 @@ export default function StockAnalysisSearchCombobox({
   onQueryChange,
   hideGlobalStocks = false
 }: Props) {
-  const { tx } = useLanguage();
+  const { locale, tx } = useLanguage();
   const resolvedPlaceholder = placeholder ?? tx(
     'Търсене по тикер или име (напр. NVDA, AAPL, SAP)...',
     'Search by ticker or company (e.g. NVDA, AAPL, SAP)...'
@@ -153,7 +153,7 @@ export default function StockAnalysisSearchCombobox({
       low52: null,
       high52: null,
       sector: item.sector,
-      date: new Date().toLocaleDateString('bg-BG'),
+      date: new Date().toLocaleDateString(locale),
       priceOfCalc: null,
       dailyChangePct: 0
     };
@@ -180,7 +180,7 @@ export default function StockAnalysisSearchCombobox({
       low52: null,
       high52: null,
       sector: item.quoteType === 'ETF' ? 'ETF' : undefined,
-      date: new Date().toLocaleDateString('bg-BG'),
+      date: new Date().toLocaleDateString(locale),
       priceOfCalc: null,
       dailyChangePct: 0
     };
@@ -215,7 +215,7 @@ export default function StockAnalysisSearchCombobox({
       signal: 'Hold',
       low52: null,
       high52: null,
-      date: new Date().toLocaleDateString('bg-BG'),
+      date: new Date().toLocaleDateString(locale),
       priceOfCalc: null,
       dailyChangePct: 0
     };

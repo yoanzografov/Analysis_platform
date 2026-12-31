@@ -59,6 +59,7 @@ import { fmtNum, fmtPct } from './utils/format';
 import { DEFAULT_SYK_PRICE_HISTORY } from './engine/priceHistoryData';
 import StockChecklistModal from '../StockChecklistModal';
 import type { Stock } from '../../types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export type SheetTabId =
   | 'checklist'
@@ -91,96 +92,120 @@ export interface FairValueSuiteProps {
 const TABS: {
   id: SheetTabId;
   title: string;
+  titleEn: string;
   shortTitle: string;
   subtitle: string;
+  subtitleEn: string;
   iconColor: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
   {
     id: 'overview',
     title: 'Overview & 10Y Price',
+    titleEn: 'Overview & 10Y Price',
     shortTitle: 'Overview',
     subtitle: 'Пазарен профил и 10-годишна графика на цената',
+    subtitleEn: 'Market profile & 10-year price chart',
     iconColor: 'text-emerald-400',
     icon: Activity,
   },
   {
     id: 'checklist',
     title: 'Check List',
+    titleEn: 'Check List',
     shortTitle: 'Check List',
     subtitle: 'Качествен и фундаментален чеклист преди оценка',
+    subtitleEn: 'Qualitative & fundamental pre-valuation checklist',
     iconColor: 'text-cyan-400',
     icon: CheckSquare,
   },
   {
     id: 'dcf10',
     title: 'DCF 10 Years',
+    titleEn: 'DCF 10 Years',
     shortTitle: 'DCF 10Y',
     subtitle: 'Дисконтирани свободни парични потоци (10 г.)',
+    subtitleEn: '10-year discounted free cash flow model',
     iconColor: 'text-indigo-400',
     icon: Calculator,
   },
   {
     id: 'fcfMultiple',
     title: 'FCF Multiple',
+    titleEn: 'FCF Multiple',
     shortTitle: 'FCF Multiple',
     subtitle: 'Оценка чрез множител на свободния паричен поток',
+    subtitleEn: 'Valuation via Free Cash Flow exit multiple',
     iconColor: 'text-emerald-400',
     icon: DollarSign,
   },
   {
     id: 'evEbitda',
     title: 'EV / EBITDA',
+    titleEn: 'EV / EBITDA',
     shortTitle: 'EV/EBITDA',
     subtitle: 'Оценка чрез множител EV към EBITDA',
+    subtitleEn: 'Valuation via EV to EBITDA multiple',
     iconColor: 'text-sky-400',
     icon: BarChart3,
   },
   {
     id: 'pe',
     title: 'P/E Multiple',
+    titleEn: 'P/E Multiple',
     shortTitle: 'P/E Model',
     subtitle: 'Оценка чрез EPS и терминален P/E множител',
+    subtitleEn: 'Valuation via EPS & terminal P/E multiple',
     iconColor: 'text-indigo-400',
     icon: TrendingUp,
   },
   {
     id: 'dividends',
     title: 'Dividends Model',
+    titleEn: 'Dividends Model',
     shortTitle: 'Dividends Model',
     subtitle: 'Дисконтирани дивиденти и дивидент мултипъл',
+    subtitleEn: 'Discounted dividends & dividend exit multiple',
     iconColor: 'text-cyan-400',
     icon: Sparkles,
   },
   {
     id: 'peterLynch',
     title: 'Peter Lynch',
+    titleEn: 'Peter Lynch',
     shortTitle: 'Peter Lynch',
     subtitle: 'Формула на Питър Линч (Growth × EPS × PEG)',
+    subtitleEn: 'Peter Lynch formula (Growth × EPS × PEG)',
     iconColor: 'text-purple-400',
     icon: Award,
   },
   {
     id: 'multipleModels',
     title: 'Peers Comps (EV/Rev • EV/EBITDA • P/E)',
+    titleEn: 'Peers Comps (EV/Rev • EV/EBITDA • P/E)',
     shortTitle: 'Peers Comps',
     subtitle: 'Wall Street сравнителна оценка по EV/Revenue, EV/EBITDA и P/E',
+    subtitleEn: 'Wall Street comparable company multiples (EV/Revenue, EV/EBITDA, P/E)',
     iconColor: 'text-amber-400',
     icon: Layers,
   },
   {
     id: 'randomMultiple',
     title: 'Random Multiple',
+    titleEn: 'Random Multiple',
     shortTitle: 'Random Multiple',
     subtitle: 'Универсален модел с избран мултипъл (P/S, P/FCF)',
+    subtitleEn: 'Universal custom multiple model (P/S, P/FCF)',
     iconColor: 'text-amber-400',
     icon: Sliders,
   },
   {
     id: 'stockValuation',
     title: 'Stock Valuation (Табло)',
+    titleEn: 'Stock Valuation (Dashboard)',
     shortTitle: 'Stock Valuation',
     subtitle: 'Комбинирана оценка + 47 фундаментални показателя',
+    subtitleEn: 'Composite Fair Value + weighted model dashboard',
     iconColor: 'text-indigo-400',
     icon: PieChart,
   },
@@ -198,6 +223,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   onSaveChecklistToTable,
   onClose,
 }) => {
+  const { tx, lang } = useLanguage();
   const [activeTab, setActiveTab] = useState<SheetTabId>(initialTab);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [showQuickSync, setShowQuickSync] = useState<boolean>(false);
@@ -601,7 +627,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
       const data = await fetchLiveTickerData(sym);
       handleApplyLiveTicker(data);
     } catch (err: any) {
-      setSyncToast(`⚠️ ${err?.message || `Не успях да заредя ${sym}`}`);
+      setSyncToast(`⚠️ ${err?.message || tx(`Не успях да заредя ${sym}`, `Failed to load ${sym}`)}`);
       setTimeout(() => setSyncToast(null), 4500);
     } finally {
       setQuickLoading(false);
@@ -725,7 +751,10 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
 
     setShowQuickSync(false);
     setSyncToast(
-      `✓ Данните за ${quickTicker} (${quickName}) бяха синхронизирани във всички 10 модела!`
+      tx(
+        `✓ Данните за ${quickTicker} (${quickName}) бяха синхронизирани във всички 10 модела!`,
+        `✓ Data for ${quickTicker} (${quickName}) synced across all 10 models!`
+      )
     );
     setTimeout(() => setSyncToast(null), 4000);
   };
@@ -805,7 +834,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     setQuickCash(0);
     setQuickDebt(0);
     setQuickShareChange(0);
-    setSyncToast('✓ Всички 10 калкулатора бяха нулирани.');
+    setSyncToast(tx('✓ Всички 10 калкулатора бяха нулирани.', '✓ All 10 calculators have been reset.'));
     setTimeout(() => setSyncToast(null), 3500);
   };
 
@@ -900,18 +929,31 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     const px = state.stockValuation.currentPrice ?? state.overview.currentPrice ?? 0;
                     if (sym && typeof fv === 'number' && Number.isFinite(fv) && fv > 0) {
                       onSaveFairValue(sym, Number(fv.toFixed(2)), Number((px || 0).toFixed(2)));
-                      setSyncToast(`✓ Fair Value ($${fmtNum(fv, 2)}) за ${sym} е запазено в Interactive Table!`);
+                      setSyncToast(
+                        tx(
+                          `✓ Fair Value ($${fmtNum(fv, 2)}) за ${sym} е запазено в Interactive Table!`,
+                          `✓ Fair Value ($${fmtNum(fv, 2)}) for ${sym} saved to Interactive Table!`
+                        )
+                      );
                       setTimeout(() => setSyncToast(null), 3500);
                     } else {
-                      setSyncToast('⚠️ Заредете компания и валидна Fair Value стойност преди запис.');
+                      setSyncToast(
+                        tx(
+                          '⚠️ Заредете компания и валидна Fair Value стойност преди запис.',
+                          '⚠️ Load a company and a valid Fair Value before saving.'
+                        )
+                      );
                       setTimeout(() => setSyncToast(null), 3500);
                     }
                   }}
                   className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
-                  title="Запази изчислената Fair Value директно в Interactive Table"
+                  title={tx(
+                    'Запази изчислената Fair Value директно в Interactive Table',
+                    'Save the calculated Fair Value directly to Interactive Table'
+                  )}
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>Запази в таблицата</span>
+                  <span>{tx('Запази в таблицата', 'Save to Table')}</span>
                 </button>
               ) : onSaveChecklistToTable ? (
                 <button
@@ -919,7 +961,12 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   onClick={() => {
                     const sym = (state.overview.symbol || selectedTicker || '').trim().toUpperCase();
                     if (!sym) {
-                      setSyncToast('⚠️ Моля, първо въведете тикер на компания.');
+                      setSyncToast(
+                        tx(
+                          '⚠️ Моля, първо въведете тикер на компания.',
+                          '⚠️ Please enter a company ticker first.'
+                        )
+                      );
                       setTimeout(() => setSyncToast(null), 3500);
                       return;
                     }
@@ -960,15 +1007,21 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       dividendYield: Number.isFinite(divYieldNum) ? divYieldNum : 0,
                     });
                     setSyncToast(
-                      `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} е добавена в Interactive Table!`
+                      tx(
+                        `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} е добавена в Interactive Table!`,
+                        `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} added to Interactive Table!`
+                      )
                     );
                     setTimeout(() => setSyncToast(null), 3500);
                   }}
                   className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
-                  title="Добави текущата компания и изчислената Fair Value в Interactive Table"
+                  title={tx(
+                    'Добави текущата компания и изчислената Fair Value в Interactive Table',
+                    'Add the current company and calculated Fair Value to Interactive Table'
+                  )}
                 >
                   <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>Добави към Таблицата</span>
+                  <span>{tx('Добави към Таблицата', 'Add to Table')}</span>
                 </button>
               ) : null}
 
@@ -981,10 +1034,13 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
                     : 'bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 border-indigo-500/30'
                 }`}
-                title="Въведи нова компания и синхронизирай основните ѝ данни във всички 10 модела едновременно"
+                title={tx(
+                  'Въведи нова компания и синхронизирай основните ѝ данни във всички 10 модела едновременно',
+                  'Enter a new company and sync its key data across all 10 models at once'
+                )}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Нова компания</span>
+                <span>{tx('Нова компания', 'New Company')}</span>
               </button>
 
               {/* Global Clear All Button */}
@@ -995,7 +1051,10 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   if (
                     !sym ||
                     window.confirm(
-                      `Сигурни ли сте, че искате да изчистите данните за ${sym} (Check List + всички 10 калкулатора)?`
+                      tx(
+                        `Сигурни ли сте, че искате да изчистите данните за ${sym} (Check List + всички 10 калкулатора)?`,
+                        `Are you sure you want to clear all data for ${sym} (Check List + all 10 calculators)?`
+                      )
                     )
                   ) {
                     resetAllCalculators();
@@ -1003,10 +1062,10 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   }
                 }}
                 className="h-9 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
-                title="Изчисти Check List и всички 10 калкулатора"
+                title={tx('Изчисти Check List и всички 10 калкулатора', 'Clear Check List and all 10 calculators')}
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                <span>Изчисти</span>
+                <span>{tx('Изчисти', 'Clear')}</span>
               </button>
 
               {/* Theme Toggle (standalone only — embedded inherits main platform theme) */}
@@ -1016,7 +1075,11 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   onClick={() => setIsDark((prev) => !prev)}
                   className="h-9 w-9 rounded-xl bg-card border border-border hover:bg-card-hover hover:border-indigo-500/30 text-ink-muted hover:text-ink transition-all duration-150 inline-flex items-center justify-center cursor-pointer shadow-xs shrink-0"
                   aria-label="Toggle theme"
-                  title={isDark ? 'Превключи към светла тема' : 'Превключи към тъмна тема'}
+                  title={
+                    isDark
+                      ? tx('Превключи към светла тема', 'Switch to light theme')
+                      : tx('Превключи към тъмна тема', 'Switch to dark theme')
+                  }
                 >
                   {isDark ? (
                     <Sun className="w-4 h-4 text-amber-400" />
@@ -1030,7 +1093,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 type="button"
                 onClick={toggleFullscreen}
                 className="h-9 px-3 rounded-xl bg-card hover:bg-card-hover border border-border text-xs font-bold text-ink-muted hover:text-ink flex items-center gap-1.5 cursor-pointer shadow-xs"
-                title="Цял екран"
+                title={tx('Цял екран', 'Fullscreen')}
               >
                 {isFullscreen ? (
                   <Minimize2 className="w-3.5 h-3.5" />
@@ -1038,7 +1101,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   <Maximize2 className="w-3.5 h-3.5" />
                 )}
                 <span className="hidden sm:inline">
-                  {isFullscreen ? 'Изход' : 'Цял екран'}
+                  {isFullscreen ? tx('Изход', 'Exit') : tx('Цял екран', 'Fullscreen')}
                 </span>
               </button>
 
@@ -1061,7 +1124,10 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-indigo-400" />
                   <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-ink">
-                    Бърза Синхронизация на Компания във Всички 10 Модела
+                    {tx(
+                      'Бърза Синхронизация на Компания във Всички 10 Модела',
+                      'Quick Company Sync Across All 10 Models'
+                    )}
                   </h3>
                 </div>
                 <button
@@ -1069,12 +1135,14 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   onClick={() => setShowQuickSync(false)}
                   className="text-ink-faint hover:text-ink text-xs font-bold cursor-pointer"
                 >
-                  ✕ Затвори
+                  {tx('✕ Затвори', '✕ Close')}
                 </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
                 <div>
-                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">Тикър (Symbol)</span>
+                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">
+                    {tx('Тикър (Symbol)', 'Ticker (Symbol)')}
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <YellowTextInput
                       value={quickTicker}
@@ -1085,7 +1153,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       type="button"
                       disabled={quickLoading || !quickTicker.trim()}
                       onClick={handleQuickFetchTicker}
-                      title="Зареди автоматично от Yahoo Finance"
+                      title={tx('Зареди автоматично от Yahoo Finance', 'Auto-load from Yahoo Finance')}
                       className="h-[30px] px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-bold flex items-center justify-center cursor-pointer shrink-0"
                     >
                       {quickLoading ? (
@@ -1097,7 +1165,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   </div>
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">Име на компания</span>
+                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">
+                    {tx('Име на компания', 'Company Name')}
+                  </span>
                   <YellowTextInput
                     value={quickName}
                     onChange={setQuickName}
@@ -1105,7 +1175,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">Текуща цена ($)</span>
+                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">
+                    {tx('Текуща цена ($)', 'Current Price ($)')}
+                  </span>
                   <YellowNumberInput
                     value={quickPrice}
                     onChange={setQuickPrice}
@@ -1114,7 +1186,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">Акции (Shares в хил. K)</span>
+                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">
+                    {tx('Акции (Shares в хил. K)', 'Shares (in thousands K)')}
+                  </span>
                   <YellowNumberInput
                     value={quickShares}
                     onChange={setQuickShares}
@@ -1131,7 +1205,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">Дивидент / акция ($)</span>
+                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">
+                    {tx('Дивидент / акция ($)', 'Dividend / Share ($)')}
+                  </span>
                   <YellowNumberInput
                     value={quickDividend}
                     onChange={setQuickDividend}
@@ -1140,7 +1216,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">Free Cash Flow (в хил. K)</span>
+                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">
+                    {tx('Free Cash Flow (в хил. K)', 'Free Cash Flow (in K)')}
+                  </span>
                   <YellowNumberInput
                     value={quickFcf}
                     onChange={setQuickFcf}
@@ -1148,7 +1226,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">EBITDA (в хил. K)</span>
+                  <span className="text-xs font-bold text-ink dark:text-white block mb-1">
+                    {tx('EBITDA (в хил. K)', 'EBITDA (in K)')}
+                  </span>
                   <YellowNumberInput
                     value={quickEbitda}
                     onChange={setQuickEbitda}
@@ -1156,7 +1236,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-emerald-400 block mb-1">Кеш / Cash (в хил. K)</span>
+                  <span className="text-xs font-bold text-emerald-400 block mb-1">
+                    {tx('Кеш / Cash (в хил. K)', 'Cash (in K)')}
+                  </span>
                   <YellowNumberInput
                     value={quickCash}
                     onChange={setQuickCash}
@@ -1164,7 +1246,9 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-rose-400 block mb-1">Общ дълг / Debt (K)</span>
+                  <span className="text-xs font-bold text-rose-400 block mb-1">
+                    {tx('Общ дълг / Debt (K)', 'Total Debt (in K)')}
+                  </span>
                   <YellowNumberInput
                     value={quickDebt}
                     onChange={setQuickDebt}
@@ -1172,7 +1256,12 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   />
                 </div>
                 <div className="col-span-2">
-                  <span className="text-xs font-bold text-indigo-400 block mb-1">Промяна акции / год. (− Buyback / + Dilution)</span>
+                  <span className="text-xs font-bold text-indigo-400 block mb-1">
+                    {tx(
+                      'Промяна акции / год. (− Buyback / + Dilution)',
+                      'Share Change / yr (− Buyback / + Dilution)'
+                    )}
+                  </span>
                   <YellowPercentInput
                     value={quickShareChange}
                     onChange={setQuickShareChange}
@@ -1182,14 +1271,22 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="text-[11px] text-ink-faint">
-                  💡 Всички обемни числа (Акции, FCF, EBITDA, Кеш, Дълг) се въвеждат в <strong>хиляди (K)</strong> — точно както са в Yahoo Finance!
+                  {lang === 'en' ? (
+                    <>
+                      💡 All volume figures (Shares, FCF, EBITDA, Cash, Debt) are entered in <strong>thousands (K)</strong> — just like in Yahoo Finance!
+                    </>
+                  ) : (
+                    <>
+                      💡 Всички обемни числа (Акции, FCF, EBITDA, Кеш, Дълг) се въвеждат в <strong>хиляди (K)</strong> — точно както са в Yahoo Finance!
+                    </>
+                  )}
                 </span>
                 <button
                   type="button"
                   onClick={handleApplyQuickCompany}
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase tracking-wider cursor-pointer shadow-md shadow-indigo-600/30"
                 >
-                  ⚡ Приложи във всички 10 модела
+                  {tx('⚡ Приложи във всички 10 модела', '⚡ Apply to All 10 Models')}
                 </button>
               </div>
             </div>
@@ -1208,7 +1305,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               type="button"
               onClick={() => tabsScrollRef.current?.scrollBy({ left: -260, behavior: 'smooth' })}
               className="h-7 w-7 rounded-lg bg-bg hover:bg-card-hover border border-border/70 text-ink-muted hover:text-ink inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-              title="Превърти наляво"
+              title={tx('Превърти наляво', 'Scroll left')}
               aria-label="Scroll calculators left"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -1239,8 +1336,11 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     onClick={() => setActiveTab(t.id)}
                     title={
                       hasEvEbitdaMissingMultiple
-                        ? 'Сигнал: Полето EBITDA Multiple (EV/EBITDA) не е попълнено!'
-                        : undefined
+                        ? tx(
+                            'Сигнал: Полето EBITDA Multiple (EV/EBITDA) не е попълнено!',
+                            'Alert: EBITDA Multiple (EV/EBITDA) field is not filled!'
+                          )
+                        : tx(t.subtitle, t.subtitleEn)
                     }
                     className={`px-3 py-1.5 rounded-xl text-xs uppercase font-sans transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 group ${
                       active
@@ -1259,7 +1359,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     {hasEvEbitdaMissingMultiple && (
                       <span
                         className="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-rose-500/30 animate-pulse shrink-0"
-                        aria-label="Липсва EBITDA Multiple"
+                        aria-label={tx('Липсва EBITDA Multiple', 'Missing EBITDA Multiple')}
                       />
                     )}
                   </button>
@@ -1271,7 +1371,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               type="button"
               onClick={() => tabsScrollRef.current?.scrollBy({ left: 260, behavior: 'smooth' })}
               className="h-7 w-7 rounded-lg bg-bg hover:bg-card-hover border border-border/70 text-ink-muted hover:text-ink inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-              title="Превърти надясно"
+              title={tx('Превърти надясно', 'Scroll right')}
               aria-label="Scroll calculators right"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -1560,10 +1660,17 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
                       : 'bg-card hover:bg-indigo-500/10 text-indigo-400 border-indigo-500/30'
                   }`}
-                  title="Точни инструкции къде какво се попълва и откъде се взимат числата"
+                  title={tx(
+                    'Точни инструкции къде какво се попълва и откъде се взимат числата',
+                    'Step-by-step instructions on what to fill in and where to find the numbers'
+                  )}
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>{showGuide ? 'Скрий Инструкция' : 'Инструкция: Къде какво се попълва'}</span>
+                  <span>
+                    {showGuide
+                      ? tx('Скрий Инструкция', 'Hide Guide')
+                      : tx('Инструкция: Къде какво се попълва', 'Guide: What to Fill In')}
+                  </span>
                 </button>
 
                 {activeTab === 'checklist' && (
@@ -1576,10 +1683,13 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                           ? 'bg-indigo-600 text-white font-extrabold shadow-xs'
                           : 'text-ink-muted hover:text-ink'
                       }`}
-                      title="Преглед като адаптивни мобилни карти (без скрити елементи)"
+                      title={tx(
+                        'Преглед като адаптивни мобилни карти (без скрити елементи)',
+                        'View as responsive cards (no hidden elements)'
+                      )}
                     >
                       <span>📱</span>
-                      <span className="text-xs">Карти</span>
+                      <span className="text-xs">{tx('Карти', 'Cards')}</span>
                     </button>
                     <button
                       type="button"
@@ -1589,10 +1699,13 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                           ? 'bg-indigo-600 text-white font-extrabold shadow-xs'
                           : 'text-ink-muted hover:text-ink'
                       }`}
-                      title="Преглед като класическа електронна таблица"
+                      title={tx(
+                        'Преглед като класическа електронна таблица',
+                        'View as classic spreadsheet table'
+                      )}
                     >
                       <span>📊</span>
-                      <span className="text-xs">Таблица</span>
+                      <span className="text-xs">{tx('Таблица', 'Table')}</span>
                     </button>
                   </div>
                 )}
@@ -1605,7 +1718,10 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   <div className="flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-emerald-400" />
                     <h3 className="text-sm font-extrabold uppercase tracking-wide text-ink">
-                      Точна Инструкция: Къде какво се попълва (Стъпка по стъпка)
+                      {tx(
+                        'Точна Инструкция: Къде какво се попълва (Стъпка по стъпка)',
+                        'Step-by-Step Guide: What to Fill In & Where to Find the Data'
+                      )}
                     </h3>
                   </div>
                   <button
@@ -1613,58 +1729,131 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     onClick={() => setShowGuide(false)}
                     className="text-ink-faint hover:text-ink font-bold cursor-pointer"
                   >
-                    ✕ Затвори
+                    {tx('✕ Затвори', '✕ Close')}
                   </button>
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-ink-muted leading-relaxed">
-                  <strong className="text-indigo-400">Златно правило за мерните единици:</strong> Всички цени на акция (<strong className="text-ink">Цена, EPS, Дивидент</strong>) се въвеждат в <strong className="text-ink">долари ($)</strong>. Всички общи суми (<strong className="text-ink">Акции, Market Cap, FCF, EBITDA, Кеш, Дълг</strong>) се въвеждат в <strong className="text-ink">хиляди (K)</strong> — точно както излизат в <em>Yahoo Finance → Financials</em> (ако взимате от <em>StockAnalysis</em>, където са в милиони, просто добавете <code>000</code>).
+                  {lang === 'en' ? (
+                    <>
+                      <strong className="text-indigo-400">Golden Rule for Units:</strong> All per-share figures (<strong className="text-ink">Price, EPS, Dividend</strong>) are entered in <strong className="text-ink">dollars ($)</strong>. All total amounts (<strong className="text-ink">Shares, Market Cap, FCF, EBITDA, Cash, Debt</strong>) are entered in <strong className="text-ink">thousands (K)</strong> — exactly as shown in <em>Yahoo Finance → Financials</em> (if taking numbers from <em>StockAnalysis</em> in millions, simply append <code>000</code>).
+                    </>
+                  ) : (
+                    <>
+                      <strong className="text-indigo-400">Златно правило за мерните единици:</strong> Всички цени на акция (<strong className="text-ink">Цена, EPS, Дивидент</strong>) се въвеждат в <strong className="text-ink">долари ($)</strong>. Всички общи суми (<strong className="text-ink">Акции, Market Cap, FCF, EBITDA, Кеш, Дълг</strong>) се въвеждат в <strong className="text-ink">хиляди (K)</strong> — точно както излизат в <em>Yahoo Finance → Financials</em> (ако взимате от <em>StockAnalysis</em>, където са в милиони, просто добавете <code>000</code>).
+                    </>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-extrabold text-indigo-400 uppercase text-xs">Стъпка 1 — Бутон „Нова компания“</div>
+                    <div className="font-extrabold text-indigo-400 uppercase text-xs">
+                      {tx('Стъпка 1 — Бутон „Нова компания“', 'Step 1 — "New Company" Button')}
+                    </div>
                     <p className="text-ink-muted leading-relaxed">
-                      Въвеждаш веднъж: <strong>Тикър, Цена ($), Акции (K), EPS ($), Дивидент ($), FCF (K), EBITDA (K)</strong> + опционално <strong>Кеш (K), Дълг (K) и Промяна акции %</strong>. С 1 клик се попълват всички 10 модела!
+                      {lang === 'en' ? (
+                        <>
+                          Enter once: <strong>Ticker, Price ($), Shares (K), EPS ($), Dividend ($), FCF (K), EBITDA (K)</strong> + optional <strong>Cash (K), Debt (K), and Share Change %</strong>. One click populates all 10 models!
+                        </>
+                      ) : (
+                        <>
+                          Въвеждаш веднъж: <strong>Тикър, Цена ($), Акции (K), EPS ($), Дивидент ($), FCF (K), EBITDA (K)</strong> + опционално <strong>Кеш (K), Дълг (K) и Промяна акции %</strong>. С 1 клик се попълват всички 10 модела!
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
                     <div className="font-extrabold text-emerald-400 uppercase text-xs">1. DCF 10Y & 2. FCF Multiple</div>
                     <p className="text-ink-muted leading-relaxed">
-                      • <strong>FCF (K):</strong> Yahoo Finance → Cash Flow → <em>Free Cash Flow (TTM)</em>.<br />
-                      • <strong>Discount Rate:</strong> <code>10%–12%</code> (желаната ти годишна доходност).<br />
-                      • <strong>Growth 1–5Y / 5–10Y:</strong> реалистичен темп на растеж.<br />
-                      • <strong>Perpetual Growth (DCF):</strong> <code>2.5%–3%</code> (ръст на БВП).<br />
-                      • <strong>FCF Multiple:</strong> историческия <em>Price/FCF</em> (напр. <code>15x / 12x / 8x</code>).
+                      {lang === 'en' ? (
+                        <>
+                          • <strong>FCF (K):</strong> Yahoo Finance → Cash Flow → <em>Free Cash Flow (TTM)</em>.<br />
+                          • <strong>Discount Rate:</strong> <code>10%–12%</code> (your required annual return).<br />
+                          • <strong>Growth 1–5Y / 5–10Y:</strong> realistic growth rate.<br />
+                          • <strong>Perpetual Growth (DCF):</strong> <code>2.5%–3%</code> (GDP growth).<br />
+                          • <strong>FCF Multiple:</strong> historical <em>Price/FCF</em> (e.g. <code>15x / 12x / 8x</code>).
+                        </>
+                      ) : (
+                        <>
+                          • <strong>FCF (K):</strong> Yahoo Finance → Cash Flow → <em>Free Cash Flow (TTM)</em>.<br />
+                          • <strong>Discount Rate:</strong> <code>10%–12%</code> (желаната ти годишна доходност).<br />
+                          • <strong>Growth 1–5Y / 5–10Y:</strong> реалистичен темп на растеж.<br />
+                          • <strong>Perpetual Growth (DCF):</strong> <code>2.5%–3%</code> (ръст на БВП).<br />
+                          • <strong>FCF Multiple:</strong> историческия <em>Price/FCF</em> (напр. <code>15x / 12x / 8x</code>).
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-extrabold text-sky-400 uppercase text-xs">3. EV/EBITDA & Баланс (Кеш / Дълг)</div>
+                    <div className="font-extrabold text-sky-400 uppercase text-xs">
+                      {tx('3. EV/EBITDA & Баланс (Кеш / Дълг)', '3. EV/EBITDA & Balance Sheet (Cash / Debt)')}
+                    </div>
                     <p className="text-ink-muted leading-relaxed">
-                      • <strong>EBITDA (K):</strong> Yahoo Finance → Income Statement → <em>EBITDA (TTM)</em>.<br />
-                      • <strong>Кеш & Общ дълг (K):</strong> Balance Sheet → <em>Cash & Short Term Inv.</em> и <em>Total Debt</em> (изключително важно при EV/EBITDA!).<br />
-                      • <strong>EBITDA Multiple:</strong> историческия <em>EV/EBITDA</em> (напр. <code>20x / 16x / 12x</code>).
+                      {lang === 'en' ? (
+                        <>
+                          • <strong>EBITDA (K):</strong> Yahoo Finance → Income Statement → <em>EBITDA (TTM)</em>.<br />
+                          • <strong>Cash & Total Debt (K):</strong> Balance Sheet → <em>Cash & Short Term Inv.</em> and <em>Total Debt</em> (crucial for EV/EBITDA!).<br />
+                          • <strong>EBITDA Multiple:</strong> historical <em>EV/EBITDA</em> (e.g. <code>20x / 16x / 12x</code>).
+                        </>
+                      ) : (
+                        <>
+                          • <strong>EBITDA (K):</strong> Yahoo Finance → Income Statement → <em>EBITDA (TTM)</em>.<br />
+                          • <strong>Кеш & Общ дълг (K):</strong> Balance Sheet → <em>Cash & Short Term Inv.</em> и <em>Total Debt</em> (изключително важно при EV/EBITDA!).<br />
+                          • <strong>EBITDA Multiple:</strong> историческия <em>EV/EBITDA</em> (напр. <code>20x / 16x / 12x</code>).
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
                     <div className="font-extrabold text-indigo-400 uppercase text-xs">4. P/E Model & 5. Dividends Model</div>
                     <p className="text-ink-muted leading-relaxed">
-                      • <strong>P/E Model:</strong> попълваш <strong>EPS (TTM $)</strong> и очаквани P/E множители след 10 г. (напр. <code>25x / 18x / 12x</code>).<br />
-                      • <strong>Dividends Model:</strong> попълваш <strong>Годишен дивидент / акция ($)</strong> и <em>Dividend Multiple = 100 / среден Div Yield %</em> (напр. при 2.5% yield → <code>40x</code>).
+                      {lang === 'en' ? (
+                        <>
+                          • <strong>P/E Model:</strong> enter <strong>EPS (TTM $)</strong> and expected P/E multiples in Year 10 (e.g. <code>25x / 18x / 12x</code>).<br />
+                          • <strong>Dividends Model:</strong> enter <strong>Annual Dividend / Share ($)</strong> and <em>Dividend Multiple = 100 / avg Div Yield %</em> (e.g. at 2.5% yield → <code>40x</code>).
+                        </>
+                      ) : (
+                        <>
+                          • <strong>P/E Model:</strong> попълваш <strong>EPS (TTM $)</strong> и очаквани P/E множители след 10 г. (напр. <code>25x / 18x / 12x</code>).<br />
+                          • <strong>Dividends Model:</strong> попълваш <strong>Годишен дивидент / акция ($)</strong> и <em>Dividend Multiple = 100 / среден Div Yield %</em> (напр. при 2.5% yield → <code>40x</code>).
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-extrabold text-amber-400 uppercase text-xs">Промяна на акциите (Buybacks %)</div>
+                    <div className="font-extrabold text-amber-400 uppercase text-xs">
+                      {tx('Промяна на акциите (Buybacks %)', 'Share Count Change (Buybacks %)')}
+                    </div>
                     <p className="text-ink-muted leading-relaxed">
-                      От <em>StockAnalysis → Income Statement → Shares Change (YoY)</em>:<br />
-                      • <strong>Отрицателно (−2%)</strong> = компанията изкупува обратно акции (вдига справедливата цена).<br />
-                      • <strong>Положително (+2%)</strong> = печата нови акции (сваля цената).
+                      {lang === 'en' ? (
+                        <>
+                          From <em>StockAnalysis → Income Statement → Shares Change (YoY)</em>:<br />
+                          • <strong>Negative (−2%)</strong> = company buys back shares (raises Fair Value per share).<br />
+                          • <strong>Positive (+2%)</strong> = company issues new shares / dilution (lowers Fair Value per share).
+                        </>
+                      ) : (
+                        <>
+                          От <em>StockAnalysis → Income Statement → Shares Change (YoY)</em>:<br />
+                          • <strong>Отрицателно (−2%)</strong> = компанията изкупува обратно акции (вдига справедливата цена).<br />
+                          • <strong>Положително (+2%)</strong> = печата нови акции (сваля цената).
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="bg-bg/70 border border-border rounded-xl p-3 space-y-1.5">
-                    <div className="font-extrabold text-purple-400 uppercase text-xs">Финал — Stock Valuation (Тегла)</div>
+                    <div className="font-extrabold text-purple-400 uppercase text-xs">
+                      {tx('Финал — Stock Valuation (Тегла)', 'Final — Stock Valuation (Weights)')}
+                    </div>
                     <p className="text-ink-muted leading-relaxed">
-                      Отваряш <strong>Stock Valuation</strong> (последен таб), включваш моделите, които пасват на сектора, нагласяш теглата да са <strong>100%</strong> (или ползваш <strong>Пресети</strong>) и получаваш крайната претеглена справедлива цена!
+                      {lang === 'en' ? (
+                        <>
+                          Open <strong>Stock Valuation</strong> (last tab), toggle on the models that fit the sector, adjust weights to total <strong>100%</strong> (or use <strong>Presets</strong>), and get the final weighted Fair Value!
+                        </>
+                      ) : (
+                        <>
+                          Отваряш <strong>Stock Valuation</strong> (последен таб), включваш моделите, които пасват на сектора, нагласяш теглата да са <strong>100%</strong> (или ползваш <strong>Пресети</strong>) и получаваш крайната претеглена справедлива цена!
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>

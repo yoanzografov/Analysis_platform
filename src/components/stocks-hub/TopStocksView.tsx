@@ -10,12 +10,14 @@ import {
   analystBadge,
   exportCsv,
 } from './types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Props {
   onSelectSymbol: (symbol: string, meta?: any) => void;
 }
 
 export default function TopStocksView({ onSelectSymbol }: Props) {
+  const { tx } = useLanguage();
   const [market, setMarket] = useState('america');
   const [rows, setRows] = useState<HubStockRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,10 +37,13 @@ export default function TopStocksView({ onSelectSymbol }: Props) {
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
             <Award className="w-5 h-5 text-emerald-400" />
-            <span>Топ 50 Strong Buy акции (Top Stocks)</span>
+            <span>{tx('Топ 50 Strong Buy акции (Top Stocks)', 'Top 50 Strong Buy Stocks')}</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Ликвидна класация (Market Cap &gt; $5B) със силен консенсус от анализаторите, подредени по потенциал за ръст (Price Target Upside %).
+            {tx(
+              'Ликвидна класация (Market Cap > $5B) със силен консенсус от анализаторите, подредени по потенциал за ръст (Price Target Upside %).',
+              'Liquid ranking (Market Cap > $5B) with strong analyst consensus, sorted by Price Target Upside %.'
+            )}
           </p>
         </div>
 
@@ -88,7 +93,7 @@ export default function TopStocksView({ onSelectSymbol }: Props) {
                   <tr key={i} className="animate-pulse"><td colSpan={9} className="px-3 py-3"><div className="h-4 bg-border/40 rounded" /></td></tr>
                 ))
               ) : rows.length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-ink-muted">Няма намерени акции с активен консенсус за този пазар.</td></tr>
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-ink-muted">{tx('Няма намерени акции с активен консенсус за този пазар.', 'No stocks with active analyst consensus found for this market.')}</td></tr>
               ) : (
                 rows.map((r, idx) => {
                   const badge = analystBadge(r.recommend);

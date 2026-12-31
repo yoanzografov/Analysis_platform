@@ -4,6 +4,7 @@ import { Stock } from '../types';
 import { X, ExternalLink } from 'lucide-react';
 import { FundamentalData } from 'react-ts-tradingview-widgets';
 import { getTradingViewSymbol } from '../utils/tvSymbolMap';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props { 
   stock: Stock; 
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default function FinancialsModal({ stock, onClose }: Props) {
+  const { tx } = useLanguage();
   useEffect(() => {
     const fn = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', fn);
@@ -43,7 +45,7 @@ export default function FinancialsModal({ stock, onClose }: Props) {
           {/* Current Price + Close Button */}
           <div className="flex items-center gap-3 shrink-0">
             <div className="text-right">
-              <div className="text-xs text-stone-400 font-semibold uppercase tracking-wide">Текуща цена</div>
+              <div className="text-xs text-stone-400 font-semibold uppercase tracking-wide">{tx('Текуща цена', 'Current Price')}</div>
               <div className="text-2xl font-black font-mono text-emerald-400 leading-tight">
                 ${stock.currentPrice.toFixed(2)}
               </div>
@@ -57,7 +59,7 @@ export default function FinancialsModal({ stock, onClose }: Props) {
             <button 
               onClick={onClose}
               className="p-2 hover:bg-white/5 rounded-full transition-colors text-ink-faint hover:text-ink cursor-pointer"
-              title="Затвори"
+              title={tx('Затвори', 'Close')}
             >
               <X size={24} />
             </button>
@@ -84,7 +86,7 @@ export default function FinancialsModal({ stock, onClose }: Props) {
             className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 transition-colors no-underline font-bold"
           >
             <ExternalLink size={12} />
-            Отвори пълните финансови отчети в TradingView
+            {tx('Отвори пълните финансови отчети в TradingView', 'Open full Financials on TradingView')}
           </a>
         </div>
       </div>

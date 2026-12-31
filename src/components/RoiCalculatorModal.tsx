@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Calculator, X, Calendar, Play, RotateCcw, TrendingUp, Info, ExternalLink } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export default function RoiCalculatorModal({
   initialYears,
   standalone = false
 }: Props) {
+  const { tx } = useLanguage();
   const [amountInvested, setAmountInvested] = useState('118.19');
   const [amountReturned, setAmountReturned] = useState('346.18');
   const [timeMode, setTimeMode] = useState<'dates' | 'length'>('dates');
@@ -113,7 +115,10 @@ export default function RoiCalculatorModal({
                 CAGR Calculator (Compound Annual Growth Rate &amp; ROI)
               </h3>
               <p className="text-[11px] text-ink-faint">
-                Калкулатор за съставен годишен темп на растеж (CAGR) и обща възвръщаемост (ROI)
+                {tx(
+                  'Калкулатор за съставен годишен темп на растеж (CAGR) и обща възвръщаемост (ROI)',
+                  'Calculate Compound Annual Growth Rate (CAGR) and total Return on Investment (ROI)'
+                )}
               </p>
             </div>
           </div>
@@ -125,16 +130,16 @@ export default function RoiCalculatorModal({
                   window.open(`${window.location.origin}${window.location.pathname}#cagr-calculator`, '_blank');
                 }}
                 className="px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                title="Отвори в нов прозорец"
+                title={tx('Отвори в нов прозорец', 'Open in new window')}
               >
                 <ExternalLink className="w-3 h-3" />
-                <span>Нов прозорец</span>
+                <span>{tx('Нов прозорец', 'New Window')}</span>
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card-hover transition-all cursor-pointer"
-                title="Затвори"
+                title={tx('Затвори', 'Close')}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -149,7 +154,7 @@ export default function RoiCalculatorModal({
           <div className="bg-bg/40 p-4 rounded-2xl border border-border/60 space-y-3.5 text-xs">
             <div>
               <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                ВЛОЖЕНА СУМА (Amount Invested)
+                {tx('ВЛОЖЕНА СУМА (Amount Invested)', 'AMOUNT INVESTED')}
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 font-bold text-ink-faint">{symbol}</span>
@@ -166,7 +171,7 @@ export default function RoiCalculatorModal({
 
             <div>
               <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                КРАЙНА СУМА / ПОЛУЧЕНИ ПАРИ (Amount Returned)
+                {tx('КРАЙНА СУМА / ПОЛУЧЕНИ ПАРИ (Amount Returned)', 'AMOUNT RETURNED / ENDING VALUE')}
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 font-bold text-ink-faint">{symbol}</span>
@@ -184,7 +189,7 @@ export default function RoiCalculatorModal({
             {/* Time Mode Radio Options */}
             <div>
               <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1.5">
-                ВРЕМЕТРАЕНЕ НА ИНВЕСТИЦИЯТА:
+                {tx('ВРЕМЕТРАЕНЕ НА ИНВЕСТИЦИЯТА:', 'INVESTMENT DURATION:')}
               </label>
               <div className="flex items-center gap-4 text-ink font-extrabold text-xs">
                 <label className="flex items-center gap-1.5 cursor-pointer">
@@ -195,7 +200,7 @@ export default function RoiCalculatorModal({
                     onChange={() => setTimeMode('dates')}
                     className="accent-indigo-500"
                   />
-                  <span>Чрез Дати</span>
+                  <span>{tx('Чрез Дати', 'Use Dates')}</span>
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -205,7 +210,7 @@ export default function RoiCalculatorModal({
                     onChange={() => setTimeMode('length')}
                     className="accent-indigo-500"
                   />
-                  <span>Чрез Години</span>
+                  <span>{tx('Чрез Години', 'Use Length')}</span>
                 </label>
               </div>
             </div>
@@ -214,7 +219,9 @@ export default function RoiCalculatorModal({
             {timeMode === 'dates' ? (
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <div>
-                  <label className="block text-[9px] text-ink-faint font-bold uppercase mb-1">ОТ ДАТА</label>
+                  <label className="block text-[9px] text-ink-faint font-bold uppercase mb-1">
+                    {tx('ОТ ДАТА', 'FROM DATE')}
+                  </label>
                   <input
                     type="date"
                     value={fromDate}
@@ -224,7 +231,9 @@ export default function RoiCalculatorModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-[9px] text-ink-faint font-bold uppercase mb-1">ДО ДАТА</label>
+                  <label className="block text-[9px] text-ink-faint font-bold uppercase mb-1">
+                    {tx('ДО ДАТА', 'TO DATE')}
+                  </label>
                   <input
                     type="date"
                     value={toDate}
@@ -236,7 +245,9 @@ export default function RoiCalculatorModal({
               </div>
             ) : (
               <div className="pt-1">
-                <label className="block text-[9px] text-ink-faint font-bold uppercase mb-1">ПРОДЪЛЖИТЕЛНОСТ (ГОДИНИ)</label>
+                <label className="block text-[9px] text-ink-faint font-bold uppercase mb-1">
+                  {tx('ПРОДЪЛЖИТЕЛНОСТ (ГОДИНИ)', 'DURATION (YEARS)')}
+                </label>
                 <input
                   type="number"
                   step="0.1"
@@ -256,7 +267,7 @@ export default function RoiCalculatorModal({
                 className="px-4 py-2 rounded-xl bg-card hover:bg-card-hover border border-border text-ink-muted hover:text-ink font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Изчисти
+                {tx('Изчисти', 'Clear')}
               </button>
             </div>
           </div>
@@ -266,7 +277,7 @@ export default function RoiCalculatorModal({
             <div className="bg-emerald-600/90 text-white rounded-2xl p-3.5 shadow-md flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
                 <TrendingUp className="w-4 h-4" />
-                Резултати (Results)
+                {tx('Резултати (Results)', 'Results')}
               </span>
               <span className="text-[10px] font-extrabold bg-white/20 px-2 py-0.5 rounded-full">
                 CAGR &amp; ROI
@@ -276,13 +287,13 @@ export default function RoiCalculatorModal({
             {/* Table of Results */}
             <div className="bg-bg/60 rounded-2xl border border-border/60 divide-y divide-border/40 text-xs font-sans relative">
               <div className="flex items-center justify-between px-3.5 py-2.5">
-                <span className="font-bold text-ink-faint">Печалба (Investment Gain):</span>
+                <span className="font-bold text-ink-faint">{tx('Печалба (Investment Gain):', 'Investment Gain:')}</span>
                 <span className={`font-mono font-extrabold ${gain >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                   {gain >= 0 ? '+' : ''}{symbol}{gain.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2.5">
-                <span className="font-bold text-ink-faint">Общ ROI (Total ROI %):</span>
+                <span className="font-bold text-ink-faint">{tx('Общ ROI (Total ROI %):', 'Total ROI (%):')}</span>
                 <span className={`font-mono font-black ${roiPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                   {roiPct >= 0 ? '+' : ''}{roiPct.toFixed(2)}%
                 </span>
@@ -297,7 +308,7 @@ export default function RoiCalculatorModal({
                   onClick={() => setShowCagrTooltip(!showCagrTooltip)}
                 >
                   <span className="font-bold text-ink-faint group-hover/cagr:text-emerald-400 transition-colors border-b border-dashed border-ink-faint/50">
-                    CAGR (Годишен темп на растеж):
+                    {tx('CAGR (Годишен темп на растеж):', 'Annualized ROI (CAGR):')}
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tracking-tight">
                     CAGR
@@ -313,19 +324,36 @@ export default function RoiCalculatorModal({
                           <span>CAGR (Compound Annual Growth Rate)</span>
                         </div>
                         <span className="text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-extrabold px-1.5 py-0.5 rounded">
-                          Коментар
+                          {tx('Коментар', 'Note')}
                         </span>
                       </div>
                       <div className="pt-2 space-y-1.5 text-[11px] leading-relaxed text-ink font-sans">
                         <p>
-                          <strong className="text-emerald-400">Annualized ROI е еквивалентен на CAGR</strong> — съставният годишен темп на растеж на вашата инвестиция със сложна лихва.
+                          <strong className="text-emerald-400">
+                            {tx('Annualized ROI е еквивалентен на CAGR', 'Annualized ROI is equivalent to CAGR')}
+                          </strong>{' '}
+                          {tx(
+                            '— съставният годишен темп на растеж на вашата инвестиция със сложна лихва.',
+                            '— the compound annual growth rate of your investment.'
+                          )}
                         </p>
                         <p className="text-ink-muted">
-                          Той изчислява каква средна годишна доходност е генерирал капиталът ви за всяка една година през периода от <strong>{years.toFixed(2)} {years === 1 ? 'година' : 'години'}</strong>.
+                          {tx(
+                            'Той изчислява каква средна годишна доходност е генерирал капиталът ви за всяка една година през периода от ',
+                            'It measures the smoothed annual rate of return generated each year over the period of '
+                          )}
+                          <strong>
+                            {years.toFixed(2)} {years === 1 ? tx('година', 'year') : tx('години', 'years')}
+                          </strong>.
                         </p>
                         <div className="mt-1 p-2 rounded-xl bg-bg border border-border text-emerald-400 font-mono text-[10px] space-y-0.5">
-                          <div className="font-bold text-ink">Формула:</div>
-                          <div>CAGR = (Крайна сума / Начална сума)^(1 / Години) - 1</div>
+                          <div className="font-bold text-ink">{tx('Формула:', 'Formula:')}</div>
+                          <div>
+                            {tx(
+                              'CAGR = (Крайна сума / Начална сума)^(1 / Години) - 1',
+                              'CAGR = (Ending Value / Beginning Value)^(1 / Years) - 1'
+                            )}
+                          </div>
                         </div>
                       </div>
                       {/* Triangle tail */}
@@ -340,9 +368,11 @@ export default function RoiCalculatorModal({
               </div>
 
               <div className="flex items-center justify-between px-3.5 py-2.5">
-                <span className="font-bold text-ink-faint">Времетраене (Investment Length):</span>
+                <span className="font-bold text-ink-faint">
+                  {tx('Времетраене (Investment Length):', 'Investment Length:')}
+                </span>
                 <span className="font-mono font-bold text-ink">
-                  {years.toFixed(3)} години
+                  {years.toFixed(3)} {tx('години', 'years')}
                 </span>
               </div>
             </div>
@@ -375,11 +405,15 @@ export default function RoiCalculatorModal({
               <div className="space-y-1 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-md bg-blue-500 inline-block" />
-                  <span className="font-bold text-ink-faint text-[11px]">Вложени (Invested): {investedSharePct.toFixed(0)}%</span>
+                  <span className="font-bold text-ink-faint text-[11px]">
+                    {tx('Вложени (Invested):', 'Invested:')} {investedSharePct.toFixed(0)}%
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-md bg-lime-500 inline-block" />
-                  <span className="font-bold text-ink-faint text-[11px]">Печалба (Profit): {profitSharePct.toFixed(0)}%</span>
+                  <span className="font-bold text-ink-faint text-[11px]">
+                    {tx('Печалба (Profit):', 'Profit:')} {profitSharePct.toFixed(0)}%
+                  </span>
                 </div>
               </div>
             </div>
@@ -393,7 +427,7 @@ export default function RoiCalculatorModal({
           onClick={onClose}
           className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
         >
-          Готово
+          {tx('Готово', 'Done')}
         </button>
 
       </div>

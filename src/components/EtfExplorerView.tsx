@@ -36,14 +36,14 @@ interface Props {
   onSelectEtf: (stock: Stock) => void;
 }
 
-const CATEGORIES = ['Всички', 'US Index', 'Tech & Growth', 'Dividend', 'Europe UCITS', 'Commodities & Bonds'];
+const CATEGORIES = ['ALL', 'US Index', 'Tech & Growth', 'Dividend', 'Europe UCITS', 'Commodities & Bonds'];
 
 export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
   const { tx } = useLanguage();
   const [etfs, setEtfs] = useState<EtfItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Всички');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activeEtf, setActiveEtf] = useState<EtfItem | null>(null);
   const [remoteHits, setRemoteHits] = useState<RemoteEtfHit[]>([]);
 
@@ -92,7 +92,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return etfs.filter(item => {
-      const catOk = selectedCategory === 'Всички' || item.category === selectedCategory;
+      const catOk = selectedCategory === 'ALL' || item.category === selectedCategory;
       const queryOk =
         !q ||
         item.ticker.toLowerCase().includes(q) ||
@@ -240,7 +240,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                   : 'bg-bg/60 text-ink-muted hover:text-ink border-border/70 hover:bg-card-hover'
               }`}
             >
-              {cat === 'Всички' ? tx('Всички', 'All') : cat}
+              {cat === 'ALL' ? tx('Всички', 'All') : cat}
             </button>
           ))}
         </div>
@@ -385,7 +385,7 @@ export default function EtfExplorerView({ onSelectEtf: _onSelectEtf }: Props) {
                                   });
                                 }}
                                 className="px-1.5 py-0.5 rounded bg-bg/80 hover:bg-indigo-500/20 border border-border/70 hover:border-indigo-500/40 text-[9px] font-mono font-bold text-ink-muted hover:text-indigo-300 cursor-pointer transition-colors"
-                                title={`Отвори на борса ${l.exchange} (${l.currency})`}
+                                title={tx(`Отвори на борса ${l.exchange} (${l.currency})`, `Open on ${l.exchange} (${l.currency})`)}
                               >
                                 {l.exchange}: {l.ticker} ({l.currency})
                               </button>

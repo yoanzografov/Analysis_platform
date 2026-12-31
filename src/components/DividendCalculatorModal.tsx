@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Coins, Search, Loader2, RotateCcw, Calculator, Layers, Info } from 'lucide-react';
 import { Stock } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 
 function FieldInfoTip({ text }: { text: string }) {
+  const { tx } = useLanguage();
   const [open, setOpen] = useState(false);
   return (
     <span
@@ -14,7 +16,7 @@ function FieldInfoTip({ text }: { text: string }) {
         type="button"
         onClick={() => setOpen(v => !v)}
         onBlur={() => setOpen(false)}
-        aria-label="Информация за полето"
+        aria-label={tx('Информация за полето', 'Field information')}
         className="w-3.5 h-3.5 rounded-full inline-flex items-center justify-center text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/15 transition-colors cursor-pointer"
       >
         <Info className="w-3 h-3" />
@@ -47,13 +49,13 @@ const FREQ_PERIODS: Record<Frequency, number> = {
   weekly: 52,
 };
 
-const FREQ_LABELS: Record<Frequency, string> = {
-  annually: 'Annually (Годишно)',
-  'semi-annually': 'Semi-Annually (Полугодишно)',
-  quarterly: 'Quarterly (Тримесечно)',
-  monthly: 'Monthly (Месечно)',
-  'every-4-weeks': 'Every Four Weeks (На 4 седмици)',
-  weekly: 'Weekly (Седмично)',
+const FREQ_LABELS: Record<Frequency, { bg: string; en: string }> = {
+  annually: { bg: 'Годишно (Annually)', en: 'Annually' },
+  'semi-annually': { bg: 'Полугодишно (Semi-Annually)', en: 'Semi-Annually' },
+  quarterly: { bg: 'Тримесечно (Quarterly)', en: 'Quarterly' },
+  monthly: { bg: 'Месечно (Monthly)', en: 'Monthly' },
+  'every-4-weeks': { bg: 'На 4 седмици (Every 4 Weeks)', en: 'Every Four Weeks' },
+  weekly: { bg: 'Седмично (Weekly)', en: 'Weekly' },
 };
 
 function mapApiFrequency(freqRaw?: string | null): Frequency | null {
@@ -101,6 +103,7 @@ function SvgLineChart({
   hoveredYear: number | null;
   onHoverYear: (y: number | null) => void;
 }) {
+  const { tx } = useLanguage();
   const width = 760;
   const height = 145;
   const padL = 78;
@@ -215,7 +218,7 @@ function SvgLineChart({
           textAnchor="middle"
           className="fill-ink-faint text-[9.5px] italic font-semibold"
         >
-          Year
+          {tx('Година', 'Year')}
         </text>
 
         {/* Line Path */}
@@ -281,6 +284,7 @@ function SvgLineChart({
 }
 
 export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], standalone = false }: Props) {
+  const { tx } = useLanguage();
   const resultsRef = useRef<HTMLDivElement | null>(null);
 
   const [tickerQuery, setTickerQuery] = useState('');
@@ -362,7 +366,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
       const name = j?.companyName || sym;
 
       if (typeof px !== 'number' || px <= 0) {
-        throw new Error('Няма налична пазарна цена за този тикер.');
+        throw new Error(tx('Няма налична пазарна цена за този тикер.', 'No market price available for this ticker.'));
       }
 
       setActiveTicker(sym);
@@ -390,7 +394,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
         setShares((principal / px).toFixed(2));
       }
     } catch (err: any) {
-      setLookupError(err?.message || 'Неуспешно зареждане на тикера.');
+      setLookupError(err?.message || tx('Неуспешно зареждане на тикера.', 'Failed to load ticker data.'));
     } finally {
       setFetchingTicker(false);
     }
@@ -572,10 +576,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black tracking-tight text-ink">
-                Dividend Calculator
+                {tx('Дивидентен Калкулатор', 'Dividend Calculator')}
               </h2>
               <p className="text-xs text-ink-muted">
-                Изчислете доходността от дивиденти, данъци, годишни вноски и DRIP реинвестиране във времето
+                {tx(
+                  'Изчислете доходността от дивиденти, данъци, годишни вноски и DRIP реинвестиране във времето',
+                  'Project dividend income, taxes, annual contributions, and DRIP compounding over time'
+                )}
               </p>
             </div>
           </div>
@@ -583,6 +590,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
             <button
               type="button"
               onClick={onClose}
+              title={tx('Затвори', 'Close')}
               className="p-2 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -595,7 +603,8 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
           {/* Choose a Stock to Populate Dividend Data (optional) */}
           <div className="max-w-md space-y-1.5">
             <label className="block text-[11px] font-bold text-ink-muted">
-              Choose a Stock to Populate Dividend Data: <span className="text-ink-faint">(по избор)</span>
+              {tx('Избери акция за попълване на дивидентни данни:', 'Choose a Stock to Populate Dividend Data:')}{' '}
+              <span className="text-ink-faint">({tx('по избор', 'optional')})</span>
             </label>
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
@@ -607,7 +616,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
                   onKeyDown={e => {
                     if (e.key === 'Enter') loadTickerData(tickerQuery);
                   }}
-                  placeholder="Търси тикер (SCHD, AAPL, KO, O, VU.PA)..."
+                  placeholder={tx('Търси тикер (SCHD, AAPL, KO, O, VU.PA)...', 'Search ticker (SCHD, AAPL, KO, O, VU.PA)...')}
                   className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50"
                 />
               </div>
@@ -618,7 +627,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
                 className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 {fetchingTicker && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Зареди</span>
+                <span>{tx('Зареди', 'Load')}</span>
               </button>
             </div>
             {matchingSuggestions.length > 0 && !activeTicker && (
@@ -643,9 +652,19 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
                 <span>
                   <strong className="font-mono">{activeTicker}</strong> ({activeName}) · {currency}
                 </span>
-                {apiFreqLabel && <span className="text-ink-muted">Честота: {apiFreqLabel}</span>}
+                {apiFreqLabel && (
+                  <span className="text-ink-muted">
+                    {tx('Честота:', 'Frequency:')}{' '}
+                    {(() => {
+                      const mapped = mapApiFrequency(apiFreqLabel);
+                      return mapped ? tx(FREQ_LABELS[mapped].bg, FREQ_LABELS[mapped].en) : apiFreqLabel;
+                    })()}
+                  </span>
+                )}
                 {apiDivGrowth1Y !== null && (
-                  <span className="text-ink-muted">1Y Ръст див.: {apiDivGrowth1Y.toFixed(2)}%</span>
+                  <span className="text-ink-muted">
+                    {tx('1Y Ръст див.:', '1Y Div. Growth:')} {apiDivGrowth1Y.toFixed(2)}%
+                  </span>
                 )}
               </div>
             )}
@@ -657,24 +676,34 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
             {/* ROW 1: Investment Type | Starting Principal | Initial Annual Dividend Yield */}
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Investment Type:</span>
-                <FieldInfoTip text="Изберете Portfolio (въвеждате обща сума) или Single Stock (въвеждате цена на акция и брой акции)." />
+                <span>{tx('Тип инвестиция:', 'Investment Type:')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Изберете Portfolio (въвеждате обща сума) или Single Stock (въвеждате цена на акция и брой акции).',
+                    'Choose Portfolio (enter total principal) or Single Stock (enter share price and share count).'
+                  )}
+                />
               </label>
               <select
                 value={investmentType}
                 onChange={e => setInvestmentType(e.target.value as InvestmentType)}
                 className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50 cursor-pointer"
               >
-                <option value="portfolio">Portfolio (Общ капитал)</option>
-                <option value="single-stock">Single Stock (Брой акции × Цена)</option>
+                <option value="portfolio">{tx('Портфолио (Общ капитал)', 'Portfolio (Total Principal)')}</option>
+                <option value="single-stock">{tx('Единична акция (Брой × Цена)', 'Single Stock (Shares × Price)')}</option>
               </select>
             </div>
 
             {investmentType === 'portfolio' ? (
               <div>
                 <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                  <span>Starting Principal:</span>
-                  <FieldInfoTip text="Началният капитал, който инвестирате в началото на периода (в избраната валута)." />
+                  <span>{tx('Начален капитал:', 'Starting Principal:')}</span>
+                  <FieldInfoTip
+                    text={tx(
+                      'Началният капитал, който инвестирате в началото на периода (в избраната валута).',
+                      'The initial capital invested at the start of the period (in the selected currency).'
+                    )}
+                  />
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
@@ -692,8 +721,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                    <span>Share Price:</span>
-                    <FieldInfoTip text="Текущата пазарна цена на 1 акция или ETF дял." />
+                    <span>{tx('Цена на акция:', 'Share Price:')}</span>
+                    <FieldInfoTip
+                      text={tx(
+                        'Текущата пазарна цена на 1 акция или ETF дял.',
+                        'Current market price per share or ETF unit.'
+                      )}
+                    />
                   </label>
                   <input
                     type="number"
@@ -706,8 +740,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
                 </div>
                 <div>
                   <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                    <span>Shares:</span>
-                    <FieldInfoTip text="Началният брой акции/дялове, които притежавате или купувате." />
+                    <span>{tx('Брой акции:', 'Shares:')}</span>
+                    <FieldInfoTip
+                      text={tx(
+                        'Началният брой акции/дялове, които притежавате или купувате.',
+                        'Initial number of shares or units held or purchased.'
+                      )}
+                    />
                   </label>
                   <input
                     type="number"
@@ -723,8 +762,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Initial Annual Dividend Yield:</span>
-                <FieldInfoTip text="Началната годишна дивидентна доходност (%). Зарежда се автоматично при избор на тикер." />
+                <span>{tx('Начална дивидентна доходност:', 'Initial Annual Dividend Yield:')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Началната годишна дивидентна доходност (%). Зарежда се автоматично при избор на тикер.',
+                    'Initial annual dividend yield (%). Auto-populated when a ticker is loaded.'
+                  )}
+                />
               </label>
               <div className="relative">
                 <input
@@ -742,8 +786,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
             {/* ROW 2: Distribution Frequency | Annual Contribution | Expected Annual Dividend Amount Increase % */}
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Distribution Frequency:</span>
-                <FieldInfoTip text="Колко пъти годишно се изплаща дивидентът (годишно, полугодишно, тримесечно, месечно и т.н.)." />
+                <span>{tx('Честота на изплащане:', 'Distribution Frequency:')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Колко пъти годишно се изплаща дивидентът (годишно, полугодишно, тримесечно, месечно и т.н.).',
+                    'How often dividends are paid each year (annually, semi-annually, quarterly, monthly, etc.).'
+                  )}
+                />
               </label>
               <select
                 value={frequency}
@@ -752,7 +801,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
               >
                 {(Object.keys(FREQ_LABELS) as Frequency[]).map(k => (
                   <option key={k} value={k}>
-                    {FREQ_LABELS[k]}
+                    {tx(FREQ_LABELS[k].bg, FREQ_LABELS[k].en)}
                   </option>
                 ))}
               </select>
@@ -760,8 +809,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Annual Contribution:</span>
-                <FieldInfoTip text="Допълнителната сума, която планирате да довнасяте всяка година в инвестицията." />
+                <span>{tx('Годишна вноска:', 'Annual Contribution:')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Допълнителната сума, която планирате да довнасяте всяка година в инвестицията.',
+                    'Additional amount you plan to contribute to the investment each year.'
+                  )}
+                />
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
@@ -778,8 +832,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Expected Annual Dividend Amount Increase % (per year):</span>
-                <FieldInfoTip text="Очакваният среден годишен ръст на дивидента на акция (в %). Напр. 3%–7% за стабилни дивидентни компании." />
+                <span>{tx('Очакван годишен ръст на дивидента (%):', 'Expected Annual Dividend Increase % (per year):')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Очакваният среден годишен ръст на дивидента на акция (в %). Напр. 3%–7% за стабилни дивидентни компании.',
+                    'Expected average annual dividend growth per share (%). Typically 3%–7% for established dividend growers.'
+                  )}
+                />
               </label>
               <div className="relative">
                 <input
@@ -797,22 +856,32 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
                 <span>DRIP:</span>
-                <FieldInfoTip text="Dividend Reinvestment Plan — при Yes нетният дивидент автоматично купува нови дялове и ускорява сложната лихва." />
+                <FieldInfoTip
+                  text={tx(
+                    'Dividend Reinvestment Plan — при Да нетният дивидент автоматично купува нови дялове и ускорява сложната лихва.',
+                    'Dividend Reinvestment Plan — when enabled, net dividends automatically purchase additional shares to accelerate compounding.'
+                  )}
+                />
               </label>
               <select
                 value={drip ? 'yes' : 'no'}
                 onChange={e => setDrip(e.target.value === 'yes')}
                 className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink focus:outline-none focus:border-emerald-500/50 cursor-pointer"
               >
-                <option value="yes">Yes (Реинвестиране)</option>
-                <option value="no">No (Кеш)</option>
+                <option value="yes">{tx('Да (Реинвестиране)', 'Yes (Reinvest)')}</option>
+                <option value="no">{tx('Не (Кеш)', 'No (Cash)')}</option>
               </select>
             </div>
 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Dividend Tax Rate:</span>
-                <FieldInfoTip text="Данъчната ставка върху дивидентите (%). Напр. 5% в България, 15% за US акции с W-8BEN, 0% при акумулиращ UCITS ETF." />
+                <span>{tx('Данък върху дивидентите:', 'Dividend Tax Rate:')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Данъчната ставка върху дивидентите (%). Напр. 5% в България, 15% за US акции с W-8BEN, 0% при акумулиращ UCITS ETF.',
+                    'Dividend withholding / income tax rate (%). E.g. 5% in Bulgaria, 15% for US stocks with W-8BEN, 0% for accumulating UCITS ETFs.'
+                  )}
+                />
               </label>
               <div className="relative">
                 <input
@@ -830,8 +899,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Expected Annual Share Price Appreciation % (per year):</span>
-                <FieldInfoTip text="Очакваният годишен ръст на цената на самата акция/ETF (без дивидентите)." />
+                <span>{tx('Очакван годишен ръст на цената (%):', 'Expected Annual Share Price Appreciation % (per year):')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Очакваният годишен ръст на цената на самата акция/ETF (без дивидентите).',
+                    'Expected annual share/ETF price appreciation excluding dividends.'
+                  )}
+                />
               </label>
               <div className="relative">
                 <input
@@ -850,8 +924,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Tax-Exempt Dividend Income Allowed Per Year:</span>
-                <FieldInfoTip text="Годишна необлагаема сума от дивиденти (ако ползвате данъчно облекчение). Облага се само доходът над този праг." />
+                <span>{tx('Необлагаем дивидент годишно:', 'Tax-Exempt Dividend Income Allowed Per Year:')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Годишна необлагаема сума от дивиденти (ако ползвате данъчно облекчение). Облага се само доходът над този праг.',
+                    'Annual tax-free dividend allowance (if applicable). Only dividend income above this threshold is taxed.'
+                  )}
+                />
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-xs font-mono font-bold text-ink-faint">{sym.trim()}</span>
@@ -868,8 +947,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
 
             <div>
               <label className="flex items-center text-[11px] font-bold text-ink-muted mb-1">
-                <span>Years Invested:</span>
-                <FieldInfoTip text="Инвестиционният хоризонт в години (от 1 до 50 години), за който се изчислява прогнозата." />
+                <span>{tx('Инвестиционен хоризонт (години):', 'Years Invested:')}</span>
+                <FieldInfoTip
+                  text={tx(
+                    'Инвестиционният хоризонт в години (от 1 до 50 години), за който се изчислява прогнозата.',
+                    'Investment time horizon in years (1 to 50 years) for the projection.'
+                  )}
+                />
               </label>
               <input
                 type="number"
@@ -890,7 +974,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
               className="px-4 py-2 rounded-xl border border-border bg-card hover:bg-card-hover text-xs font-black uppercase text-ink-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
+              <span>{tx('Нулирай', 'Reset')}</span>
             </button>
             <button
               type="button"
@@ -898,7 +982,7 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
               className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <Calculator className="w-3.5 h-3.5" />
-              <span>Calculate Dividends &rsaquo;</span>
+              <span>{tx('Изчисли дивиденти', 'Calculate Dividends')} &rsaquo;</span>
             </button>
           </div>
         </div>
@@ -907,50 +991,53 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
         {finalRow && (
           <div ref={resultsRef} className="space-y-4">
             <h3 className="text-base sm:text-lg font-black text-ink">
-              Your Dividend Portfolio After {parsedYears} {parsedYears === 1 ? 'Year' : 'Years'}
+              {tx(
+                `Вашето дивидентно портфолио след ${parsedYears} ${parsedYears === 1 ? 'година' : 'години'}`,
+                `Your Dividend Portfolio After ${parsedYears} ${parsedYears === 1 ? 'Year' : 'Years'}`
+              )}
             </h3>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
-                <div className="text-[10px] font-black uppercase text-ink-faint">Ending Balance</div>
+                <div className="text-[10px] font-black uppercase text-ink-faint">{tx('Краен баланс', 'Ending Balance')}</div>
                 <div className="text-base sm:text-lg font-black font-mono text-ink mt-1">
                   {fmtMoney(finalRow.totalValue)}
                 </div>
               </div>
 
               <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
-                <div className="text-[10px] font-black uppercase text-ink-faint">Total Return</div>
+                <div className="text-[10px] font-black uppercase text-ink-faint">{tx('Обща доходност', 'Total Return')}</div>
                 <div className="text-base sm:text-lg font-black font-mono text-emerald-400 mt-1">
                   {totalReturnPct.toFixed(2)}%
                 </div>
               </div>
 
               <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
-                <div className="text-[10px] font-black uppercase text-ink-faint">Average Annual Return</div>
+                <div className="text-[10px] font-black uppercase text-ink-faint">{tx('Средногодишна (CAGR)', 'Average Annual Return')}</div>
                 <div className="text-base sm:text-lg font-black font-mono text-ink mt-1">
                   {avgAnnualReturnPct.toFixed(2)}%
                 </div>
               </div>
 
               <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
-                <div className="text-[10px] font-black uppercase text-ink-faint">Annual Dividend Income</div>
+                <div className="text-[10px] font-black uppercase text-ink-faint">{tx('Годишен дивидент', 'Annual Dividend Income')}</div>
                 <div className="text-base sm:text-lg font-black font-mono text-emerald-400 mt-1">
                   {fmtMoney(finalRow.shares * initialAnnualDivPerShare * Math.pow(1 + parsedDivGrowth, parsedYears))}
                 </div>
                 <div className="text-[10px] font-mono text-ink-faint mt-0.5">
-                  Г{parsedYears} нето: {fmtMoney(finalRow.annualDivNet)}
+                  {tx(`Г${parsedYears} нето:`, `Y${parsedYears} net:`)} {fmtMoney(finalRow.annualDivNet)}
                 </div>
               </div>
 
               <div className="rounded-xl border border-border bg-bg/50 p-3.5 text-center">
                 <div className="text-[10px] font-black uppercase text-ink-faint">
-                  Total Dividend Payments Over {parsedYears} Yrs
+                  {tx(`Общо дивиденти за ${parsedYears} г.`, `Total Dividend Payments Over ${parsedYears} Yrs`)}
                 </div>
                 <div className="text-base sm:text-lg font-black font-mono text-indigo-400 mt-1">
                   {fmtMoney(finalRow.cumulativeDivGross)}
                 </div>
                 <div className="text-[10px] font-mono text-ink-faint mt-0.5">
-                  Нето: {fmtMoney(finalRow.cumulativeDivNet)}
+                  {tx('Нето:', 'Net:')} {fmtMoney(finalRow.cumulativeDivNet)}
                 </div>
               </div>
 
@@ -966,13 +1053,13 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
             <div className="rounded-2xl border border-border bg-bg/40 p-4 space-y-3">
               {activeHoverRow && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card/80 border border-border/60 px-3.5 py-2 text-xs font-mono">
-                  <span className="font-black text-ink">Year {activeHoverRow.year}</span>
+                  <span className="font-black text-ink">{tx('Година', 'Year')} {activeHoverRow.year}</span>
                   <span className="text-amber-400">
-                    Portfolio Balance: <strong>{fmtMoney(activeHoverRow.totalValue)}</strong>
+                    {tx('Баланс на портфолиото:', 'Portfolio Balance:')} <strong>{fmtMoney(activeHoverRow.totalValue)}</strong>
                   </span>
                   <span className="text-rose-400">
-                    Dividend Income: <strong>{fmtMoney(activeHoverRow.annualDivGross)}</strong>{' '}
-                    <span className="text-ink-faint">(Net: {fmtMoney(activeHoverRow.annualDivNet)})</span>
+                    {tx('Дивидентен доход:', 'Dividend Income:')} <strong>{fmtMoney(activeHoverRow.annualDivGross)}</strong>{' '}
+                    <span className="text-ink-faint">({tx('Нето:', 'Net:')} {fmtMoney(activeHoverRow.annualDivNet)})</span>
                   </span>
                   <span className="text-indigo-400">
                     Yield On Cost: <strong>{activeHoverRow.yieldOnCostPct.toFixed(2)}%</strong>
@@ -981,8 +1068,8 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
               )}
 
               <SvgLineChart
-                title="Portfolio Balance"
-                yLabel={`Total (${sym.trim()})`}
+                title={tx('Баланс на портфолиото', 'Portfolio Balance')}
+                yLabel={`${tx('Общо', 'Total')} (${sym.trim()})`}
                 color="#d97706"
                 values={simulation.rows.map(r => r.totalValue)}
                 years={simulation.rows.map(r => r.year)}
@@ -992,8 +1079,8 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
               />
 
               <SvgLineChart
-                title="Dividend Income"
-                yLabel={`Total (${sym.trim()})`}
+                title={tx('Дивидентен доход', 'Dividend Income')}
+                yLabel={`${tx('Общо', 'Total')} (${sym.trim()})`}
                 color="#e11d48"
                 values={simulation.rows.map(r => r.annualDivGross)}
                 years={simulation.rows.map(r => r.year)}
@@ -1018,24 +1105,24 @@ export default function DividendCalculatorModal({ isOpen, onClose, stocks = [], 
             <div className="rounded-2xl border border-border bg-bg/40 overflow-hidden">
               <div className="px-4 py-2.5 border-b border-border/60 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
                 <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Годишна разбивка (Dividend Schedule)</span>
+                <span>{tx('Годишна разбивка (Dividend Schedule)', 'Yearly Dividend Schedule')}</span>
               </div>
               <div className="overflow-x-auto max-h-72">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="sticky top-0 bg-card border-b border-border text-[10px] font-black uppercase text-ink-muted">
                     <tr>
-                      <th className="py-2.5 px-3">Година</th>
-                      <th className="py-2.5 px-3 text-right">Вложен капитал</th>
-                      <th className="py-2.5 px-3 text-right">Годишен дивидент (нето)</th>
-                      <th className="py-2.5 px-3 text-right">Натрупани дивиденти</th>
+                      <th className="py-2.5 px-3">{tx('Година', 'Year')}</th>
+                      <th className="py-2.5 px-3 text-right">{tx('Вложен капитал', 'Cost Basis')}</th>
+                      <th className="py-2.5 px-3 text-right">{tx('Годишен дивидент (нето)', 'Annual Dividend (Net)')}</th>
+                      <th className="py-2.5 px-3 text-right">{tx('Натрупани дивиденти', 'Cumulative Dividends')}</th>
                       <th className="py-2.5 px-3 text-right">Yield On Cost</th>
-                      <th className="py-2.5 px-3 text-right">Ending Balance</th>
+                      <th className="py-2.5 px-3 text-right">{tx('Краен баланс', 'Ending Balance')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40 font-mono">
                     {simulation.rows.map(r => (
                       <tr key={r.year} className="hover:bg-card-hover/60">
-                        <td className="py-2 px-3 font-bold text-ink">Year {r.year}</td>
+                        <td className="py-2 px-3 font-bold text-ink">{tx('Година', 'Year')} {r.year}</td>
                         <td className="py-2 px-3 text-right text-ink-muted">{fmtMoney(r.costBasis)}</td>
                         <td className="py-2 px-3 text-right font-bold text-emerald-400">{fmtMoney(r.annualDivNet)}</td>
                         <td className="py-2 px-3 text-right text-indigo-400">{fmtMoney(r.cumulativeDivNet)}</td>

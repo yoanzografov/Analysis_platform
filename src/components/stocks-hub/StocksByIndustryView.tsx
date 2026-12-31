@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Layers, Search, ArrowLeft } from 'lucide-react';
 import { HUB_MARKETS, fmtCompactMoney, fmtPct, fmtRatio } from './types';
 import AllStocksView from './AllStocksView';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface SectorIndustryRow {
   name: string;
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function StocksByIndustryView({ onSelectSymbol, onOpenScreener }: Props) {
+  const { tx } = useLanguage();
   const [market, setMarket] = useState('america');
   const [tab, setTab] = useState<'overview' | 'sectors' | 'industries'>('sectors');
   const [search, setSearch] = useState('');
@@ -49,13 +51,13 @@ export default function StocksByIndustryView({ onSelectSymbol, onOpenScreener }:
           onClick={() => setDrill(null)}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Назад към сектори и индустрии
+          <ArrowLeft className="w-3.5 h-3.5" /> {tx('Назад към сектори и индустрии', 'Back to sectors & industries')}
         </button>
         <AllStocksView
           initialMarket={market}
           initialSector={drill.sector || ''}
           initialIndustry={drill.industry || ''}
-          headingOverride={drill.industry ? `Индустрия: ${drill.industry}` : `Сектор: ${drill.sector}`}
+          headingOverride={drill.industry ? `${tx('Индустрия:', 'Industry:')} ${drill.industry}` : `${tx('Сектор:', 'Sector:')} ${drill.sector}`}
           onSelectSymbol={onSelectSymbol}
           onOpenScreener={onOpenScreener}
         />
@@ -74,12 +76,12 @@ export default function StocksByIndustryView({ onSelectSymbol, onOpenScreener }:
         <table className="w-full text-xs border-collapse">
           <thead className="bg-bg/70 border-b border-border text-[11px] uppercase text-ink-muted">
             <tr>
-              <th className="px-3 py-2.5 text-left">{isSector ? 'Сектор' : 'Индустрия'}</th>
-              {!isSector && <th className="px-3 py-2.5 text-left">Сектор</th>}
-              <th className="px-3 py-2.5 text-right">Акции</th>
+              <th className="px-3 py-2.5 text-left">{isSector ? tx('Сектор', 'Sector') : tx('Индустрия', 'Industry')}</th>
+              {!isSector && <th className="px-3 py-2.5 text-left">{tx('Сектор', 'Sector')}</th>}
+              <th className="px-3 py-2.5 text-right">{tx('Акции', 'Stocks')}</th>
               <th className="px-3 py-2.5 text-right">Market Cap</th>
               <th className="px-3 py-2.5 text-right">Med. P/E</th>
-              <th className="px-3 py-2.5 text-right">Div Yield</th>
+              <th className="px-3 py-2.5 text-right">Dividend Yield</th>
               <th className="px-3 py-2.5 text-right">Net Margin</th>
               <th className="px-3 py-2.5 text-right">1D %</th>
               <th className="px-3 py-2.5 text-right">1Y %</th>
@@ -119,10 +121,13 @@ export default function StocksByIndustryView({ onSelectSymbol, onOpenScreener }:
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
             <Layers className="w-5 h-5 text-indigo-400" />
-            <span>Сектори и индустрии (By Industry)</span>
+            <span>{tx('Сектори и индустрии (By Industry)', 'Sectors & Industries')}</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            {sectors.length} сектора и {industries.length} индустрии в реално време — кликни за компаниите вътре.
+            {tx(
+              `${sectors.length} сектора и ${industries.length} индустрии в реално време — кликни за компаниите вътре.`,
+              `${sectors.length} sectors and ${industries.length} industries in real time — click to view constituent stocks.`
+            )}
           </p>
         </div>
 
@@ -138,9 +143,9 @@ export default function StocksByIndustryView({ onSelectSymbol, onOpenScreener }:
       <div className="flex flex-wrap items-center justify-between gap-2 bg-card/60 border border-border rounded-xl p-2.5">
         <div className="flex items-center gap-1">
           {([
-            ['sectors', `Сектори (${sectors.length})`],
-            ['industries', `Всички индустрии (${industries.length})`],
-            ['overview', 'Преглед по сектор'],
+            ['sectors', `${tx('Сектори', 'Sectors')} (${sectors.length})`],
+            ['industries', `${tx('Всички индустрии', 'All Industries')} (${industries.length})`],
+            ['overview', tx('Преглед по сектор', 'Overview by Sector')],
           ] as const).map(([id, label]) => (
             <button
               key={id}
@@ -162,7 +167,7 @@ export default function StocksByIndustryView({ onSelectSymbol, onOpenScreener }:
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Търси индустрия..."
+              placeholder={tx('Търси индустрия...', 'Search industry...')}
               className="pl-8 pr-3 py-1.5 rounded-lg border border-border bg-bg text-xs text-ink outline-none focus:border-indigo-500 w-52"
             />
           </div>
@@ -188,7 +193,7 @@ export default function StocksByIndustryView({ onSelectSymbol, onOpenScreener }:
                     onClick={() => setDrill({ sector: sec.name })}
                     className="text-sm font-black text-ink hover:text-indigo-400 cursor-pointer transition-colors"
                   >
-                    Сектор: {sec.name} ({sec.stocks} акции · {fmtCompactMoney(sec.marketCap)})
+                    {tx('Сектор:', 'Sector:')} {sec.name} ({sec.stocks} {tx('акции', 'stocks')} · {fmtCompactMoney(sec.marketCap)})
                   </button>
                   <span className={`text-xs font-mono font-bold ${(sec.change1Y || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     1Y: {fmtPct(sec.change1Y)}

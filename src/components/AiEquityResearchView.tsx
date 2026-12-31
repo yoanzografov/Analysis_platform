@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Stock } from '../types';
 import { GLOBAL_TICKERS_CATALOG } from '../utils/globalTickersCatalog';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface GeminiModelOption {
   id: string;
@@ -182,6 +183,7 @@ function MarkdownReport({ content }: { content: string }) {
 }
 
 export default function AiEquityResearchView({ stocks }: Props) {
+  const { lang, tx } = useLanguage();
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const [ticker, setTicker] = useState('NVDA');
@@ -190,7 +192,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
   const [asOfDate, setAsOfDate] = useState(todayIso);
 
   const [models, setModels] = useState<GeminiModelOption[]>([
-    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Препоръчан)', supportsThinking: true },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Recommended)', supportsThinking: true },
     { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (Deep Thinking)', supportsThinking: true },
     { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (Ultra Fast)', supportsThinking: true },
     { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', supportsThinking: true },
@@ -276,7 +278,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
 
   const runAnalysis = async (customFollowUp?: string) => {
     if (!ticker.trim() && !companyName.trim()) {
-      setError('Моля, въведете тикер или име на компания.');
+      setError(tx('Моля, въведете тикер или име на компания.', 'Please enter a ticker or company name.'));
       return;
     }
 
@@ -314,9 +316,12 @@ export default function AiEquityResearchView({ stocks }: Props) {
       if (!res.ok) {
         if (data?.code === 'API_KEY_INVALID' || String(data?.error || '').includes('API_KEY_INVALID') || String(data?.error || '').includes('API key not valid')) {
           setShowKeyInput(true);
-          throw new Error('Невалиден или изтекъл Gemini API ключ. Моля, поставете валиден ключ от Google AI Studio (AIzaSy...) в полето по-горе и натиснете „Запази“.');
+          throw new Error(tx(
+            'Невалиден или изтекъл Gemini API ключ. Моля, поставете валиден ключ от Google AI Studio (AIzaSy...) в полето по-горе и натиснете „Запази“.',
+            'Invalid or expired Gemini API key. Please paste a valid Google AI Studio key (AIzaSy...) in the field above and click Save.'
+          ));
         }
-        throw new Error(data?.error || 'Грешка при генериране на анализа.');
+        throw new Error(data?.error || tx('Грешка при генериране на анализа.', 'Error generating analysis.'));
       }
 
       const assistantMsg: ChatMessage = {
@@ -333,7 +338,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
         setMessages([assistantMsg]);
       }
     } catch (err: any) {
-      setError(err?.message || 'Неуспешна връзка с AI сървъра.');
+      setError(err?.message || tx('Неуспешна връзка с AI сървъра.', 'Failed to connect to the AI server.'));
     } finally {
       setLoading(false);
     }
@@ -343,12 +348,18 @@ export default function AiEquityResearchView({ stocks }: Props) {
     const cleanTick = ticker.trim().toUpperCase() || 'NVDA';
     const cleanName = companyName.trim() || cleanTick;
     const cleanExch = exchange.trim() || 'NASDAQ';
-    const dateLabel = isHistorical ? asOfDate : `${asOfDate} (Текуща)`;
-    const shortQuery = `Тикер: ${cleanTick}\nКомпания: ${cleanName}\nБорса: ${cleanExch}\nКъм дата: ${dateLabel}\n\nАнализирай компанията ${cleanName} (${cleanTick}, ${cleanExch}) на български език към дата ${dateLabel}.`;
+    const dateLabel = isHistorical ? asOfDate : `${asOfDate} (${tx('Текуща', 'Current')})`;
+    const shortQuery = tx(
+      `Тикер: ${cleanTick}\nКомпания: ${cleanName}\nБорса: ${cleanExch}\nКъм дата: ${dateLabel}\n\nАнализирай компанията ${cleanName} (${cleanTick}, ${cleanExch}) на български език към дата ${dateLabel}.`,
+      `Ticker: ${cleanTick}\nCompany: ${cleanName}\nExchange: ${cleanExch}\nAs of Date: ${dateLabel}\n\nAnalyze ${cleanName} (${cleanTick}, ${cleanExch}) in English as of ${dateLabel}.`
+    );
 
     try {
       navigator.clipboard.writeText(shortQuery);
-      setGeminiToast(`✓ Параметрите за ${cleanTick} (${cleanExch}, ${asOfDate}) са копирани — влез в Google акаунта си в новия прозорец и натисни Ctrl+V / Cmd+V.`);
+      setGeminiToast(tx(
+        `✓ Параметрите за ${cleanTick} (${cleanExch}, ${asOfDate}) са копирани — влез в Google акаунта си в новия прозорец и натисни Ctrl+V / Cmd+V.`,
+        `✓ Parameters for ${cleanTick} (${cleanExch}, ${asOfDate}) copied — sign into your Google account in the new window and press Ctrl+V / Cmd+V.`
+      ));
       setTimeout(() => setGeminiToast(''), 7000);
     } catch {}
 
@@ -363,12 +374,24 @@ export default function AiEquityResearchView({ stocks }: Props) {
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const origin = window.location.origin;
 
+    const winStrings = {
+      loading: tx('Извличане на данни и генериране на анализ по MASTER PROMPT 5.0...', 'Fetching data and generating MASTER PROMPT 5.0 analysis...'),
+      errFallback: tx('Грешка при анализа', 'Analysis error'),
+      donePrefix: tx('✓ Анализът е готов (', '✓ Analysis complete ('),
+      errPrefix: tx('Грешка: ', 'Error: '),
+      reqFailed: tx('Неуспешна заявка', 'Request failed'),
+      qTicker: tx('Тикер: ', 'Ticker: '),
+      qCompany: tx('Компания: ', 'Company: '),
+      qExchange: tx('Борса: ', 'Exchange: '),
+      qDate: tx('Към дата: ', 'As of Date: '),
+    };
+
     win.document.open();
     win.document.write(`<!doctype html>
-<html lang="bg">
+<html lang="${lang}">
 <head>
   <meta charset="utf-8" />
-  <title>AI Анализ — ${esc(cleanTick)} (${esc(cleanExch)})</title>
+  <title>${tx('AI Анализ', 'AI Analysis')} — ${esc(cleanTick)} (${esc(cleanExch)})</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #f8fafc; min-height: 100vh; padding: 24px; }
@@ -395,17 +418,17 @@ export default function AiEquityResearchView({ stocks }: Props) {
 <body>
   <div class="wrap">
     <div class="card">
-      <div class="badge">AI Анализ — MASTER PROMPT 5.0</div>
+      <div class="badge">${tx('AI Анализ — MASTER PROMPT 5.0', 'AI Analysis — MASTER PROMPT 5.0')}</div>
       <h1>${esc(cleanName)} (${esc(cleanTick)})</h1>
       <div class="grid">
-        <div class="field"><label>Тикер *</label><input id="f_tick" value="${esc(cleanTick)}" /></div>
-        <div class="field"><label>Компания</label><input id="f_name" value="${esc(cleanName)}" /></div>
-        <div class="field"><label>Борса</label><input id="f_exch" value="${esc(cleanExch)}" /></div>
-        <div class="field"><label>Към дата ${isHistorical ? '(Историческа)' : '(Текуща)'}</label><input id="f_date" type="date" value="${esc(asOfDate)}" /></div>
+        <div class="field"><label>${tx('Тикер *', 'Ticker *')}</label><input id="f_tick" value="${esc(cleanTick)}" /></div>
+        <div class="field"><label>${tx('Компания', 'Company')}</label><input id="f_name" value="${esc(cleanName)}" /></div>
+        <div class="field"><label>${tx('Борса', 'Exchange')}</label><input id="f_exch" value="${esc(cleanExch)}" /></div>
+        <div class="field"><label>${tx('Към дата', 'As of Date')} ${isHistorical ? tx('(Историческа)', '(Historical)') : tx('(Текуща)', '(Current)')}</label><input id="f_date" type="date" value="${esc(asOfDate)}" /></div>
       </div>
       <div class="actions">
-        <button id="btnRun" class="btn-run" onclick="runLocalAnalysis()">▶ Анализирай компанията</button>
-        <button class="btn-go" onclick="goGemini()">Отвори Google Gemini →</button>
+        <button id="btnRun" class="btn-run" onclick="runLocalAnalysis()">▶ ${tx('Анализирай компанията', 'Analyze Company')}</button>
+        <button class="btn-go" onclick="goGemini()">${tx('Отвори Google Gemini →', 'Open Google Gemini →')}</button>
       </div>
       <div class="status" id="st"></div>
     </div>
@@ -415,6 +438,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
     var API_ORIGIN = ${JSON.stringify(origin)};
     var MODEL = ${JSON.stringify(selectedModel)};
     var USER_KEY = ${JSON.stringify(userApiKey || '')};
+    var STR = ${JSON.stringify(winStrings)};
     async function runLocalAnalysis() {
       var btn = document.getElementById('btnRun');
       var st = document.getElementById('st');
@@ -425,7 +449,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
       var dt = document.getElementById('f_date').value;
       btn.disabled = true;
       st.className = 'status';
-      st.innerText = 'Извличане на данни и генериране на анализ по MASTER PROMPT 5.0...';
+      st.innerText = STR.loading;
       out.style.display = 'none';
       try {
         var r = await fetch(API_ORIGIN + '/api/ai-equity-research', {
@@ -442,13 +466,13 @@ export default function AiEquityResearchView({ stocks }: Props) {
           })
         });
         var d = await r.json();
-        if (!r.ok) throw new Error(d && d.error ? d.error : 'Грешка при анализа');
+        if (!r.ok) throw new Error(d && d.error ? d.error : STR.errFallback);
         out.textContent = d.markdown || '';
         out.style.display = 'block';
-        st.innerText = '✓ Анализът е готов (' + (d.modelUsed || MODEL) + ')';
+        st.innerText = STR.donePrefix + (d.modelUsed || MODEL) + ')';
       } catch (e) {
         st.className = 'status err';
-        st.innerText = 'Грешка: ' + (e && e.message ? e.message : 'Неуспешна заявка');
+        st.innerText = STR.errPrefix + (e && e.message ? e.message : STR.reqFailed);
       } finally {
         btn.disabled = false;
       }
@@ -458,7 +482,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
       var name = document.getElementById('f_name').value.trim();
       var exch = document.getElementById('f_exch').value.trim();
       var dt = document.getElementById('f_date').value;
-      var q = 'Тикер: ' + tick + '\\nКомпания: ' + name + '\\nБорса: ' + exch + '\\nКъм дата: ' + dt;
+      var q = STR.qTicker + tick + '\\n' + STR.qCompany + name + '\\n' + STR.qExchange + exch + '\\n' + STR.qDate + dt;
       if (navigator.clipboard) { try { navigator.clipboard.writeText(q); } catch(e) {} }
       window.location.href = 'https://gemini.google.com/app';
     }
@@ -544,7 +568,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
     const printWin = window.open('', '_blank', 'width=960,height=800');
     if (!printWin) return;
     printWin.document.write(`<!doctype html>
-<html lang="bg">
+<html lang="${lang}">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(ticker || 'Analysis')} — MASTER Equity Research 4.0 (${escapeHtml(asOfDate)})</title>
@@ -572,7 +596,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
   <div class="report-header">
     <div>
       <div class="report-title">${escapeHtml(companyName || ticker)} (${escapeHtml(ticker)})</div>
-      <div class="report-meta">Борса: ${escapeHtml(exchange || '—')} · Към дата: ${escapeHtml(asOfDate)} · Модел: ${escapeHtml(selectedModel)}</div>
+      <div class="report-meta">${tx('Борса:', 'Exchange:')} ${escapeHtml(exchange || '—')} · ${tx('Към дата:', 'As of Date:')} ${escapeHtml(asOfDate)} · ${tx('Модел:', 'Model:')} ${escapeHtml(selectedModel)}</div>
     </div>
     <div class="report-meta">MASTER PROMPT 5.0 · Equity Research</div>
   </div>
@@ -594,10 +618,13 @@ export default function AiEquityResearchView({ stocks }: Props) {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-ink">
-                AI Анализ — MASTER PROMPT 5.0
+                {tx('AI Анализ — MASTER PROMPT 5.0', 'AI Equity Research — MASTER PROMPT 5.0')}
               </h2>
               <p className="text-xs text-ink-muted">
-                Институционален Equity Research &amp; Value Investing терминал (Buffett / Munger, 10-г. DCF, Reverse DCF, Margin of Safety)
+                {tx(
+                  'Институционален Equity Research & Value Investing терминал (Buffett / Munger, 10-г. DCF, Reverse DCF, Margin of Safety)',
+                  'Institutional Equity Research & Value Investing terminal (Buffett / Munger, 10Y DCF, Reverse DCF, Margin of Safety)'
+                )}
               </p>
             </div>
           </div>
@@ -611,10 +638,10 @@ export default function AiEquityResearchView({ stocks }: Props) {
                   ? 'border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink'
                   : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
               }`}
-              title="Настройка на Gemini API ключ"
+              title={tx('Настройка на Gemini API ключ', 'Configure Gemini API key')}
             >
               <Key className="w-3.5 h-3.5 text-amber-400" />
-              <span>{userApiKey ? 'API Ключ ✓' : serverHasKey ? 'API Ключ' : 'Добави API Ключ'}</span>
+              <span>{userApiKey ? tx('API Ключ ✓', 'API Key ✓') : serverHasKey ? tx('API Ключ', 'API Key') : tx('Добави API Ключ', 'Add API Key')}</span>
             </button>
 
             {messages.length > 0 && (
@@ -625,7 +652,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
                   className="px-3 py-1.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Копирано' : 'Копирай'}</span>
+                  <span>{copied ? tx('Копирано', 'Copied') : tx('Копирай', 'Copy')}</span>
                 </button>
                 <button
                   type="button"
@@ -639,7 +666,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
                   type="button"
                   onClick={handleExportPdf}
                   className="px-3 py-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/15 hover:bg-indigo-500/25 text-xs font-bold text-indigo-300 inline-flex items-center gap-1.5 cursor-pointer"
-                  title="Експортирай анализа в PDF"
+                  title={tx('Експортирай анализа в PDF', 'Export analysis to PDF')}
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>PDF</span>
@@ -648,7 +675,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
                   type="button"
                   onClick={() => { setMessages([]); setError(''); }}
                   className="p-1.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer"
-                  title="Изчисти анализа"
+                  title={tx('Изчисти анализа', 'Clear analysis')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
@@ -667,7 +694,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
               type="password"
               value={keyDraft}
               onChange={e => setKeyDraft(e.target.value)}
-              placeholder="Постави твоя ключ от Google AI Studio (AIzaSy...)"
+              placeholder={tx('Постави твоя ключ от Google AI Studio (AIzaSy...)', 'Paste your Google AI Studio key (AIzaSy...)')}
               className="flex-1 bg-card border border-border rounded-lg px-3 py-1.5 text-xs text-ink font-mono focus:outline-none focus:border-amber-500/50"
             />
             <div className="flex items-center gap-2 shrink-0">
@@ -676,7 +703,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
                 onClick={handleSaveApiKey}
                 className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer"
               >
-                Запази
+                {tx('Запази', 'Save')}
               </button>
               <a
                 href="https://aistudio.google.com/app/apikey"
@@ -684,7 +711,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
                 rel="noopener noreferrer"
                 className="px-2.5 py-1.5 rounded-lg border border-border text-[11px] font-bold text-ink-muted hover:text-ink inline-flex items-center gap-1"
               >
-                <span>Вземи ключ</span>
+                <span>{tx('Вземи ключ', 'Get Key')}</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
@@ -695,7 +722,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Ticker with autocomplete */}
           <div className="relative">
-            <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">Тикер *</label>
+            <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">{tx('Тикер *', 'Ticker *')}</label>
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-ink-faint absolute left-3 top-2.5 pointer-events-none" />
               <input
@@ -735,7 +762,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
 
           {/* Company Name */}
           <div>
-            <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">Компания</label>
+            <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">{tx('Компания', 'Company')}</label>
             <input
               type="text"
               value={companyName}
@@ -747,7 +774,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
 
           {/* Exchange */}
           <div>
-            <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">Борса</label>
+            <label className="block text-[10px] font-black uppercase text-ink-faint mb-1">{tx('Борса', 'Exchange')}</label>
             <input
               type="text"
               value={exchange}
@@ -761,7 +788,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
           <div>
             <label className="block text-[10px] font-black uppercase text-ink-faint mb-1 flex items-center gap-1">
               <Calendar className="w-3 h-3 text-indigo-400" />
-              <span>Към дата {isHistorical ? '(Историческа)' : '(Текуща)'}</span>
+              <span>{tx('Към дата', 'As of Date')} {isHistorical ? tx('(Историческа)', '(Historical)') : tx('(Текуща)', '(Current)')}</span>
             </label>
             <input
               type="date"
@@ -778,7 +805,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-2 bg-bg border border-border rounded-xl px-3 py-1.5">
               <Cpu className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              <span className="text-[11px] font-bold text-ink-muted whitespace-nowrap">Модел:</span>
+              <span className="text-[11px] font-bold text-ink-muted whitespace-nowrap">{tx('Модел:', 'Model:')}</span>
               <select
                 value={selectedModel}
                 onChange={e => setSelectedModel(e.target.value)}
@@ -803,12 +830,12 @@ export default function AiEquityResearchView({ stocks }: Props) {
               {loading ? (
                 <>
                   <Sparkles className="w-4 h-4 animate-spin" />
-                  <span>Анализиране...</span>
+                  <span>{tx('Анализиране...', 'Analyzing...')}</span>
                 </>
               ) : (
                 <>
                   <Play className="w-4 h-4 fill-current" />
-                  <span>Анализирай компанията</span>
+                  <span>{tx('Анализирай компанията', 'Analyze Company')}</span>
                 </>
               )}
             </button>
@@ -817,10 +844,10 @@ export default function AiEquityResearchView({ stocks }: Props) {
               type="button"
               onClick={handleOpenInGeminiWindow}
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-emerald-600/20 transition-all"
-              title="Отвори в нов прозорец"
+              title={tx('Отвори в нов прозорец', 'Open in new window')}
             >
               <ExternalLink className="w-4 h-4" />
-              <span>Отвори в нов прозорец</span>
+              <span>{tx('Отвори в нов прозорец', 'Open in New Window')}</span>
             </button>
           </div>
         </div>
@@ -844,10 +871,16 @@ export default function AiEquityResearchView({ stocks }: Props) {
         <div className="rounded-2xl border border-border bg-card/60 p-10 text-center space-y-3 shadow-xs">
           <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mx-auto" />
           <div className="text-sm font-black text-ink">
-            Извличане на реални данни от Yahoo Finance / SEC EDGAR и генериране на анализ с {selectedModel}...
+            {tx(
+              `Извличане на реални данни от Yahoo Finance / SEC EDGAR и генериране на анализ с ${selectedModel}...`,
+              `Fetching live data from Yahoo Finance / SEC EDGAR and generating analysis with ${selectedModel}...`
+            )}
           </div>
           <p className="text-xs text-ink-muted">
-            Пълният 17-точков институционален анализ (вкл. 10-годишен DCF и Reverse DCF) обикновено отнема 15–40 секунди.
+            {tx(
+              'Пълният 17-точков институционален анализ (вкл. 10-годишен DCF и Reverse DCF) обикновено отнема 15–40 секунди.',
+              'The full 17-point institutional analysis (incl. 10-year DCF and Reverse DCF) typically takes 15–40 seconds.'
+            )}
           </p>
         </div>
       )}
@@ -865,21 +898,21 @@ export default function AiEquityResearchView({ stocks }: Props) {
             >
               {msg.role === 'user' ? (
                 <div className="text-xs font-bold text-indigo-300">
-                  Уточняващ въпрос: <span className="text-ink font-medium">{msg.text}</span>
+                  {tx('Уточняващ въпрос:', 'Follow-up Question:')} <span className="text-ink font-medium">{msg.text}</span>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {msg.modelUsed && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50 text-[11px] text-ink-faint">
-                      <span>Модел: <strong className="text-indigo-400 font-mono">{msg.modelUsed}</strong></span>
-                      <span>Референтна дата: <strong className="text-ink font-mono">{asOfDate}</strong></span>
+                      <span>{tx('Модел:', 'Model:')} <strong className="text-indigo-400 font-mono">{msg.modelUsed}</strong></span>
+                      <span>{tx('Референтна дата:', 'Reference Date:')} <strong className="text-ink font-mono">{asOfDate}</strong></span>
                     </div>
                   )}
                   <MarkdownReport content={msg.text} />
 
                   {msg.groundedSources && msg.groundedSources.length > 0 && (
                     <div className="pt-3 mt-4 border-t border-border/50">
-                      <div className="text-[10px] font-black uppercase text-ink-faint mb-2">Проверени източници (Google Search):</div>
+                      <div className="text-[10px] font-black uppercase text-ink-faint mb-2">{tx('Проверени източници (Google Search):', 'Verified Sources (Google Search):')}</div>
                       <div className="flex flex-wrap gap-1.5">
                         {msg.groundedSources.map((src, si) => (
                           <a
@@ -913,7 +946,10 @@ export default function AiEquityResearchView({ stocks }: Props) {
               type="text"
               value={followUpInput}
               onChange={e => setFollowUpInput(e.target.value)}
-              placeholder="Задай уточняващ въпрос по анализа (напр. Преизчисли DCF при WACC 10%, или Продължи с детайли)..."
+              placeholder={tx(
+                'Задай уточняващ въпрос по анализа (напр. Преизчисли DCF при WACC 10%, или Продължи с детайли)...',
+                'Ask a follow-up question on the analysis (e.g. Recalculate DCF at 10% WACC, or Expand on details)...'
+              )}
               className="flex-1 bg-bg border border-border rounded-xl px-3.5 py-2 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-indigo-500/50"
             />
             <button
@@ -922,7 +958,7 @@ export default function AiEquityResearchView({ stocks }: Props) {
               className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              <span>Изпрати</span>
+              <span>{tx('Изпрати', 'Send')}</span>
             </button>
           </form>
         </div>

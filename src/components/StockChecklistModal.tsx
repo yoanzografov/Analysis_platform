@@ -1,3 +1,4 @@
+import { useLanguage } from '../contexts/LanguageContext';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Stock } from '../types';
 import { X, ExternalLink, Info, Lock, CheckSquare, Square, RefreshCw, CheckCircle2, PlusCircle, Check, ChevronRight, ChevronDown, TrendingUp, Clock, Wrench, Calculator, Search, Smartphone, Table, RotateCcw } from 'lucide-react';
@@ -74,7 +75,7 @@ export const EXACT_SHEET_ROWS: SheetRowDefinition[] = [
   { rowNum: 6, label: "--- FINANCIAL METRICS ---", defaultVal: "", cellType: "default" },
   { rowNum: 7, label: "Current Price", defaultVal: "", cellType: "yellow-input", note: "Текуща пазарна цена на акцията в реално време ($).\nСинхронизира се автоматично от борсовите котировки." },
   { rowNum: 8, label: "52 week low / 52 week high", defaultVal: "", cellType: "yellow-input", note: "52-седмично най-ниско и най-високо ценово равнище (52 Week Low / 52 Week High).\nПоказва ценовия диапазон на акцията за последната 1 година (52 седмици)." },
-  { rowNum: 9, label: "Market Cap (в хил.)", defaultVal: "", cellType: "yellow-input", note: "Пазарна капитализация на компанията в хиляди ($ in thousands).\nОбщата пазарна стойност на всички акции в обращение." },
+  { rowNum: 9, label: "Market Cap (in K)", defaultVal: "", cellType: "yellow-input", note: "Пазарна капитализация на компанията в хиляди ($ in thousands).\nОбщата пазарна стойност на всички акции в обращение." },
   { rowNum: 10, label: "P/E Ratio", defaultVal: "", cellType: "yellow-input", formulaStr: "PE Ratio = Stock Price / Earnings Per Share", flagRules: { green: "≤ 15 (Ниско)", yellow: "15 - 25 (Средно)", red: "> 25 (Високо)" }, note: `PE Ratio = Stock Price / Earnings Per Share
 ДРУГА ФОРМУЛА: PE Ratio = Market Cap / Net Income
 
@@ -183,12 +184,12 @@ Dividend Yield = (Годишен дивидент на акция / Цена н�
 ];
 
 export const CHECKLIST_SECTIONS = [
-  { id: 1, title: '🏢 1. ИНФОРМАЦИЯ ЗА КОМПАНИЯТА (COMPANY OVERVIEW)', rows: [1, 2, 3, 4, 7, 8, 9] },
-  { id: 2, title: '📊 2. ФИНАНСОВИ КОЕФИЦИЕНТИ & ОЦЕНКА (VALUATION METRICS)', rows: [10, 11, 12, 13, 14, 15, 16, 17, 18] },
-  { id: 3, title: '📈 3. ПРИХОДИ, МАРЖОВЕ & ПЕЧАЛБА (INCOME STATEMENT & MARGINS)', rows: [19, 20, 21, 22, 23, 24, 25, 26, 27] },
-  { id: 4, title: '⚖️ 4. БАЛАНСОВ ОТЧЕТ & ЗАДЪЛЖЕНИЯ (BALANCE SHEET & SOLVENCY)', rows: [28, 29, 30, 31, 32, 33, 34, 35] },
-  { id: 5, title: '💵 5. ПАРИЧНИ ПОТОЦИ (CASH FLOW ANALYSIS)', rows: [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47] },
-  { id: 6, title: '🏆 6. ДОПЪЛНИТЕЛНИ ФИНАНСОВИ ФЛАГОВЕ & КОЕФИЦИЕНТИ (ADDITIONAL FINANCIAL FLAGS)', rows: [48, 49, 50, 51, 52, 53, 54] },
+  { id: 1, title: '🏢 1. ИНФОРМАЦИЯ ЗА КОМПАНИЯТА (COMPANY OVERVIEW)', titleEn: '🏢 1. COMPANY OVERVIEW', rows: [1, 2, 3, 4, 7, 8, 9] },
+  { id: 2, title: '📊 2. ФИНАНСОВИ КОЕФИЦИЕНТИ & ОЦЕНКА (VALUATION METRICS)', titleEn: '📊 2. VALUATION METRICS & RATIOS', rows: [10, 11, 12, 13, 14, 15, 16, 17, 18] },
+  { id: 3, title: '📈 3. ПРИХОДИ, МАРЖОВЕ & ПЕЧАЛБА (INCOME STATEMENT & MARGINS)', titleEn: '📈 3. INCOME STATEMENT & MARGINS', rows: [19, 20, 21, 22, 23, 24, 25, 26, 27] },
+  { id: 4, title: '⚖️ 4. БАЛАНСОВ ОТЧЕТ & ЗАДЪЛЖЕНИЯ (BALANCE SHEET & SOLVENCY)', titleEn: '⚖️ 4. BALANCE SHEET & SOLVENCY', rows: [28, 29, 30, 31, 32, 33, 34, 35] },
+  { id: 5, title: '💵 5. ПАРИЧНИ ПОТОЦИ (CASH FLOW ANALYSIS)', titleEn: '💵 5. CASH FLOW ANALYSIS', rows: [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47] },
+  { id: 6, title: '🏆 6. ДОПЪЛНИТЕЛНИ ФИНАНСОВИ ФЛАГОВЕ & КОЕФИЦИЕНТИ (ADDITIONAL FINANCIAL FLAGS)', titleEn: '🏆 6. ADDITIONAL FINANCIAL FLAGS & RATIOS', rows: [48, 49, 50, 51, 52, 53, 54] },
 ];
 
 export const ALL_CHECKABLE_ROW_NUMS = CHECKLIST_SECTIONS.flatMap(s => s.rows);
@@ -396,6 +397,7 @@ export function formatLargeNum(num: number | null | undefined): string {
 }
 
 export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [], onSaveToTable, onLiveTickerLoaded, liveTickerData = null, clearSignal = 0, externalViewMode, baseCurrency = 'USD', embedded = false }: StockChecklistModalProps) {
+  const { tx, isEn } = useLanguage();
   const [selectedTicker, setSelectedTicker] = useState<string>(stock?.ticker || '');
   const lastLoadedBySelfRef = useRef<string>('');
   const [activeInfoModalRow, setActiveInfoModalRow] = useState<SheetRowDefinition | null>(null);
@@ -1368,7 +1370,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
       // 4. Toast notification
       const rowDef = EXACT_SHEET_ROWS.find(r => r.rowNum === rowNum);
       const label = rowDef ? `Ред ${rowNum} (${rowDef.label})` : `Ред ${rowNum}`;
-      setSavedSuccessMsg(`${label} е запазен! ✓`);
+      setSavedSuccessMsg(tx(`${label} е запазен! ✓`, `${label} saved! ✓`));
       setTimeout(() => {
         setSavedSuccessMsg(prev => (prev?.includes(`Ред ${rowNum}`) ? null : prev));
       }, 2500);
@@ -1403,9 +1405,9 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
       // 3. Toast notification for cancellation
       const rowDef = EXACT_SHEET_ROWS.find(r => r.rowNum === rowNum);
       const label = rowDef ? `Ред ${rowNum}` : `Ред`;
-      setSavedSuccessMsg(`Промените по ${label} бяха отменени (ESC)`);
+      setSavedSuccessMsg(tx(`Промените по ${label} бяха отменени (ESC)`, `Changes to ${label} cancelled (ESC)`));
       setTimeout(() => {
-        setSavedSuccessMsg(prev => (prev?.includes('отменени') ? null : prev));
+        setSavedSuccessMsg(prev => (prev?.includes('отменени') || prev?.includes('cancelled') ? null : prev));
       }, 2000);
     }
   };
@@ -1570,14 +1572,14 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
   const handleSaveToMainTable = () => {
     const cleanSym = (selectedTicker || userInputs['2'] || '').toUpperCase().trim();
     if (!cleanSym) {
-      alert('Моля, изберете или въведете тикер на компания първо!');
+      alert(tx('Моля, изберете или въведете тикер на компания първо!', 'Please select or enter a stock ticker first!'));
       return;
     }
 
     saveChecklistToStorage(cleanSym, userInputs, checkedRows);
     syncToMainTable(cleanSym);
 
-    setSavedSuccessMsg(`Акцията ${cleanSym} и данните от чек-листа са запазени успешно! ✓`);
+    setSavedSuccessMsg(tx(`Акцията ${cleanSym} и данните от чек-листа са запазени успешно! ✓`, `${cleanSym} and checklist data saved successfully! ✓`));
     setTimeout(() => setSavedSuccessMsg(null), 4000);
   };
 
@@ -1628,9 +1630,9 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
     if (rowNum === 10) {
       const level = userInputs['10_level'];
-      if (level === 'low') return userInputs['10'] ? `${userInputs['10']} (Ниско)` : 'Ниско';
-      if (level === 'mid') return userInputs['10'] ? `${userInputs['10']} (Средно)` : 'Средно';
-      if (level === 'high') return userInputs['10'] ? `${userInputs['10']} (Високо)` : 'Високо';
+      if (level === 'low') return userInputs['10'] ? `${userInputs['10']} (${tx('Ниско', 'Low')})` : tx('Ниско', 'Low');
+      if (level === 'mid') return userInputs['10'] ? `${userInputs['10']} (${tx('Средно', 'Mid')})` : tx('Средно', 'Mid');
+      if (level === 'high') return userInputs['10'] ? `${userInputs['10']} (${tx('Високо', 'High')})` : tx('Високо', 'High');
       return userInputs['10'] || '';
     }
 
@@ -1726,9 +1728,9 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
     const flagType = getMetricFlagType(rowNum, valStr);
     if (!flagType) return null;
 
-    let badgeText = flagType === 'green' ? '🟢 Зелен' : flagType === 'yellow' ? '🟡 Жълт' : '🔴 Червен';
+    let badgeText = flagType === 'green' ? tx('🟢 Зелен', '🟢 Green') : flagType === 'yellow' ? tx('🟡 Жълт', '🟡 Yellow') : tx('🔴 Червен', '🔴 Red');
     if (rowNum === 10) {
-      badgeText = flagType === 'green' ? '🟢 Ниско' : flagType === 'yellow' ? '🟡 Средно' : '🔴 Високо';
+      badgeText = flagType === 'green' ? tx('🟢 Ниско', '🟢 Low') : flagType === 'yellow' ? tx('🟡 Средно', '🟡 Mid') : tx('🔴 Високо', '🔴 High');
     }
 
     return (
@@ -1787,7 +1789,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             type="button"
             onClick={() => handleToggleCheck(rowNum)}
             className="w-7 h-7 rounded-lg hover:bg-indigo-500/10 text-ink-muted hover:text-emerald-400 cursor-pointer transition-all inline-flex items-center justify-center active:scale-90"
-            title={isChecked ? "Маркиран като прегледан" : "Маркирай като прегледан"}
+            title={isChecked ? tx('Маркиран като прегледан', 'Marked as reviewed') : tx('Маркирай като прегледан', 'Mark as reviewed')}
           >
             {isChecked ? (
               <CheckSquare className="w-4 h-4 text-emerald-400 fill-emerald-500/20" />
@@ -1805,7 +1807,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 {row.label}
               </span>
               {isReadOnlyCell && (
-                <Lock className="w-3.5 h-3.5 text-indigo-400 shrink-0" title="Автоматично изчислено" />
+                <Lock className="w-3.5 h-3.5 text-indigo-400 shrink-0" title={tx('Автоматично изчислено', 'Auto-calculated')} />
               )}
             </div>
             {rowNum !== 7 && renderStatusBadge(rowNum, getEffectiveMetricVal(rowNum))}
@@ -1882,12 +1884,12 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                       ? 'bg-rose-500/15 border-rose-500/40 text-rose-400 hover:bg-rose-500/25'
                       : 'bg-bg border-border text-ink-muted hover:border-indigo-500/40 hover:text-ink'
                   }`}
-                  title="Изберете оценка за P/E: Ниско (≤ 15), Средно (15 - 25), Високо (> 25)"
+                  title={tx('Изберете оценка за P/E: Ниско (≤ 15), Средно (15 - 25), Високо (> 25)', 'Select P/E tier: Low (≤ 15), Mid (15 - 25), High (> 25)')}
                 >
-                  <option value="" className="bg-bg-card text-ink-muted">-- P/E Ниво --</option>
-                  <option value="low" className="bg-bg-card text-emerald-400 font-bold">🟢 Ниско (≤ 15)</option>
-                  <option value="mid" className="bg-bg-card text-amber-400 font-bold">🟡 Средно (15 - 25)</option>
-                  <option value="high" className="bg-bg-card text-rose-400 font-bold">🔴 Високо (&gt; 25)</option>
+                  <option value="" className="bg-bg-card text-ink-muted">{tx('-- P/E Ниво --', '-- P/E Tier --')}</option>
+                  <option value="low" className="bg-bg-card text-emerald-400 font-bold">{tx('🟢 Ниско (≤ 15)', '🟢 Low (≤ 15)')}</option>
+                  <option value="mid" className="bg-bg-card text-amber-400 font-bold">{tx('🟡 Средно (15 - 25)', '🟡 Mid (15 - 25)')}</option>
+                  <option value="high" className="bg-bg-card text-rose-400 font-bold">{tx('🔴 Високо (> 25)', '🔴 High (> 25)')}</option>
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 pointer-events-none text-current opacity-70" />
               </div>
@@ -2008,7 +2010,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 type="text"
                 value={displayVal}
                 readOnly={isReadOnlyCell}
-                placeholder={isReadOnlyCell ? "🔒 Изчислено" : "Попълнете..."}
+                placeholder={isReadOnlyCell ? tx('🔒 Изчислено', '🔒 Calculated') : tx('Попълнете...', 'Enter...')}
                 onFocus={() => !isReadOnlyCell && handleFocusRow(rowNum)}
                 onKeyDown={e => !isReadOnlyCell && handleKeyDownRow(e, rowNum)}
                 onChange={e => handleInputChange(rowNum, e.target.value)}
@@ -2030,7 +2032,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
               type="button"
               onClick={() => setActiveInfoModalRow(row)}
               className="w-7 h-7 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 border border-indigo-500/20 hover:border-indigo-500/40 transition-all cursor-pointer inline-flex items-center justify-center shadow-xs hover:scale-105 active:scale-95"
-              title="Формула, правила за оцветяване & разяснения"
+              title={tx('Формула, правила за оцветяване & разяснения', 'Formula, color thresholds & notes')}
             >
               <Info className="w-3.5 h-3.5" />
             </button>
@@ -2079,7 +2081,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 handleToggleCheck(rowNum);
               }}
               className="mt-0.5 w-6 h-6 rounded-lg text-ink-muted hover:text-emerald-400 cursor-pointer transition-all inline-flex items-center justify-center shrink-0 active:scale-90"
-              title={isChecked ? "Маркиран като прегледан" : "Маркирай като прегледан"}
+              title={isChecked ? tx('Маркиран като прегледан', 'Marked as reviewed') : tx('Маркирай като прегледан', 'Mark as reviewed')}
             >
               {isChecked ? (
                 <CheckSquare className="w-5 h-5 text-emerald-400 fill-emerald-500/20" />
@@ -2096,7 +2098,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                   {row.label}
                 </span>
                 {isReadOnlyCell && (
-                  <Lock className="w-3.5 h-3.5 text-indigo-400 shrink-0" title="Автоматично изчислено" />
+                  <Lock className="w-3.5 h-3.5 text-indigo-400 shrink-0" title={tx('Автоматично изчислено', 'Auto-calculated')} />
                 )}
               </div>
             </div>
@@ -2112,7 +2114,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                   setActiveInfoModalRow(row);
                 }}
                 className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 inline-flex items-center justify-center cursor-pointer hover:bg-indigo-500/20 active:scale-95"
-                title="Формула, правила за оцветяване & разяснения"
+                title={tx('Формула, правила за оцветяване & разяснения', 'Formula, color thresholds & notes')}
               >
                 <Info className="w-3.5 h-3.5" />
               </button>
@@ -2170,7 +2172,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 onFocus={() => handleFocusRow(10)}
                 onKeyDown={e => handleKeyDownRow(e, 10)}
                 onChange={e => handleInputChange('10', e.target.value)}
-                placeholder="P/E стойност..."
+                placeholder={tx('P/E стойност...', 'P/E value...')}
                 className="w-full h-9 px-3 py-1.5 rounded-lg border bg-bg border-border focus:border-indigo-500 font-mono font-bold text-xs outline-none text-ink transition-all"
               />
               <div className="relative inline-flex items-center w-full">
@@ -2188,12 +2190,12 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                       ? 'bg-rose-500/15 border-rose-500/40 text-rose-400'
                       : 'bg-bg border-border text-ink-muted'
                   }`}
-                  title="Изберете оценка за P/E: Ниско (≤ 15), Средно (15 - 25), Високо (> 25)"
+                  title={tx('Изберете оценка за P/E: Ниско (≤ 15), Средно (15 - 25), Високо (> 25)', 'Select P/E tier: Low (≤ 15), Mid (15 - 25), High (> 25)')}
                 >
-                  <option value="" className="bg-bg-card text-ink-muted">-- P/E Ниво --</option>
-                  <option value="low" className="bg-bg-card text-emerald-400 font-bold">🟢 Ниско (≤ 15)</option>
-                  <option value="mid" className="bg-bg-card text-amber-400 font-bold">🟡 Средно (15 - 25)</option>
-                  <option value="high" className="bg-bg-card text-rose-400 font-bold">🔴 Високо (&gt; 25)</option>
+                  <option value="" className="bg-bg-card text-ink-muted">{tx('-- P/E Ниво --', '-- P/E Tier --')}</option>
+                  <option value="low" className="bg-bg-card text-emerald-400 font-bold">{tx('🟢 Ниско (≤ 15)', '🟢 Low (≤ 15)')}</option>
+                  <option value="mid" className="bg-bg-card text-amber-400 font-bold">{tx('🟡 Средно (15 - 25)', '🟡 Mid (15 - 25)')}</option>
+                  <option value="high" className="bg-bg-card text-rose-400 font-bold">{tx('🔴 Високо (> 25)', '🔴 High (> 25)')}</option>
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 pointer-events-none text-current opacity-70" />
               </div>
@@ -2312,7 +2314,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
               type="text"
               value={displayVal}
               readOnly={isReadOnlyCell}
-              placeholder={isReadOnlyCell ? "🔒 Автоматично изчислено" : "Попълнете стойност..."}
+              placeholder={isReadOnlyCell ? tx('🔒 Автоматично изчислено', '🔒 Auto-calculated') : tx('Попълнете стойност...', 'Enter value...')}
               onFocus={() => !isReadOnlyCell && handleFocusRow(rowNum)}
               onKeyDown={e => !isReadOnlyCell && handleKeyDownRow(e, rowNum)}
               onChange={e => handleInputChange(rowNum, e.target.value)}
@@ -2363,7 +2365,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 shadow-2xs" title="Всички въведени стойности и отметки се запазват автоматично при изход">
                   <Check className="w-3 h-3" />
-                  Запазено
+                  {tx('Запазено', 'Saved')}
                 </span>
               </div>
             )}
@@ -2375,11 +2377,11 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             <button
               onClick={handleSaveToMainTable}
               className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-500/20 cursor-pointer select-none"
-              title="Запази пресметнатата акция в Интерактивната Таблица на платформата"
+              title={tx('Запази пресметнатата акция в Интерактивната Таблица на платформата', 'Save this stock to the Interactive Table')}
             >
               <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">➕ Добави към Таблицата</span>
-              <span className="sm:hidden">Запази</span>
+              <span className="hidden sm:inline">{tx('➕ Добави към Таблицата', '➕ Add to Table')}</span>
+              <span className="sm:hidden">{tx('Запази', 'Save')}</span>
             </button>
 
             {/* Tools Dropdown Button */}
@@ -2415,7 +2417,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                       setShowProfitCalculatorModal(true);
                     }}
                     className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-bold text-ink hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer group"
-                    title="Отвори Stock Profit Calculator"
+                    title={tx('Отвори Stock Profit Calculator', 'Open Stock Profit Calculator')}
                   >
                     <Calculator className="w-4 h-4 text-amber-400 shrink-0" />
                     <span className="flex-1">Stock Profit Calculator</span>
@@ -2428,7 +2430,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                       setShowRoiCalculatorModal(true);
                     }}
                     className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-bold text-ink hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer group"
-                    title="Отвори CAGR Calculator (ROI)"
+                    title={tx('Отвори CAGR Calculator (ROI)', 'Open CAGR Calculator (ROI)')}
                   >
                     <Calculator className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span className="flex-1">CAGR Calculator (ROI)</span>
@@ -2441,10 +2443,10 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                       setShowInvestmentCalculatorModal(true);
                     }}
                     className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-bold text-ink hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer group"
-                    title="Отвори Сложна Лихва & Растеж"
+                    title={tx('Отвори Сложна Лихва & Растеж', 'Open Compound Interest Calculator')}
                   >
                     <TrendingUp className="w-4 h-4 text-indigo-400 shrink-0" />
-                    <span className="flex-1">Сложна Лихва & Растеж</span>
+                    <span className="flex-1">{tx('Сложна Лихва & Растеж', 'Compound Interest & Growth')}</span>
                   </button>
                 </div>
               )}
@@ -2460,16 +2462,16 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                     window.open(`${window.location.origin}${window.location.pathname}#checklist${symParam}`, '_blank');
                   }}
                   className="h-8 sm:h-9 px-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none shrink-0"
-                  title="Отвори в самостоятелен прозорец"
+                  title={tx('Отвори в самостоятелен прозорец', 'Open in separate window')}
                 >
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Нов прозорец</span>
+                  <span className="hidden sm:inline">{tx('Нов прозорец', 'New Window')}</span>
                 </button>
 
                 <button
                   onClick={handleCloseAndSave}
                   className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-border bg-card/80 hover:bg-border/60 transition-colors text-ink-muted hover:text-ink cursor-pointer inline-flex items-center justify-center select-none shrink-0"
-                  title="Запази и затвори (Save & Close)"
+                  title={tx('Запази и затвори (Save & Close)', 'Save & Close')}
                 >
                   <X className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
@@ -2492,10 +2494,10 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                     ? 'bg-indigo-600 text-white font-black shadow-xs'
                     : 'text-ink-muted hover:text-ink'
                 }`}
-                title="Преглед като адаптивни мобилни карти (без скрити елементи)"
+                title={tx('Преглед като адаптивни мобилни карти (без скрити елементи)', 'Responsive card layout')}
               >
                 <span>📱</span>
-                <span className="text-[11px]">Карти</span>
+                <span className="text-[11px]">{tx('Карти', 'Cards')}</span>
               </button>
               <button
                 type="button"
@@ -2505,10 +2507,10 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                     ? 'bg-indigo-600 text-white font-black shadow-xs'
                     : 'text-ink-muted hover:text-ink'
                 }`}
-                title="Преглед като класическа електронна таблица"
+                title={tx('Преглед като класическа електронна таблица', 'Classic spreadsheet table view')}
               >
                 <span>📊</span>
-                <span className="text-[11px]">Таблица</span>
+                <span className="text-[11px]">{tx('Таблица', 'Table')}</span>
               </button>
             </div>
           )}
@@ -2521,10 +2523,10 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                   window.open(window.location.origin + window.location.pathname + '#checklist', '_blank');
                 }}
                 className="h-8 px-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-extrabold text-xs border border-indigo-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none shadow-xs"
-                title="Отвори в нов прозорец"
+                title={tx('Отвори в нов прозорец', 'Open in new window')}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Нов прозорец</span>
+                <span className="hidden md:inline">{tx('Нов прозорец', 'New Window')}</span>
               </button>
             )}
 
@@ -2532,10 +2534,10 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
               <button
                 onClick={() => setShowReturnsBar(true)}
                 className="h-8 px-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-extrabold text-xs border border-indigo-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none shadow-xs"
-                title="Покажи лентата за историческа доходност"
+                title={tx('Покажи лентата за историческа доходност', 'Show historical returns bar')}
               >
                 <TrendingUp className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Доходност</span>
+                <span className="hidden md:inline">{tx('Доходност', 'Returns')}</span>
               </button>
             )}
 
@@ -2543,15 +2545,15 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
               <button
                 onClick={() => {
                   const sym = selectedTicker || userInputs['2'];
-                  if (window.confirm(`Сигурни ли сте, че искате да изчистите чек-листа${sym ? ` за ${sym}` : ''}?`)) {
+                  if (window.confirm(tx(`Сигурни ли сте, че искате да изчистите чек-листа${sym ? ` за ${sym}` : ''}?`, `Are you sure you want to clear the checklist${sym ? ` for ${sym}` : ''}?`))) {
                     handleClearAll(true);
                   }
                 }}
                 className="h-8 px-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-extrabold text-xs border border-red-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none shadow-xs"
-                title="Изчисти данните"
+                title={tx('Изчисти данните', 'Clear data')}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Изчисти</span>
+                <span className="hidden md:inline">{tx('Изчисти', 'Clear')}</span>
               </button>
             )}
           </div>
@@ -2562,10 +2564,10 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
       {/* Toast Notification Banner */}
       {savedSuccessMsg && (
         <div className={`px-4 sm:px-6 py-2 flex items-center justify-between text-xs font-bold shadow-md animate-in slide-in-from-top duration-200 text-white ${
-          savedSuccessMsg.includes('отменени') ? 'bg-amber-600/95' : 'bg-emerald-500'
+          (savedSuccessMsg.includes('отменени') || savedSuccessMsg.includes('cancelled')) ? 'bg-amber-600/95' : 'bg-emerald-500'
         }`}>
           <span className="flex items-center gap-2">
-            {savedSuccessMsg.includes('отменени') ? (
+            {(savedSuccessMsg.includes('отменени') || savedSuccessMsg.includes('cancelled')) ? (
               <RotateCcw className="w-4 h-4" />
             ) : (
               <Check className="w-4 h-4" />
@@ -2584,7 +2586,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
           <div className="flex items-center gap-2 shrink-0">
             <div className="flex items-center gap-1.5 text-indigo-400 font-extrabold text-[11px] uppercase tracking-wider bg-indigo-500/10 px-2 py-1 rounded-lg border border-indigo-500/20 shrink-0">
               <TrendingUp className="w-3.5 h-3.5" />
-              <span className="whitespace-nowrap">Доходност / ROI:</span>
+              <span className="whitespace-nowrap">{tx('Доходност / ROI:', 'Returns / ROI:')}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -2597,7 +2599,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 }}
                 disabled={isLoadingReturns}
                 className="p-0.5 rounded hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 transition-colors cursor-pointer ml-0.5"
-                title="Презареди историческата доходност и изчисли ROI"
+                title={tx('Презареди историческата доходност и изчисли ROI', 'Refresh historical returns & ROI')}
               >
                 <RotateCcw className={`w-3 h-3 ${isLoadingReturns ? 'animate-spin' : ''}`} />
               </button>
@@ -2638,12 +2640,12 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                   )}
                   {returnsData.ret3y.cagr != null && (
                     <span className="text-[10px] text-ink-faint font-medium">
-                      ({returnsData.ret3y.cagr >= 0 ? '+' : ''}{returnsData.ret3y.cagr.toFixed(1)}%/г)
+                      ({returnsData.ret3y.cagr >= 0 ? '+' : ''}{returnsData.ret3y.cagr.toFixed(1)}%/{tx('г', 'yr')})
                     </span>
                   )}
                 </div>
               ) : (
-                <span className="text-xs font-mono text-ink-faint" title="Няма налични исторически данни">N/A</span>
+                <span className="text-xs font-mono text-ink-faint" title={tx('Няма налични исторически данни', 'No historical data available')}>N/A</span>
               )}
             </div>
 
@@ -2682,12 +2684,12 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                   )}
                   {returnsData.ret5y.cagr != null && (
                     <span className="text-[10px] text-ink-faint font-medium">
-                      ({returnsData.ret5y.cagr >= 0 ? '+' : ''}{returnsData.ret5y.cagr.toFixed(1)}%/г)
+                      ({returnsData.ret5y.cagr >= 0 ? '+' : ''}{returnsData.ret5y.cagr.toFixed(1)}%/{tx('г', 'yr')})
                     </span>
                   )}
                 </div>
               ) : (
-                <span className="text-xs font-mono text-ink-faint" title="Няма налични исторически данни">N/A</span>
+                <span className="text-xs font-mono text-ink-faint" title={tx('Няма налични исторически данни', 'No historical data available')}>N/A</span>
               )}
             </div>
 
@@ -2726,12 +2728,12 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                   )}
                   {returnsData.ret10y.cagr != null && (
                     <span className="text-[10px] text-ink-faint font-medium">
-                      ({returnsData.ret10y.cagr >= 0 ? '+' : ''}{returnsData.ret10y.cagr.toFixed(1)}%/г)
+                      ({returnsData.ret10y.cagr >= 0 ? '+' : ''}{returnsData.ret10y.cagr.toFixed(1)}%/{tx('г', 'yr')})
                     </span>
                   )}
                 </div>
               ) : (
-                <span className="text-xs font-mono text-ink-faint" title="Няма налични исторически данни">N/A</span>
+                <span className="text-xs font-mono text-ink-faint" title={tx('Няма налични исторически данни', 'No historical data available')}>N/A</span>
               )}
             </div>
           </div>
@@ -2765,16 +2767,16 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 setShowRoiCalculatorModal(true);
               }}
               className="flex items-center gap-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-1 rounded-lg transition-colors cursor-pointer font-bold text-[11px] shrink-0"
-              title="Отвори детайлния ROI калкулатор за избрания период"
+              title={tx('Отвори детайлния ROI калкулатор за избрания период', 'Open detailed ROI calculator for selected period')}
             >
               <Calculator className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">ROI Калкулатор</span>
+              <span className="hidden sm:inline">{tx('ROI Калкулатор', 'ROI Calculator')}</span>
             </button>
 
             <div className="flex items-center gap-1.5 bg-bg px-2.5 py-1 rounded-lg border border-border shrink-0">
               <label className="text-[11px] font-bold text-ink-faint uppercase flex items-center gap-1">
                 <Clock className="w-3 h-3 text-indigo-400" />
-                <span className="hidden sm:inline">Период:</span>
+                <span className="hidden sm:inline">{tx('Период:', 'Period:')}</span>
               </label>
               <select
                 value={customPeriodMonths}
@@ -2791,7 +2793,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
             {/* Custom Result Badge */}
             {isLoadingReturns ? (
-              <span className="text-xs font-mono text-ink-faint animate-pulse px-2 py-1 shrink-0">Изчисляване...</span>
+              <span className="text-xs font-mono text-ink-faint animate-pulse px-2 py-1 shrink-0">{tx('Изчисляване...', 'Calculating...')}</span>
             ) : selectedCustomReturn ? (
               <div 
                 onClick={() => {
@@ -2832,7 +2834,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 )}
                 {selectedCustomReturn.cagr != null && (
                   <span className="text-[11px] font-mono text-ink-muted">
-                    CAGR: <strong className={selectedCustomReturn.cagr >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{selectedCustomReturn.cagr >= 0 ? '+' : ''}{selectedCustomReturn.cagr.toFixed(2)}%/г</strong>
+                    CAGR: <strong className={selectedCustomReturn.cagr >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{selectedCustomReturn.cagr >= 0 ? '+' : ''}{selectedCustomReturn.cagr.toFixed(2)}%/{tx('г', 'yr')}</strong>
                   </span>
                 )}
               </div>
@@ -2845,7 +2847,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
               type="button"
               onClick={() => setShowReturnsBar(false)}
               className="w-6 h-6 rounded-md hover:bg-border/60 text-ink-faint hover:text-ink transition-colors inline-flex items-center justify-center cursor-pointer ml-1 shrink-0"
-              title="Скрий лентата за доходност"
+              title={tx('Скрий лентата за доходност', 'Hide returns bar')}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -2858,7 +2860,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
         
         {/* Audit Checklist Status */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-extrabold text-ink whitespace-nowrap">Анализ на Компанията</span>
+          <span className="text-xs font-extrabold text-ink whitespace-nowrap">{tx('Анализ на Компанията', 'Company Analysis')}</span>
           {selectedTicker && (
             <span className="text-xs font-mono font-extrabold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0">
               {selectedTicker.toUpperCase()}
@@ -2873,7 +2875,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
 
         {/* Live Audit Checklist Progress & Signals Summary */}
         <div className="flex items-center gap-2 shrink-0 overflow-x-auto touch-pan-x no-scrollbar pb-0.5">
-          <div className="flex items-center gap-1.5 bg-bg px-2.5 py-1 rounded-lg border border-border text-xs font-mono shrink-0" title="Реално време сигнали">
+          <div className="flex items-center gap-1.5 bg-bg px-2.5 py-1 rounded-lg border border-border text-xs font-mono shrink-0" title={tx('Реално време сигнали', 'Live flag signals')}>
             <span className="text-emerald-400 font-extrabold flex items-center gap-1">🟢 {flagsSummary.green}</span>
             <span className="text-amber-400 font-extrabold flex items-center gap-1">🟡 {flagsSummary.yellow}</span>
             <span className="text-rose-400 font-extrabold flex items-center gap-1">🔴 {flagsSummary.red}</span>
@@ -2883,20 +2885,20 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             type="button"
             onClick={handleAutoCheckGreen}
             className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-bold text-xs border border-emerald-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs whitespace-nowrap shrink-0 select-none"
-            title="Автоматично отметни всички зелени показатели"
+            title={tx('Автоматично отметни всички зелени показатели', 'Auto-check all green metrics')}
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Зелени</span>
+            <span>{tx('Зелени', 'Green')}</span>
           </button>
 
           <button
             type="button"
             onClick={handleAutoCheckFilled}
             className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-bold text-xs border border-indigo-500/20 inline-flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs whitespace-nowrap shrink-0 select-none"
-            title="Автоматично отметни всички редове с въведени или изчислени стойности"
+            title={tx('Автоматично отметни всички редове с въведени или изчислени стойности', 'Auto-check all filled or calculated rows')}
           >
             <Check className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Попълнени</span>
+            <span>{tx('Попълнени', 'Filled')}</span>
           </button>
 
           <button
@@ -2907,23 +2909,23 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border-amber-500/30'
                 : 'bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border-indigo-500/30'
             }`}
-            title={isAllChecked ? "Премахни всички отметки" : "Отметни всички 51 реда в таблицата"}
+            title={isAllChecked ? tx('Премахни всички отметки', 'Uncheck all rows') : tx('Отметни всички 51 реда в таблицата', 'Check all 51 rows')}
           >
             {isAllChecked ? (
               <>
                 <Square className="w-3.5 h-3.5" />
-                <span>Изчисти</span>
+                <span>{tx('Изчисти', 'Clear')}</span>
               </>
             ) : (
               <>
                 <CheckSquare className="w-3.5 h-3.5" />
-                <span>Всички</span>
+                <span>{tx('Всички', 'All')}</span>
               </>
             )}
           </button>
 
           <div className="flex items-center gap-2 bg-bg px-2.5 py-1 rounded-lg border border-border shrink-0">
-            <span className="text-[11px] font-bold text-ink-muted">Прогрес:</span>
+            <span className="text-[11px] font-bold text-ink-muted">{tx('Прогрес:', 'Progress:')}</span>
             <div className="w-16 sm:w-24 bg-border/60 rounded-full h-2 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
@@ -2959,7 +2961,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                       type="button"
                       onClick={() => handleToggleSection(section.rows)}
                       className="hover:opacity-80 transition-opacity cursor-pointer inline-flex items-center gap-2 text-left"
-                      title={isSectionComplete ? "Премахни отметките за тази секция" : "Отметни цялата секция"}
+                      title={isSectionComplete ? tx('Премахни отметките за тази секция', 'Uncheck section') : tx('Отметни цялата секция', 'Check entire section')}
                     >
                       {isSectionComplete ? (
                         <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -2971,7 +2973,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                         <Square className="w-4 h-4 text-indigo-400/60 shrink-0" />
                       )}
                       <span className="text-xs font-extrabold text-indigo-400 uppercase tracking-wide">
-                        {section.title}
+                        {isEn ? section.titleEn : section.title}
                       </span>
                     </button>
                     <span className={`text-[11px] font-mono px-2 py-0.5 rounded-md border font-bold shrink-0 ${
@@ -3003,7 +3005,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                         type="button"
                         onClick={handleToggleAllRows}
                         className="w-7 h-7 rounded-lg hover:bg-indigo-500/20 transition-colors cursor-pointer inline-flex items-center justify-center text-ink-muted hover:text-indigo-400"
-                        title={isAllChecked ? "Премахни всички отметки" : "Отметни цялата таблица (100%)"}
+                        title={isAllChecked ? tx('Премахни всички отметки', 'Uncheck all') : tx('Отметни цялата таблица (100%)', 'Check entire table (100%)')}
                       >
                         {isAllChecked ? (
                           <CheckSquare className="w-4 h-4 text-emerald-400" />
@@ -3016,9 +3018,9 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                         )}
                       </button>
                     </th>
-                    <th className="py-3 px-4 border-r border-border/40">Показател (Financial Metric)</th>
-                    <th className="py-3 px-4 text-right border-r border-border/40">Стойност (Value / Input)</th>
-                    <th className="py-3 px-2 text-center w-12">Инфо</th>
+                    <th className="py-3 px-4 border-r border-border/40">{tx('Показател (Financial Metric)', 'Financial Metric')}</th>
+                    <th className="py-3 px-4 text-right border-r border-border/40">{tx('Стойност (Value / Input)', 'Value / Input')}</th>
+                    <th className="py-3 px-2 text-center w-12">{tx('Инфо', 'Info')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3034,7 +3036,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                                 type="button"
                                 onClick={() => handleToggleSection(section.rows)}
                                 className="hover:opacity-80 transition-opacity cursor-pointer inline-flex items-center gap-1.5 text-left"
-                                title={isSectionComplete ? "Премахни отметките за тази секция" : "Отметни цялата секция"}
+                                title={isSectionComplete ? tx('Премахни отметките за тази секция', 'Uncheck section') : tx('Отметни цялата секция', 'Check entire section')}
                               >
                                 {isSectionComplete ? (
                                   <CheckSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -3045,7 +3047,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                                 ) : (
                                   <Square className="w-3.5 h-3.5 text-indigo-400/60 shrink-0" />
                                 )}
-                                <span>{section.title}</span>
+                                <span>{isEn ? section.titleEn : section.title}</span>
                               </button>
                               <span className={`text-[11px] font-mono px-2 py-0.5 rounded-md border font-bold ${
                                 isSectionComplete
@@ -3083,7 +3085,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 type="button"
                 onClick={() => setActiveInfoModalRow(null)}
                 className="w-8 h-8 rounded-xl border border-border hover:bg-border/60 text-ink-faint hover:text-ink cursor-pointer inline-flex items-center justify-center transition-colors select-none"
-                title="Затвори"
+                title={tx('Затвори', 'Close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3092,7 +3094,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             {/* Formula */}
             {activeInfoModalRow.formulaStr && (
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-ink-faint tracking-wider">📐 Точна Формула:</span>
+                <span className="text-[10px] uppercase font-bold text-ink-faint tracking-wider">{tx('📐 Точна Формула:', '📐 Exact Formula:')}</span>
                 <div className="font-mono text-xs font-bold text-emerald-400 bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20">
                   {activeInfoModalRow.formulaStr}
                 </div>
@@ -3102,7 +3104,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             {/* Flag Rules */}
             {activeInfoModalRow.flagRules && (
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-ink-faint tracking-wider">🚦 Граници за оцветяване:</span>
+                <span className="text-[10px] uppercase font-bold text-ink-faint tracking-wider">{tx('🚦 Граници за оцветяване:', '🚦 Flag Thresholds:')}</span>
                 <div className="grid grid-cols-3 gap-2 font-mono text-xs font-bold text-center">
                   <div className="bg-emerald-500/10 text-emerald-400 p-2 rounded-xl border border-emerald-500/20">
                     🟢 {activeInfoModalRow.flagRules.green}
@@ -3120,27 +3122,27 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             {/* Specialized P/E Ratio Dropdown Guide */}
             {activeInfoModalRow.rowNum === 10 && (
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-indigo-400 tracking-wider">🎯 Бутон за бърз избор (Ниско / Средно / Високо):</span>
+                <span className="text-[10px] uppercase font-bold text-indigo-400 tracking-wider">{tx('🎯 Бутон за бърз избор (Ниско / Средно / Високо):', '🎯 Quick Tier Selector (Low / Mid / High):')}</span>
                 <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-3 text-xs space-y-2 text-ink-muted">
                   <div className="flex items-start gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 mt-1" />
                     <div>
-                      <span className="font-bold text-emerald-400">Ниско (≤ 15):</span>
-                      <span className="ml-1 text-ink">Изгодна, подценена акция. Инвестирате за реална стойност на добра цена.</span>
+                      <span className="font-bold text-emerald-400">{tx('Ниско (≤ 15):', 'Low (≤ 15):')}</span>
+                      <span className="ml-1 text-ink">{tx('Изгодна, подценена акция. Инвестирате за реална стойност на добра цена.', 'Attractively priced value stock.')}</span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 mt-1" />
                     <div>
-                      <span className="font-bold text-amber-400">Средно (15 – 25):</span>
-                      <span className="ml-1 text-ink">Умерена, балансирана и справедлива оценка за стабилни растящи компании.</span>
+                      <span className="font-bold text-amber-400">{tx('Средно (15 – 25):', 'Mid (15 – 25):')}</span>
+                      <span className="ml-1 text-ink">{tx('Умерена, балансирана и справедлива оценка за стабилни растящи компании.', 'Balanced, fair valuation for steady compounders.')}</span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0 mt-1" />
                     <div>
-                      <span className="font-bold text-rose-400">Високо (&gt; 25):</span>
-                      <span className="ml-1 text-ink">Скъпа оценка. Пазарът очаква огромен бъдещ растеж или има спекулативна надценка.</span>
+                      <span className="font-bold text-rose-400">{tx('Високо (> 25):', 'High (> 25):')}</span>
+                      <span className="ml-1 text-ink">{tx('Скъпа оценка. Пазарът очаква огромен бъдещ растеж или има спекулативна надценка.', 'Premium valuation pricing in high future growth.')}</span>
                     </div>
                   </div>
                   <div className="text-[11px] text-ink-faint pt-1.5 border-t border-border/40">
@@ -3153,7 +3155,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             {/* Specialized Dividend / Yield Guide */}
             {activeInfoModalRow.rowNum === 12 && (
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-indigo-400 tracking-wider">💡 Формула & Автоматично Изчисление:</span>
+                <span className="text-[10px] uppercase font-bold text-indigo-400 tracking-wider">{tx('💡 Формула & Автоматично Изчисление:', '💡 Formula & Auto-Calculation:')}</span>
                 <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-3 text-xs space-y-2 text-ink-muted">
                   <div className="text-ink">
                     <span className="font-bold text-emerald-400">Dividend Yield = </span>
@@ -3170,7 +3172,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
             {/* Note */}
             {activeInfoModalRow.note && (
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-ink-faint tracking-wider">💡 Бележка & Разяснения:</span>
+                <span className="text-[10px] uppercase font-bold text-ink-faint tracking-wider">{tx('💡 Бележка & Разяснения:', '💡 Notes & Guidance:')}</span>
                 <p className="text-xs text-ink-muted leading-relaxed bg-bg/50 p-3 rounded-xl border border-border/30 whitespace-pre-line">
                   {activeInfoModalRow.note}
                 </p>
@@ -3183,7 +3185,7 @@ export default function StockChecklistModal({ isOpen, onClose, stock, stocks = [
                 onClick={() => setActiveInfoModalRow(null)}
                 className="h-9 px-5 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs rounded-xl shadow-md shadow-indigo-500/20 cursor-pointer inline-flex items-center justify-center transition-all hover:scale-102 active:scale-98 select-none"
               >
-                Разбрах
+                {tx('Разбрах', 'Got it')}
               </button>
             </div>
           </div>

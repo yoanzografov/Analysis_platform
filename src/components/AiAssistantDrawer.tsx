@@ -31,6 +31,7 @@ import {
   Key 
 } from 'lucide-react';
 import { Stock, PortfolioPosition, MarketIndex } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 import { 
   AiChatMessage, 
   AiPortfolioContext,
@@ -247,6 +248,7 @@ export default function AiAssistantDrawer({
   onUpdateStock,
   onAddAlert
 }: AiAssistantDrawerProps) {
+  const { lang, locale, tx } = useLanguage();
   const [persona, setPersona] = useState<InvestorPersona>(() => {
     try {
       const saved = localStorage.getItem('ai_assistant_persona') as InvestorPersona;
@@ -292,7 +294,11 @@ export default function AiAssistantDrawer({
     } catch {}
     setUserApiKey(cleanKey);
     setShowApiKeyModal(false);
-    setActionSuccessToast(cleanKey ? '🔑 Вашият Gemini API ключ беше запазен успешно!' : '🔑 Ключът беше премахнат.');
+    setActionSuccessToast(
+      cleanKey
+        ? tx('🔑 Вашият Gemini API ключ беше запазен успешно!', '🔑 Your Gemini API key was saved successfully!')
+        : tx('🔑 Ключът беше премахнат.', '🔑 API key removed.')
+    );
     setTimeout(() => setActionSuccessToast(null), 3500);
   };
 
@@ -316,7 +322,10 @@ export default function AiAssistantDrawer({
   const toggleVoiceRecording = () => {
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      alert('Гласовото разпознаване не се поддържа от този браузър. Моля, използвайте Google Chrome или Microsoft Edge.');
+      alert(tx(
+        'Гласовото разпознаване не се поддържа от този браузър. Моля, използвайте Google Chrome или Microsoft Edge.',
+        'Voice recognition is not supported by this browser. Please use Google Chrome or Microsoft Edge.'
+      ));
       return;
     }
 
@@ -330,7 +339,7 @@ export default function AiAssistantDrawer({
 
     try {
       const recognition = new SpeechRec();
-      recognition.lang = 'bg-BG';
+      recognition.lang = locale;
       recognition.continuous = false;
       recognition.interimResults = false;
 
@@ -365,7 +374,10 @@ export default function AiAssistantDrawer({
     const pMeta = INVESTOR_PERSONAS[persona];
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Моля, разрешете изскачащите прозорци (popups) в браузъра за генериране на официалния PDF доклад.');
+      alert(tx(
+        'Моля, разрешете изскачащите прозорци (popups) в браузъра за генериране на официалния PDF доклад.',
+        'Please allow popups in your browser to generate the official PDF report.'
+      ));
       return;
     }
 
@@ -384,10 +396,10 @@ export default function AiAssistantDrawer({
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html lang="bg">
+      <html lang="${lang}">
       <head>
         <meta charset="UTF-8">
-        <title>RayVes Capital - Инвестиционен Доклад</title>
+        <title>${tx('RayVes Capital - Инвестиционен Доклад', 'RayVes Capital - Investment Report')}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 40px; color: #1e293b; max-width: 900px; margin: 0 auto; line-height: 1.6; }
           .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #4f46e5; padding-bottom: 15px; margin-bottom: 25px; }
@@ -412,13 +424,13 @@ export default function AiAssistantDrawer({
             <div class="tagline">Investing Today. Building Tomorrow. For Our Children. For Their Future.</div>
           </div>
           <div class="pill">
-            ${pMeta.icon} ${pMeta.name} • ${new Date().toLocaleDateString('bg-BG')}
+            ${pMeta.icon} ${pMeta.name} • ${new Date().toLocaleDateString(locale)}
           </div>
         </div>
         <div>${htmlBody}</div>
         <div class="footer">
-          <span>Източник: RayVes Capital Investment Platform • Анализатор: ${pMeta.name}</span>
-          <span>Официални данни: StockAnalysis.com • Investopedia.com • SEC 10-K / 10-Q</span>
+          <span>${tx('Източник: RayVes Capital Investment Platform • Анализатор:', 'Source: RayVes Capital Investment Platform • Analyst:')} ${pMeta.name}</span>
+          <span>${tx('Официални данни:', 'Official Data:')} StockAnalysis.com • Investopedia.com • SEC 10-K / 10-Q</span>
         </div>
         <script>
           window.onload = function() { window.print(); }
@@ -471,14 +483,24 @@ export default function AiAssistantDrawer({
     };
 
     onUpdateStock(target.ticker, updated);
-    setActionSuccessToast(`✅ Записахте Fair Price $${newFairVal.toFixed(2)} за ${targetTicker} в интерактивната таблица!`);
+    setActionSuccessToast(
+      tx(
+        `✅ Записахте Fair Price $${newFairVal.toFixed(2)} за ${targetTicker} в интерактивната таблица!`,
+        `✅ Saved Fair Price $${newFairVal.toFixed(2)} for ${targetTicker} to the interactive table!`
+      )
+    );
     setTimeout(() => setActionSuccessToast(null), 4000);
   };
 
   const handleApplyPriceAlert = (targetTicker: string, targetPrice: number) => {
     if (!onAddAlert) return;
     onAddAlert(targetTicker, 'BELOW', targetPrice);
-    setActionSuccessToast(`🔔 Настроихте Price Alert за ${targetTicker} под $${targetPrice.toFixed(2)}!`);
+    setActionSuccessToast(
+      tx(
+        `🔔 Настроихте Price Alert за ${targetTicker} под $${targetPrice.toFixed(2)}!`,
+        `🔔 Set Price Alert for ${targetTicker} below $${targetPrice.toFixed(2)}!`
+      )
+    );
     setTimeout(() => setActionSuccessToast(null), 4000);
   };
 
@@ -502,7 +524,7 @@ export default function AiAssistantDrawer({
     const userMsg: AiChatMessage = {
       role: 'user',
       content: query,
-      timestamp: new Date().toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     };
 
     const newMessages = [...messages, userMsg];
@@ -540,7 +562,7 @@ export default function AiAssistantDrawer({
             {
               role: 'assistant',
               content: data.reply,
-              timestamp: new Date().toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })
+              timestamp: new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
             }
           ]);
           setIsLoading(false);
@@ -559,7 +581,7 @@ export default function AiAssistantDrawer({
         {
           role: 'assistant',
           content: reply,
-          timestamp: new Date().toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })
+          timestamp: new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
         }
       ]);
       setIsLoading(false);
@@ -567,32 +589,65 @@ export default function AiAssistantDrawer({
   };
 
   const handleQuickPrompt = (promptType: 'portfolio' | 'undervalued' | 'cash' | 'company' | 'briefing' | 'duel' | 'graham-audit' | 'graham-number' | 'graham-market' | 'buffett-statements' | 'traffic-light-flags') => {
-    const today = new Date().toLocaleDateString('bg-BG');
+    const today = new Date().toLocaleDateString(locale);
     const target = stocks.find(s => s.ticker === selectedStockTicker) || stocks[0];
     const name = target ? `${target.companyName} (${target.ticker})` : selectedStockTicker;
 
     if (promptType === 'traffic-light-flags') {
-      handleSendMessage(`Направи анализ на зелени, жълти и червени флагове на финансовите отчети на ${name} (Income Statement, Balance Sheet, Cash Flow).`);
+      handleSendMessage(tx(
+        `Направи анализ на зелени, жълти и червени флагове на финансовите отчети на ${name} (Income Statement, Balance Sheet, Cash Flow).`,
+        `Analyze green, yellow, and red flags in the financial statements of ${name} (Income Statement, Balance Sheet, Cash Flow).`
+      ));
     } else if (promptType === 'buffett-statements') {
-      handleSendMessage(`Направи пълен одит на финансовите отчети на ${name} по книгата на Уорън Бъфет (Income Statement, Balance Sheet, Cash Flow).`);
+      handleSendMessage(tx(
+        `Направи пълен одит на финансовите отчети на ${name} по книгата на Уорън Бъфет (Income Statement, Balance Sheet, Cash Flow).`,
+        `Perform a full financial statement audit of ${name} using Warren Buffett's principles (Income Statement, Balance Sheet, Cash Flow).`
+      ));
     } else if (promptType === 'graham-audit') {
-      handleSendMessage(`Провери компанията ${name} по 7-те количествени критерия на Бенджамин Греъм от Глава 14 на Интелигентният инвеститор.`);
+      handleSendMessage(tx(
+        `Провери компанията ${name} по 7-те количествени критерия на Бенджамин Греъм от Глава 14 на Интелигентният инвеститор.`,
+        `Evaluate ${name} against Benjamin Graham's 7 quantitative criteria from Chapter 14 of The Intelligent Investor.`
+      ));
     } else if (promptType === 'graham-number') {
-      handleSendMessage(`Изчисли Числото на Греъм и стойностния модел за ${name}.`);
+      handleSendMessage(tx(
+        `Изчисли Числото на Греъм и стойностния модел за ${name}.`,
+        `Calculate the Graham Number and valuation model for ${name}.`
+      ));
     } else if (promptType === 'graham-market') {
-      handleSendMessage(`Обясни алегорията за Г-н Пазар (Mr. Market) от Глава 8 на Интелигентният инвеститор.`);
+      handleSendMessage(tx(
+        `Обясни алегорията за Г-н Пазар (Mr. Market) от Глава 8 на Интелигентният инвеститор.`,
+        `Explain the Mr. Market allegory from Chapter 8 of The Intelligent Investor.`
+      ));
     } else if (promptType === 'briefing') {
-      handleSendMessage('🌅 Направи ми цялостен институционален дневен пазарен брифинг');
+      handleSendMessage(tx(
+        '🌅 Направи ми цялостен институционален дневен пазарен брифинг',
+        '🌅 Give me a comprehensive institutional daily market briefing'
+      ));
     } else if (promptType === 'duel') {
-      handleSendMessage('🥊 Сравни компанията Apple Inc. (AAPL) срещу Microsoft Corporation (MSFT)');
+      handleSendMessage(tx(
+        '🥊 Сравни компанията Apple Inc. (AAPL) срещу Microsoft Corporation (MSFT)',
+        '🥊 Compare Apple Inc. (AAPL) vs. Microsoft Corporation (MSFT)'
+      ));
     } else if (promptType === 'portfolio') {
-      handleSendMessage('🚀 Анализирай моето портфолио за рискове');
+      handleSendMessage(tx(
+        '🚀 Анализирай моето портфолио за рискове',
+        '🚀 Analyze my portfolio for risks'
+      ));
     } else if (promptType === 'undervalued') {
-      handleSendMessage('🎯 Кои акции в таблицата са най-подценени в момента?');
+      handleSendMessage(tx(
+        '🎯 Кои акции в таблицата са най-подценени в момента?',
+        '🎯 Which stocks in the table are the most undervalued right now?'
+      ));
     } else if (promptType === 'cash') {
-      handleSendMessage('💵 Как да разпределя свободния си кеш?');
+      handleSendMessage(tx(
+        '💵 Как да разпределя свободния си кеш?',
+        '💵 How should I allocate my available cash?'
+      ));
     } else if (promptType === 'company') {
-      handleSendMessage(`Анализирай компанията ${name} на български език по принципите на ${INVESTOR_PERSONAS[persona].name} към дата ${today}.`);
+      handleSendMessage(tx(
+        `Анализирай компанията ${name} на български език по принципите на ${INVESTOR_PERSONAS[persona].name} към дата ${today}.`,
+        `Analyze ${name} in English using ${INVESTOR_PERSONAS[persona].name}'s principles as of ${today}.`
+      ));
     }
   };
 
@@ -603,13 +658,13 @@ export default function AiAssistantDrawer({
         <button
           onClick={onOpen}
           className="fixed bottom-6 right-6 z-40 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-amber-500 text-white font-extrabold text-sm shadow-xl shadow-indigo-600/30 hover:shadow-indigo-500/50 hover:scale-105 active:scale-95 transition-all flex items-center gap-2.5 border border-white/20 group cursor-pointer"
-          title="Отвори AI Асистент"
+          title={tx('Отвори AI Асистент', 'Open AI Assistant')}
         >
           <div className="relative">
             <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-indigo-900 animate-ping" />
           </div>
-          <span className="tracking-wide">AI Анализатор</span>
+          <span className="tracking-wide">{tx('AI Анализатор', 'AI Analyst')}</span>
         </button>
       )}
 
@@ -641,14 +696,14 @@ export default function AiAssistantDrawer({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-black text-white tracking-tight">AI Инвестиционен Асистент</h3>
+                  <h3 className="text-sm font-black text-white tracking-tight">{tx('AI Инвестиционен Асистент', 'AI Investment Assistant')}</h3>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold flex items-center gap-1.5 border bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    Активен
+                    {tx('Активен', 'Active')}
                   </span>
                 </div>
                 <p className="text-[11px] font-medium text-slate-400">
-                  Обединен аналитичен модел: Бъфет, Греъм, Линч, Далио и Финансови отчети
+                  {tx('Обединен аналитичен модел: Бъфет, Греъм, Линч, Далио и Финансови отчети', 'Unified analytical model: Buffett, Graham, Lynch, Dalio & Financials')}
                 </p>
               </div>
             </div>
@@ -664,7 +719,9 @@ export default function AiAssistantDrawer({
                     ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-500/40 hover:bg-emerald-900/50' 
                     : 'text-slate-400 hover:text-amber-400 hover:bg-slate-800'
                 }`}
-                title={userApiKey ? "Личен Gemini API ключ: Свързан" : "Добави личен Gemini API ключ (за неограничен жив AI)"}
+                title={userApiKey
+                  ? tx('Личен Gemini API ключ: Свързан', 'Personal Gemini API key: Connected')
+                  : tx('Добави личен Gemini API ключ (за неограничен жив AI)', 'Add personal Gemini API key (for unlimited live AI)')}
               >
                 <Key className="w-4 h-4" />
                 {userApiKey && (
@@ -675,7 +732,7 @@ export default function AiAssistantDrawer({
               <button
                 onClick={handleClearHistory}
                 className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer"
-                title="Изчисти чата"
+                title={tx('Изчисти чата', 'Clear chat')}
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -683,7 +740,7 @@ export default function AiAssistantDrawer({
               <button
                 onClick={onClose}
                 className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer ml-1"
-                title="Затвори"
+                title={tx('Затвори', 'Close')}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -696,7 +753,7 @@ export default function AiAssistantDrawer({
               <div className="flex items-center justify-between mb-1.5">
                 <span className="font-bold text-white flex items-center gap-1.5">
                   <Key className="w-3.5 h-3.5 text-amber-400" />
-                  Личен Google Gemini API ключ (Незадължително)
+                  {tx('Личен Google Gemini API ключ (Незадължително)', 'Personal Google Gemini API Key (Optional)')}
                 </span>
                 <a 
                   href="https://aistudio.google.com/app/apikey" 
@@ -704,25 +761,28 @@ export default function AiAssistantDrawer({
                   rel="noreferrer" 
                   className="text-[11px] text-indigo-400 hover:text-indigo-300 underline font-semibold"
                 >
-                  Вземете безплатен ключ от Google ↗
+                  {tx('Вземете безплатен ключ от Google ↗', 'Get a free key from Google ↗')}
                 </a>
               </div>
               <p className="text-[11px] text-slate-400 mb-2 leading-relaxed">
-                Свързването на ваш собствен ключ осигурява пълен, свободен и неограничен диалог с модела Gemini 2.5 Flash за всякакви свободни въпроси.
+                {tx(
+                  'Свързването на ваш собствен ключ осигурява пълен, свободен и неограничен диалог с модела Gemini 2.5 Flash за всякакви свободни въпроси.',
+                  'Connecting your own API key enables full, unrestricted live dialogue with Gemini 2.5 Flash for any custom questions.'
+                )}
               </p>
               <div className="flex items-center gap-2">
                 <input 
                   type="password"
                   value={tempApiKeyInput}
                   onChange={(e) => setTempApiKeyInput(e.target.value)}
-                  placeholder="Поставете вашия ключ (AIzaSy...)"
+                  placeholder={tx('Поставете вашия ключ (AIzaSy...)', 'Paste your key (AIzaSy...)')}
                   className="flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-lg px-3 py-1.5 text-white placeholder-slate-500 text-xs outline-none"
                 />
                 <button
                   onClick={() => handleSaveApiKey(tempApiKeyInput)}
                   className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold text-xs cursor-pointer transition-colors"
                 >
-                  Запази
+                  {tx('Запази', 'Save')}
                 </button>
                 {userApiKey && (
                   <button
@@ -731,9 +791,9 @@ export default function AiAssistantDrawer({
                       handleSaveApiKey('');
                     }}
                     className="px-2.5 py-1.5 bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 rounded-lg font-bold text-xs cursor-pointer transition-colors"
-                    title="Премахни ключа"
+                    title={tx('Премахни ключа', 'Remove key')}
                   >
-                    Изчисти
+                    {tx('Изчисти', 'Clear')}
                   </button>
                 )}
               </div>
@@ -757,12 +817,19 @@ export default function AiAssistantDrawer({
                 <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mb-3">
                   <Sparkles className="w-6 h-6 text-amber-400" />
                 </div>
-                <h4 className="text-sm font-bold text-white mb-1">AI Инвестиционен Анализатор</h4>
+                <h4 className="text-sm font-bold text-white mb-1">{tx('AI Инвестиционен Анализатор', 'AI Investment Analyst')}</h4>
                 <p className="text-xs text-slate-400 max-w-xs mb-4">
-                  Задайте въпрос за компания, анализирайте портфолиото или поискайте фундаментална оценка.
+                  {tx(
+                    'Задайте въпрос за компания, анализирайте портфолиото или поискайте фундаментална оценка.',
+                    'Ask a question about a company, analyze your portfolio, or request a fundamental valuation.'
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-1.5 justify-center max-w-sm">
-                  {['Анализирай портфолиото ми', 'Fair Value за AAPL', 'Дивиденти за 2026'].map((q) => (
+                  {[
+                    tx('Анализирай портфолиото ми', 'Analyze my portfolio'),
+                    tx('Fair Value за AAPL', 'Fair Value for AAPL'),
+                    tx('Дивиденти за 2026', 'Dividends for 2026')
+                  ].map((q) => (
                     <button
                       key={q}
                       type="button"
@@ -784,7 +851,7 @@ export default function AiAssistantDrawer({
                 >
                   <div className="flex items-center gap-2 mb-1 px-1">
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                      {isAssistant ? 'AI Инвестиционен Анализатор' : 'Вие'}
+                      {isAssistant ? tx('AI Инвестиционен Анализатор', 'AI Investment Analyst') : tx('Вие', 'You')}
                     </span>
                     {msg.timestamp && (
                       <span className="text-[10px] text-slate-600 font-mono">
@@ -805,14 +872,14 @@ export default function AiAssistantDrawer({
                         <button
                           onClick={() => handleExportReport(msg.content)}
                           className="p-1.5 rounded-lg bg-slate-800/80 text-slate-400 hover:text-white transition-colors cursor-pointer shadow"
-                          title="Свали / Разпечатай официален PDF инвестиционен доклад"
+                          title={tx('Свали / Разпечатай официален PDF инвестиционен доклад', 'Download / Print official PDF investment report')}
                         >
                           <Printer className="w-3.5 h-3.5 text-indigo-400" />
                         </button>
                         <button
                           onClick={() => handleCopyMessage(msg.content, idx)}
                           className="p-1.5 rounded-lg bg-slate-800/80 text-slate-400 hover:text-white transition-colors cursor-pointer shadow"
-                          title="Копирай анализа"
+                          title={tx('Копирай анализа', 'Copy analysis')}
                         >
                           {copiedIndex === idx ? (
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -834,26 +901,26 @@ export default function AiAssistantDrawer({
                       return (
                         <div className="mt-3 pt-2.5 border-t border-indigo-500/20 flex items-center gap-2 flex-wrap text-[11px]">
                           <span className="text-slate-400 font-bold text-[10px] uppercase tracking-wider flex items-center gap-1">
-                            <Zap className="w-3 h-3 text-amber-400" /> Екшън:
+                            <Zap className="w-3 h-3 text-amber-400" /> {tx('Екшън:', 'Action:')}
                           </span>
                           {onUpdateStock && actionData.fairPrice > 0 && (
                             <button
                               onClick={() => handleApplyFairPrice(actionData.ticker, actionData.fairPrice)}
                               className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold flex items-center gap-1 transition-all cursor-pointer"
-                              title={`Запиши $${actionData.fairPrice.toFixed(2)} като Fair Price за ${actionData.ticker}`}
+                              title={tx(`Запиши $${actionData.fairPrice.toFixed(2)} като Fair Price за ${actionData.ticker}`, `Save $${actionData.fairPrice.toFixed(2)} as Fair Price for ${actionData.ticker}`)}
                             >
                               <Edit3 className="w-3 h-3 text-emerald-400" />
-                              <span>Запази Fair Price (${actionData.fairPrice.toFixed(2)})</span>
+                              <span>{tx('Запази Fair Price', 'Save Fair Price')} (${actionData.fairPrice.toFixed(2)})</span>
                             </button>
                           )}
                           {onAddAlert && (
                             <button
                               onClick={() => handleApplyPriceAlert(actionData.ticker, actionData.fairPrice)}
                               className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold flex items-center gap-1 transition-all cursor-pointer"
-                              title={`Добави Price Alert за ${actionData.ticker}`}
+                              title={tx(`Добави Price Alert за ${actionData.ticker}`, `Add Price Alert for ${actionData.ticker}`)}
                             >
                               <Bell className="w-3 h-3 text-amber-400" />
-                              <span>Задай Price Alert</span>
+                              <span>{tx('Задай Price Alert', 'Set Price Alert')}</span>
                             </button>
                           )}
                         </div>
@@ -868,7 +935,7 @@ export default function AiAssistantDrawer({
               <div className="flex flex-col items-start animate-in fade-in duration-200">
                 <div className="flex items-center gap-2 mb-1 px-1">
                   <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 animate-spin" /> Изготвяне на фундаментален анализ...
+                    <Sparkles className="w-3 h-3 animate-spin" /> {tx('Изготвяне на фундаментален анализ...', 'Generating fundamental analysis...')}
                   </span>
                 </div>
                 <div className="bg-slate-900 border border-indigo-500/20 rounded-2xl p-4 text-xs text-slate-400 flex items-center gap-3">
@@ -877,7 +944,7 @@ export default function AiAssistantDrawer({
                     <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
                     <div className="w-2 h-2 bg-amber-400 rounded-full animate-bounce" />
                   </div>
-                  <span>Проверявам отчетите 10-K, маржа на сигурност и устойчивите предимства...</span>
+                  <span>{tx('Проверявам отчетите 10-K, маржа на сигурност и устойчивите предимства...', 'Checking 10-K filings, margin of safety, and competitive moats...')}</span>
                 </div>
               </div>
             )}
@@ -890,12 +957,30 @@ export default function AiAssistantDrawer({
             {/* Quick Prompt Chips */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               {[
-                { label: '📊 Сравни 2 актива (Цена, Риск, Фундамент)', prompt: 'Сравни NVDA и AMD за 1Y (Цена, Риск, Фундамент)' },
-                { label: '☀️ Дневен пазарен обзор', prompt: 'Дай ми Дневния пазарен обзор за днес' },
-                { label: '📰 Най-важните новини днес', prompt: 'Кои са най-важните пазарни новини днес?' },
-                { label: '📅 Кои компании излизат на отчет днес?', prompt: 'Кои компании излизат на отчет днес (BMO и AMC)?' },
-                { label: '🏦 Калкулатор: Кредит vs Инвестиция', prompt: 'Изчисли Кредит vs Инвестиция: 50000 евро, 3.5% лихва, 10 години при 8% очаквана доходност' },
-                { label: '❓ Как да използвам платформата?', prompt: 'Как да използвам платформата, как се въвеждат тикери и как работят калкулаторите?' }
+                {
+                  label: tx('📊 Сравни 2 актива (Цена, Риск, Фундамент)', '📊 Compare 2 Assets (Price, Risk, Fundamentals)'),
+                  prompt: tx('Сравни NVDA и AMD за 1Y (Цена, Риск, Фундамент)', 'Compare NVDA and AMD over 1Y (Price, Risk, Fundamentals)')
+                },
+                {
+                  label: tx('☀️ Дневен пазарен обзор', '☀️ Daily Market Overview'),
+                  prompt: tx('Дай ми Дневния пазарен обзор за днес', 'Give me today’s Daily Market Overview')
+                },
+                {
+                  label: tx('📰 Най-важните новини днес', '📰 Top Market News Today'),
+                  prompt: tx('Кои са най-важните пазарни новини днес?', 'What are the most important market news stories today?')
+                },
+                {
+                  label: tx('📅 Кои компании излизат на отчет днес?', '📅 Which companies report earnings today?'),
+                  prompt: tx('Кои компании излизат на отчет днес (BMO и AMC)?', 'Which companies report earnings today (BMO and AMC)?')
+                },
+                {
+                  label: tx('🏦 Калкулатор: Кредит vs Инвестиция', '🏦 Calculator: Loan vs. Investment'),
+                  prompt: tx('Изчисли Кредит vs Инвестиция: 50000 евро, 3.5% лихва, 10 години при 8% очаквана доходност', 'Calculate Loan vs. Investment: €50,000, 3.5% interest, 10 years at 8% expected return')
+                },
+                {
+                  label: tx('❓ Как да използвам платформата?', '❓ How do I use the platform?'),
+                  prompt: tx('Как да използвам платформата, как се въвеждат тикери и как работят калкулаторите?', 'How do I use the platform, enter tickers, and use the calculators?')
+                }
               ].map((chip, idx) => (
                 <button
                   key={idx}
@@ -926,7 +1011,9 @@ export default function AiAssistantDrawer({
                       handleSendMessage();
                     }
                   }}
-                  placeholder={isRecording ? "Слушам ви на български... Говорете свободно!" : "Задайте свободен въпрос за акция, финансови отчети, пазара или натиснете микрофона..."}
+                  placeholder={isRecording
+                    ? tx('Слушам ви на български... Говорете свободно!', 'Listening... Speak freely!')
+                    : tx('Задайте свободен въпрос за акция, финансови отчети, пазара или натиснете микрофона...', 'Ask anything about a stock, Financials, the market, or tap the microphone...')}
                   className={`w-full bg-slate-950 border rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none resize-none max-h-32 min-h-[46px] leading-relaxed transition-colors ${
                     isRecording ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-700 focus:border-indigo-500'
                   }`}
@@ -943,7 +1030,9 @@ export default function AiAssistantDrawer({
                     ? 'bg-rose-600 text-white border-rose-400 animate-pulse shadow-lg shadow-rose-600/40'
                     : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700'
                 }`}
-                title={isRecording ? 'Слушам... Натиснете за спиране' : 'Гласово въвеждане на български (Speak)'}
+                title={isRecording
+                  ? tx('Слушам... Натиснете за спиране', 'Listening... Click to stop')
+                  : tx('Гласово въвеждане на български (Speak)', 'Voice input (Speak)')}
               >
                 {isRecording ? <MicOff className="w-4 h-4 text-white" /> : <Mic className="w-4 h-4" />}
               </button>
@@ -954,7 +1043,7 @@ export default function AiAssistantDrawer({
                 className="h-[46px] px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-amber-500 hover:from-indigo-500 hover:to-amber-400 text-white font-bold text-xs shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                <span className="hidden sm:inline">Изпрати</span>
+                <span className="hidden sm:inline">{tx('Изпрати', 'Send')}</span>
               </button>
             </form>
 
@@ -962,7 +1051,7 @@ export default function AiAssistantDrawer({
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-emerald-400 font-bold flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 inline text-emerald-400" />
-                  Верифицирани източници:
+                  {tx('Верифицирани източници:', 'Verified Sources:')}
                 </span>
                 <a href="https://stockanalysis.com/" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline font-semibold">StockAnalysis.com</a>
                 <span>•</span>
@@ -974,7 +1063,7 @@ export default function AiAssistantDrawer({
                 <span>•</span>
                 <a href="https://fred.stlouisfed.org/" target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300 underline font-semibold">FRED</a>
               </div>
-              <span className="shrink-0 text-slate-500 font-medium">Zero-Error Policy • Стойностен анализ</span>
+              <span className="shrink-0 text-slate-500 font-medium">{tx('Zero-Error Policy • Стойностен анализ', 'Zero-Error Policy • Value Investing')}</span>
             </div>
           </div>
         </div>

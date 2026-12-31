@@ -386,35 +386,35 @@ function computeMedian(values: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
-function formatPriceTimestamp(ts: number, range: ValuationRange): { short: string; full: string } {
+function formatPriceTimestamp(ts: number, range: ValuationRange, locale: 'en-US' | 'bg-BG'): { short: string; full: string } {
   const d = new Date(ts * 1000);
   if (range === '1D') {
     return {
-      short: d.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' }),
-      full: d.toLocaleString('bg-BG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      short: d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+      full: d.toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     };
   }
   if (range === '5D') {
     return {
-      short: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      full: d.toLocaleString('bg-BG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      short: d.toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
+      full: d.toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     };
   }
   if (range === '3Y' || range === '5Y' || range === '10Y' || range === 'Max') {
     return {
-      short: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
-      full: d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
+      short: d.toLocaleDateString(locale, { month: 'short', year: 'numeric' }),
+      full: d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
     };
   }
   if (range === '1Y') {
     return {
-      short: d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
-      full: d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
+      short: d.toLocaleDateString(locale, { month: 'short', year: '2-digit' }),
+      full: d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
     };
   }
   return {
-    short: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    full: d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'short', year: 'numeric' }),
+    short: d.toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
+    full: d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
   };
 }
 
@@ -636,7 +636,7 @@ export default function StockValuationChartsView({
   initialSelectedKey,
   focusModalMode = false,
 }: Props) {
-  const { lang, tx } = useLanguage();
+  const { lang, tx, locale } = useLanguage();
   const sectionLabels = lang === 'en' ? SECTION_LABELS_EN : SECTION_LABELS_BG;
   const userUid = currentUser?.uid || null;
   const userEmail = (currentUser?.email || '').toLowerCase();
@@ -1475,7 +1475,7 @@ export default function StockValuationChartsView({
             fxMultiplier
           );
           if (val === null || !Number.isFinite(val)) continue;
-          const lbl = formatPriceTimestamp(pt.ts, selectedRange);
+          const lbl = formatPriceTimestamp(pt.ts, selectedRange, locale);
           points.push({ ts: pt.ts, period: lbl.short, fullLabel: lbl.full, value: val });
         }
 
@@ -1492,7 +1492,7 @@ export default function StockValuationChartsView({
           Math.abs(firstPt.value) > 1e-9 ? ((latestPt.value - firstPt.value) / Math.abs(firstPt.value)) * 100 : null;
         const dateSpanLabel =
           firstPt.ts && latestPt.ts && !INTRADAY_RANGES.has(selectedRange)
-            ? `${new Date(firstPt.ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} → ${new Date(latestPt.ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+            ? `${new Date(firstPt.ts * 1000).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })} → ${new Date(latestPt.ts * 1000).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}`
             : null;
 
         out.push({
@@ -1594,6 +1594,7 @@ export default function StockValuationChartsView({
     pricePoints,
     weeklyMaxPrices,
     isQuarterly,
+    locale,
   ]);
 
   const activeSeries = useMemo(() => {
@@ -1680,7 +1681,7 @@ export default function StockValuationChartsView({
     }
 
     return bars.length >= 2 ? bars : [];
-  }, [activeSeries, weeklyMaxPrices, buildFundamentalAnchors, fxMultiplier]);
+  }, [activeSeries, weeklyMaxPrices, buildFundamentalAnchors, fxMultiplier, tx]);
 
   const orderedComputedSeries = useMemo(() => {
     const orderIdx = new Map<string, number>();
@@ -1865,7 +1866,7 @@ export default function StockValuationChartsView({
                             moveSnapshotBy(item.spec.key, -1);
                           }}
                           className="p-0.5 rounded bg-bg/80 border border-border/70 text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
-                          title="Премести наляво"
+                          title={tx('Премести наляво', 'Move left')}
                         >
                           <ChevronLeft className="w-2.5 h-2.5" />
                         </button>
@@ -1877,7 +1878,7 @@ export default function StockValuationChartsView({
                             moveSnapshotBy(item.spec.key, 1);
                           }}
                           className="p-0.5 rounded bg-bg/80 border border-border/70 text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
-                          title="Премести надясно"
+                          title={tx('Премести надясно', 'Move right')}
                         >
                           <ChevronRight className="w-2.5 h-2.5" />
                         </button>
@@ -1893,7 +1894,7 @@ export default function StockValuationChartsView({
                         className={`p-0.5 rounded text-ink-faint hover:text-rose-400 hover:bg-rose-500/15 transition-opacity cursor-pointer ${
                           isCustomizeMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                         }`}
-                        title="Премахни от горната лента"
+                        title={tx('Премахни от горната лента', 'Remove from top bar')}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2149,7 +2150,7 @@ export default function StockValuationChartsView({
                         moveCardBy(s.spec.key, 1);
                       }}
                       className={`pr-1 pl-0.5 py-1 cursor-pointer ${active ? 'text-white/80 hover:text-white' : 'text-ink-faint hover:text-indigo-400'}`}
-                      title="Премести надясно"
+                      title={tx('Премести надясно', 'Move right')}
                     >
                       <ChevronRight className="w-3 h-3" />
                     </button>
@@ -2611,7 +2612,7 @@ export default function StockValuationChartsView({
                             disabled={cardIdx === 0}
                             onClick={() => moveCardBy(series.spec.key, -1)}
                             className="p-1 rounded-lg border border-border/70 bg-bg hover:bg-card-hover text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
-                            title="Премести наляво / нагоре"
+                            title={tx('Премести наляво / нагоре', 'Move left / up')}
                           >
                             <ChevronLeft className="w-3 h-3" />
                           </button>
@@ -2620,7 +2621,7 @@ export default function StockValuationChartsView({
                             disabled={cardIdx === visibleGridSeries.length - 1}
                             onClick={() => moveCardBy(series.spec.key, 1)}
                             className="p-1 rounded-lg border border-border/70 bg-bg hover:bg-card-hover text-ink-muted hover:text-indigo-400 disabled:opacity-30 cursor-pointer"
-                            title="Премести надясно / надолу"
+                            title={tx('Премести надясно / надолу', 'Move right / down')}
                           >
                             <ChevronRight className="w-3 h-3" />
                           </button>
@@ -2635,7 +2636,7 @@ export default function StockValuationChartsView({
                               ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-400'
                               : 'border-border/70 bg-bg hover:bg-card-hover text-ink-faint hover:text-indigo-400'
                           }`}
-                          title={isWide ? 'Върни нормална ширина' : 'Разшири на цяла ширина'}
+                          title={isWide ? tx('Върни нормална ширина', 'Restore normal width') : tx('Разшири на цяла ширина', 'Expand full width')}
                         >
                           {isWide ? <Columns2 className="w-3 h-3" /> : <StretchHorizontal className="w-3 h-3" />}
                         </button>
@@ -2648,7 +2649,7 @@ export default function StockValuationChartsView({
                             ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-400'
                             : 'border-border/70 bg-bg hover:bg-card-hover text-ink-faint hover:text-indigo-400'
                         }`}
-                        title="Височина на прозореца (S / M / L)"
+                        title={tx('Височина на прозореца (S / M / L)', 'Widget height (S / M / L)')}
                       >
                         {CARD_HEIGHT_LABEL[heightPreset]}
                       </button>
@@ -2656,7 +2657,7 @@ export default function StockValuationChartsView({
                         type="button"
                         onClick={() => toggleCardVisibility(series.spec.key)}
                         className="p-1.5 rounded-lg border border-border/70 bg-bg hover:bg-rose-500/15 text-ink-faint hover:text-rose-400 transition-colors cursor-pointer"
-                        title="Скрий този прозорец"
+                        title={tx('Скрий този прозорец', 'Hide this widget')}
                       >
                         <EyeOff className="w-3 h-3" />
                       </button>
@@ -2667,7 +2668,7 @@ export default function StockValuationChartsView({
                           window.scrollTo({ top: 180, behavior: 'smooth' });
                         }}
                         className="p-1.5 rounded-lg border border-border/70 bg-bg hover:bg-card-hover text-ink-faint hover:text-indigo-400 transition-colors cursor-pointer"
-                        title="Отвори в голямата графика"
+                        title={tx('Отвори в голямата графика', 'Open in main chart')}
                       >
                         <Maximize2 className="w-3 h-3" />
                       </button>
@@ -2832,7 +2833,7 @@ export default function StockValuationChartsView({
                     ? 'bg-indigo-600 text-white'
                     : 'text-ink-muted hover:text-ink hover:bg-card-hover'
                 }`}
-                title={`${cols} ${cols === 1 ? 'колона' : 'колони'}`}
+                title={tx(`${cols} ${cols === 1 ? 'колона' : 'колони'}`, `${cols} ${cols === 1 ? 'column' : 'columns'}`)}
               >
                 {cols}
               </button>
@@ -3099,7 +3100,7 @@ export default function StockValuationChartsView({
                             type="button"
                             onClick={() => handleApplyPreset(preset)}
                             className="flex-1 text-left text-xs font-bold text-ink hover:text-indigo-400 truncate cursor-pointer"
-                            title="Зареди този изглед"
+                            title={tx('Зареди този изглед', 'Load this view')}
                           >
                             {preset.name}
                           </button>
@@ -3107,7 +3108,7 @@ export default function StockValuationChartsView({
                             type="button"
                             onClick={() => handleDeletePreset(preset.id)}
                             className="p-1 rounded text-ink-faint hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
-                            title="Изтрий изгледа"
+                            title={tx('Изтрий изгледа', 'Delete view')}
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -3136,8 +3137,8 @@ export default function StockValuationChartsView({
             }`}
             title={
               isCloudSyncedUser
-                ? 'Автоматично се синхронизира в твоя профил на всички устройства — кликни за незабавен запис'
-                : 'Запазва се локално в браузъра. Влез в личен профил, за да се синхронизира на всички устройства.'
+                ? tx('Автоматично се синхронизира в твоя профил на всички устройства — кликни за незабавен запис', 'Automatically synced to your profile across all devices — click to save immediately')
+                : tx('Запазва се локално в браузъра. Влез в личен профил, за да се синхронизира на всички устройства.', 'Saved locally in your browser. Sign in to sync across all devices.')
             }
           >
             {cloudSyncStatus === 'saving' ? (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, Search, ExternalLink, Download } from 'lucide-react';
 import { exportCsv } from './types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface CorpAction {
   date: string;
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export default function CorporateActionsView({ onSelectSymbol }: Props) {
+  const { tx } = useLanguage();
   const [typeFilter, setTypeFilter] = useState<'all' | 'split' | 'dividend' | 'sec'>('all');
   const [yearFilter, setYearFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
@@ -51,10 +53,13 @@ export default function CorporateActionsView({ onSelectSymbol }: Props) {
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
             <Activity className="w-5 h-5 text-indigo-400" />
-            <span>Корпоративни събития (Corporate Actions)</span>
+            <span>{tx('Корпоративни събития (Corporate Actions)', 'Corporate Actions')}</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Реални сплитове на акции, дивидентни ex-dates и официални SEC 8-K събития.
+            {tx(
+              'Реални сплитове на акции, дивидентни Ex-Dividend Dates и официални SEC 8-K събития.',
+              'Live stock Splits, Ex-Dividend Dates, and official SEC 8-K corporate filings.'
+            )}
           </p>
         </div>
 
@@ -76,7 +81,7 @@ export default function CorporateActionsView({ onSelectSymbol }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2 bg-card/60 border border-border rounded-xl p-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {([
-            ['all', 'Всички'],
+            ['all', tx('Всички', 'All')],
             ['split', 'Splits'],
             ['dividend', 'Dividends'],
             ['sec', 'SEC 8-K'],
@@ -100,7 +105,7 @@ export default function CorporateActionsView({ onSelectSymbol }: Props) {
             onChange={e => setYearFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg border border-border bg-bg text-xs font-bold text-ink cursor-pointer"
           >
-            <option value="all">Всички години</option>
+            <option value="all">{tx('Всички години', 'All Years')}</option>
             {years.map(y => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
@@ -111,7 +116,7 @@ export default function CorporateActionsView({ onSelectSymbol }: Props) {
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Търси тикер или събитие..."
+            placeholder={tx('Търси тикер или събитие...', 'Search ticker or event...')}
             className="pl-8 pr-3 py-1.5 rounded-lg border border-border bg-bg text-xs text-ink outline-none focus:border-indigo-500 w-56"
           />
         </div>
@@ -123,11 +128,11 @@ export default function CorporateActionsView({ onSelectSymbol }: Props) {
           <table className="w-full text-xs border-collapse">
             <thead className="bg-bg/70 border-b border-border text-[11px] uppercase text-ink-muted">
               <tr>
-                <th className="px-3 py-2.5 text-left">Дата</th>
+                <th className="px-3 py-2.5 text-left">{tx('Дата', 'Date')}</th>
                 <th className="px-3 py-2.5 text-left">Symbol</th>
-                <th className="px-3 py-2.5 text-left">Тип</th>
-                <th className="px-3 py-2.5 text-left">Описание</th>
-                <th className="px-3 py-2.5 text-right">Документ</th>
+                <th className="px-3 py-2.5 text-left">{tx('Тип', 'Type')}</th>
+                <th className="px-3 py-2.5 text-left">{tx('Описание', 'Description')}</th>
+                <th className="px-3 py-2.5 text-right">{tx('Документ', 'Filing')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
@@ -136,7 +141,7 @@ export default function CorporateActionsView({ onSelectSymbol }: Props) {
                   <tr key={i} className="animate-pulse"><td colSpan={5} className="px-3 py-3"><div className="h-4 bg-border/40 rounded" /></td></tr>
                 ))
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={5} className="px-4 py-8 text-center text-ink-muted">Няма корпоративни събития по тези критерии.</td></tr>
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-ink-muted">{tx('Няма корпоративни събития по тези критерии.', 'No corporate actions match your criteria.')}</td></tr>
               ) : (
                 filtered.map((a, idx) => (
                   <tr key={`${a.date}-${a.symbol}-${idx}`} className="hover:bg-indigo-500/8 transition-colors">

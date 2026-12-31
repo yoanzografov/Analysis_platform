@@ -4,6 +4,7 @@ import { POPULAR_STOCKS_DB } from './StockChecklistModal';
 import { RAW_SPREADSHEET_CSV, parseCSVData } from '../data/initialStocks';
 import officialProfiles from '../data/officialCompanyProfiles.json';
 import { Calculator, X, Wallet, RotateCcw, ExternalLink } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export default function ProfitCalculatorModal({
   initialTicker,
   standalone = false
 }: Props) {
+  const { tx } = useLanguage();
   // Pre-parse the raw CSV dataset once for instant lookup fallback
   const fallbackStocks = useMemo(() => {
     try {
@@ -217,7 +219,12 @@ export default function ProfitCalculatorModal({
                 Stock Profit Calculator
               </h3>
               <p className="text-[11px] text-ink-faint whitespace-nowrap truncate">
-                Попълват се <span className="text-amber-400 font-extrabold">жълтите полета</span> (Тикер, Брой акции, Покупна цена, Цена на продажба)
+                {tx('Попълват се ', 'Fill in the ')}
+                <span className="text-amber-400 font-extrabold">{tx('жълтите полета', 'yellow fields')}</span>{' '}
+                {tx(
+                  '(Тикер, Брой акции, Покупна цена, Цена на продажба)',
+                  '(Ticker, Shares, Buy Price, Sell Price)'
+                )}
               </p>
             </div>
           </div>
@@ -227,18 +234,18 @@ export default function ProfitCalculatorModal({
               type="button"
               onClick={handleResetExample}
               className="px-2.5 py-1 text-[10px] font-bold text-ink-muted hover:text-ink bg-bg border border-border rounded-lg hover:bg-card-hover transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
-              title="Зареди образец с FTNT"
+              title={tx('Зареди образец с FTNT', 'Load FTNT sample')}
             >
               <RotateCcw className="w-3 h-3" />
-              <span>FTNT Образец</span>
+              <span>{tx('FTNT Образец', 'FTNT Sample')}</span>
             </button>
             <button
               type="button"
               onClick={handleClear}
               className="px-2.5 py-1 text-[10px] font-bold text-ink-muted hover:text-ink bg-bg border border-border rounded-lg hover:bg-card-hover transition-all cursor-pointer whitespace-nowrap"
-              title="Изчисти полетата"
+              title={tx('Изчисти полетата', 'Clear fields')}
             >
-              Изчисти
+              {tx('Изчисти', 'Clear')}
             </button>
             {!standalone && (
               <>
@@ -248,16 +255,16 @@ export default function ProfitCalculatorModal({
                     window.open(`${window.location.origin}${window.location.pathname}#stock-profit-calculator`, '_blank');
                   }}
                   className="px-2.5 py-1 text-[10px] font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                  title="Отвори в нов прозорец"
+                  title={tx('Отвори в нов прозорец', 'Open in new window')}
                 >
                   <ExternalLink className="w-3 h-3" />
-                  <span>Нов прозорец</span>
+                  <span>{tx('Нов прозорец', 'New Window')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
                   className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card-hover transition-all cursor-pointer ml-1"
-                  title="Затвори"
+                  title={tx('Затвори', 'Close')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -271,13 +278,13 @@ export default function ProfitCalculatorModal({
           {/* Ticker Input (Yellow Theme) */}
           <div className="md:col-span-3">
             <label className="block text-[10px] text-amber-400 font-extrabold uppercase mb-1 whitespace-nowrap">
-              🟨 Ticker (Символ)
+              🟨 {tx('Ticker (Символ)', 'Ticker Symbol')}
             </label>
             <input
               type="text"
               value={ticker}
               onChange={e => handleTickerChange(e.target.value)}
-              placeholder="напр. FTNT"
+              placeholder={tx('напр. FTNT', 'e.g. FTNT')}
               className="w-full bg-amber-500/20 text-amber-300 dark:text-amber-300 font-mono font-black text-center py-2 px-3 rounded-xl border-2 border-amber-500/50 focus:outline-none focus:border-amber-400 uppercase text-sm shadow-xs"
             />
           </div>
@@ -285,13 +292,13 @@ export default function ProfitCalculatorModal({
           {/* Company Name (Editable Light Blue Theme) */}
           <div className="md:col-span-6">
             <label className="block text-[10px] text-indigo-400 font-extrabold uppercase mb-1 whitespace-nowrap">
-              🟦 Име на компанията
+              🟦 {tx('Име на компанията', 'Company Name')}
             </label>
             <input
               type="text"
               value={companyName}
               onChange={e => setCompanyName(e.target.value)}
-              placeholder="Име на компания..."
+              placeholder={tx('Име на компания...', 'Company name...')}
               className="w-full bg-indigo-500/10 border border-indigo-500/30 text-ink font-bold px-3 py-2 rounded-xl text-xs h-[38px] focus:outline-none focus:border-indigo-400"
             />
           </div>
@@ -397,7 +404,7 @@ export default function ProfitCalculatorModal({
           {/* Sell Input Box */}
           <div className="md:col-span-3 bg-bg/50 p-2.5 rounded-2xl border border-border/50 space-y-1">
             <label className="block text-[10px] font-black uppercase text-amber-400 text-center whitespace-nowrap">
-              🟨 Sell (Брой за продажба)
+              🟨 {tx('Sell (Брой за продажба)', 'Sell (Shares to Sell)')}
             </label>
             <input
               type="text"
@@ -435,7 +442,7 @@ export default function ProfitCalculatorModal({
                 </span>
               </div>
               <div className="text-[10px] text-rose-400/80 font-mono whitespace-nowrap">
-                Постъпления: <span className="font-bold text-rose-300">{symbol}{totalCashProceeds.toFixed(2)}</span>
+                {tx('Постъпления:', 'Total Proceeds:')} <span className="font-bold text-rose-300">{symbol}{totalCashProceeds.toFixed(2)}</span>
               </div>
             </div>
             <Wallet className="w-5 h-5 text-rose-400/50 shrink-0" />
@@ -448,7 +455,7 @@ export default function ProfitCalculatorModal({
           onClick={onClose}
           className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition-all cursor-pointer mt-2"
         >
-          Готово
+          {tx('Готово', 'Done')}
         </button>
       </div>
     </div>

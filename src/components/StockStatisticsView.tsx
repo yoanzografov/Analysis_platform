@@ -181,7 +181,7 @@ export default function StockStatisticsView({
         if (active) setStats(data);
       })
       .catch(err => {
-        if (active) setError(err?.message || 'Грешка при зареждане на статистиката');
+        if (active) setError(err?.message || tx('Грешка при зареждане на статистиката', 'Failed to load statistics'));
       })
       .finally(() => {
         if (active) setLoading(false);

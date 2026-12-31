@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Info } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface GrowthHorizonRow {
   horizon: '1Y' | '3Y' | '5Y' | '10Y';
@@ -271,6 +272,7 @@ function GrowthTooltip({ title, body }: { title: string; body: string }) {
 }
 
 export default function FinancialGrowthSummary({ rows, formatValue }: Props) {
+  const { tx } = useLanguage();
   if (!rows || rows.length === 0) return null;
 
   const maxTotalAbs = Math.max(
@@ -284,12 +286,18 @@ export default function FinancialGrowthSummary({ rows, formatValue }: Props) {
 
   const buildRowTooltip = (r: GrowthHorizonRow, kind: 'total' | 'cagr'): string => {
     if (!r.startPeriod || !r.endPeriod || r.startValue === null || r.endValue === null) {
-      return `Няма достатъчно исторически данни за ${r.horizon}`;
+      return tx(
+        `Няма достатъчно исторически данни за ${r.horizon}`,
+        `Insufficient historical data for ${r.horizon}`
+      );
     }
     const sFmt = formatValue ? formatValue(r.startValue) : r.startValue.toLocaleString('en-US');
     const eFmt = formatValue ? formatValue(r.endValue) : r.endValue.toLocaleString('en-US');
     if (kind === 'cagr' && r.cagrPct === null) {
-      return `${r.startPeriod} (${sFmt}) → ${r.endPeriod} (${eFmt}): CAGR е недефиниран при отрицателна или нулева стойност`;
+      return tx(
+        `${r.startPeriod} (${sFmt}) → ${r.endPeriod} (${eFmt}): CAGR е недефиниран при отрицателна или нулева стойност`,
+        `${r.startPeriod} (${sFmt}) → ${r.endPeriod} (${eFmt}): CAGR is undefined for negative or zero values`
+      );
     }
     return `${r.startPeriod} (${sFmt}) → ${r.endPeriod} (${eFmt})`;
   };
@@ -346,7 +354,10 @@ export default function FinancialGrowthSummary({ rows, formatValue }: Props) {
           <span>TOTAL GROWTH</span>
           <GrowthTooltip
             title="Total Growth"
-            body="показва общото кумулативно процентно изменение за избрания период: (Крайна − Начална) / |Начална| × 100."
+            body={tx(
+              'показва общото кумулативно процентно изменение за избрания период: (Крайна − Начална) / |Начална| × 100.',
+              'shows the total cumulative percentage change over the selected period: (End − Start) / |Start| × 100.'
+            )}
           />
         </div>
         <div className="space-y-1.5">
@@ -360,7 +371,10 @@ export default function FinancialGrowthSummary({ rows, formatValue }: Props) {
           <span>CAGR</span>
           <GrowthTooltip
             title="CAGR (Compound Annual Growth Rate)"
-            body="е средният годишен темп на сложен растеж за периода, отчитащ натрупването: ((Крайна / Начална)^(1/N) − 1) × 100."
+            body={tx(
+              'е средният годишен темп на сложен растеж за периода, отчитащ натрупването: ((Крайна / Начална)^(1/N) − 1) × 100.',
+              'is the annualized compound growth rate over the period, accounting for compounding: ((End / Start)^(1/N) − 1) × 100.'
+            )}
           />
         </div>
         <div className="space-y-1.5">

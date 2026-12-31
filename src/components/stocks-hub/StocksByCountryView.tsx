@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Globe, Search, ArrowLeft } from 'lucide-react';
 import { fmtCompactMoney, fmtCompactNum, fmtPct } from './types';
 import AllStocksView from './AllStocksView';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface CountryRow {
   market: string;
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function StocksByCountryView({ onSelectSymbol, onOpenScreener }: Props) {
+  const { tx } = useLanguage();
   const [rows, setRows] = useState<CountryRow[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -43,11 +45,11 @@ export default function StocksByCountryView({ onSelectSymbol, onOpenScreener }: 
           onClick={() => setSelected(null)}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Назад към всички държави
+          <ArrowLeft className="w-3.5 h-3.5" /> {tx('Назад към всички държави', 'Back to all countries')}
         </button>
         <AllStocksView
           initialMarket={selected.market}
-          headingOverride={`Най-големи компании: ${selected.labelBg}`}
+          headingOverride={tx(`Най-големи компании: ${selected.labelBg}`, `Largest Companies: ${selected.country}`)}
           onSelectSymbol={onSelectSymbol}
           onOpenScreener={onOpenScreener}
         />
@@ -64,10 +66,13 @@ export default function StocksByCountryView({ onSelectSymbol, onOpenScreener }: 
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
             <Globe className="w-5 h-5 text-indigo-400" />
-            <span>Акции по държави (By Country)</span>
+            <span>{tx('Акции по държави (By Country)', 'Stocks by Country')}</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Водещите световни фондови пазари в реално време — кликни върху държава за най-големите ѝ компании.
+            {tx(
+              'Водещите световни фондови пазари в реално време — кликни върху държава за най-големите ѝ компании.',
+              'Leading global equity markets in real time — click a country to explore its largest companies.'
+            )}
           </p>
         </div>
 
@@ -77,7 +82,7 @@ export default function StocksByCountryView({ onSelectSymbol, onOpenScreener }: 
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Търси държава..."
+            placeholder={tx('Търси държава...', 'Search country...')}
             className="pl-8 pr-3 py-1.5 rounded-lg border border-border bg-card text-xs text-ink outline-none focus:border-indigo-500 w-52"
           />
         </div>
@@ -89,13 +94,13 @@ export default function StocksByCountryView({ onSelectSymbol, onOpenScreener }: 
             <thead className="bg-bg/70 border-b border-border text-[11px] uppercase text-ink-muted">
               <tr>
                 <th className="px-3 py-2.5 text-left">#</th>
-                <th className="px-3 py-2.5 text-left">Държава</th>
-                <th className="px-3 py-2.5 text-left">Валута</th>
-                <th className="px-3 py-2.5 text-right">Компании</th>
-                <th className="px-3 py-2.5 text-right">Общ Market Cap (Top 300)</th>
-                <th className="px-3 py-2.5 text-right">Приходи (TTM)</th>
-                <th className="px-3 py-2.5 text-right">Печалба (TTM)</th>
-                <th className="px-3 py-2.5 text-right">Служители</th>
+                <th className="px-3 py-2.5 text-left">{tx('Държава', 'Country')}</th>
+                <th className="px-3 py-2.5 text-left">{tx('Валута', 'Currency')}</th>
+                <th className="px-3 py-2.5 text-right">{tx('Компании', 'Companies')}</th>
+                <th className="px-3 py-2.5 text-right">{tx('Общ Market Cap (Top 300)', 'Total Market Cap (Top 300)')}</th>
+                <th className="px-3 py-2.5 text-right">Revenue (TTM)</th>
+                <th className="px-3 py-2.5 text-right">Net Income (TTM)</th>
+                <th className="px-3 py-2.5 text-right">{tx('Служители', 'Employees')}</th>
                 <th className="px-3 py-2.5 text-right">1D %</th>
               </tr>
             </thead>
@@ -112,7 +117,7 @@ export default function StocksByCountryView({ onSelectSymbol, onOpenScreener }: 
                     className="hover:bg-indigo-500/8 cursor-pointer transition-colors"
                   >
                     <td className="px-3 py-2.5 font-mono text-ink-faint">{idx + 1}</td>
-                    <td className="px-3 py-2.5 font-bold text-indigo-400">{r.labelBg}</td>
+                    <td className="px-3 py-2.5 font-bold text-indigo-400">{tx(r.labelBg, r.country)}</td>
                     <td className="px-3 py-2.5 font-mono text-ink-muted">{r.currency}</td>
                     <td className="px-3 py-2.5 text-right font-mono font-bold text-ink">{r.companies.toLocaleString('en-US')}</td>
                     <td className="px-3 py-2.5 text-right font-mono font-bold text-ink">{fmtCompactMoney(r.marketCap, r.currency)}</td>

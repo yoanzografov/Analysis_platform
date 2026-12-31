@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, ExternalLink, BarChart3, Globe, Layers, PieChart, ArrowUpRight, Loader2 } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface JustEtfSummary {
   ticker: string;
@@ -61,6 +62,7 @@ function AllocationList({
   subtitle?: string;
   barColor: string;
 }) {
+  const { tx } = useLanguage();
   return (
     <div className="rounded-xl border border-border bg-bg/50 p-3.5 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -73,7 +75,7 @@ function AllocationList({
         )}
       </div>
       {items.length === 0 ? (
-        <div className="text-xs text-ink-muted py-4 text-center">Няма налични данни</div>
+        <div className="text-xs text-ink-muted py-4 text-center">{tx('Няма налични данни', 'No data available')}</div>
       ) : (
         <div className="space-y-2">
           {items.map((item, idx) => {
@@ -103,6 +105,7 @@ function AllocationList({
 }
 
 export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }: Props) {
+  const { tx } = useLanguage();
   const [detail, setDetail] = useState<JustEtfDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +124,7 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
         if (active) setDetail(json);
       })
       .catch(err => {
-        if (active) setError(err?.message || 'Грешка при зареждане от justETF');
+        if (active) setError(err?.message || tx('Грешка при зареждане от justETF', 'Failed to load data from justETF'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -192,7 +195,7 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
             </h3>
             {detail?.indexName && (
               <p className="text-xs text-ink-muted">
-                Индекс: <span className="text-ink font-semibold">{detail.indexName}</span>
+                {tx('Индекс:', 'Index:')} <span className="text-ink font-semibold">{detail.indexName}</span>
                 {detail.fundProvider ? ` • ${detail.fundProvider}` : ''}
               </p>
             )}
@@ -204,7 +207,7 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
               onClick={onOpenDeepAnalysis}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition-colors"
             >
-              <span>9-табов анализ</span>
+              <span>{tx('9-табов анализ', '9-Tab Analysis')}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
             <a
@@ -220,7 +223,7 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink cursor-pointer"
-              aria-label="Затвори"
+              aria-label={tx('Затвори', 'Close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -230,14 +233,14 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
         {/* Key Facts Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
           {[
-            { label: 'TER (Такса)', value: displayTer },
-            { label: 'Размер (AUM)', value: displaySize },
-            { label: 'Дивиденти', value: displayDist },
-            { label: 'Репликация', value: displayRepl },
-            { label: 'Домицил', value: displayDomicile },
-            { label: 'Валута фонд', value: detail?.fundCurrency || etf.currency || '—' },
-            { label: 'Позиции', value: detail?.holdingsCount || '—' },
-            { label: 'Създаден', value: detail?.inceptionDate || '—' },
+            { label: 'TER', value: displayTer },
+            { label: 'AUM', value: displaySize },
+            { label: tx('Дивиденти', 'Distribution'), value: displayDist },
+            { label: tx('Репликация', 'Replication'), value: displayRepl },
+            { label: tx('Домицил', 'Domicile'), value: displayDomicile },
+            { label: tx('Валута фонд', 'Fund Currency'), value: detail?.fundCurrency || etf.currency || '—' },
+            { label: tx('Позиции', 'Holdings'), value: detail?.holdingsCount || '—' },
+            { label: tx('Създаден', 'Inception'), value: detail?.inceptionDate || '—' },
           ].map(fact => (
             <div key={fact.label} className="rounded-xl border border-border bg-bg/50 px-3 py-2">
               <div className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">{fact.label}</div>
@@ -251,11 +254,11 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center gap-2 text-ink-muted text-xs">
             <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
-            <span>Зареждане на графика и портфейл от justETF...</span>
+            <span>{tx('Зареждане на графика и портфейл от justETF...', 'Loading chart and holdings from justETF...')}</span>
           </div>
         ) : error ? (
           <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-300">
-            Неуспешно зареждане на детайлите от justETF ({error}). Можете да отворите директно в{' '}
+            {tx(`Неуспешно зареждане на детайлите от justETF (${error}). Можете да отворите директно в`, `Failed to load justETF details (${error}). You can open directly on`)}{' '}
             <a href={justEtfLink} target="_blank" rel="noopener noreferrer" className="underline font-bold">
               justETF.com
             </a>
@@ -269,7 +272,7 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
                 <div className="flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-emerald-400" />
                   <span className="text-xs font-black uppercase tracking-wider text-ink">
-                    Историческа доходност с дивиденти (EUR)
+                    {tx('Историческа доходност с дивиденти (EUR)', 'Historical Performance incl. Dividends (EUR)')}
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-mono">
@@ -280,7 +283,7 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
                   )}
                   {detail?.totalPerformancePct != null && (
                     <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-black">
-                      Обща доходност: {detail.totalPerformancePct >= 0 ? '+' : ''}
+                      {tx('Обща доходност:', 'Total Return:')} {detail.totalPerformancePct >= 0 ? '+' : ''}
                       {detail.totalPerformancePct.toFixed(1)}%
                     </span>
                   )}
@@ -371,27 +374,27 @@ export default function JustEtfDetailModal({ etf, onClose, onOpenDeepAnalysis }:
                   </div>
                 </div>
               ) : (
-                <div className="py-8 text-center text-xs text-ink-muted">Няма налична ценова серия.</div>
+                <div className="py-8 text-center text-xs text-ink-muted">{tx('Няма налична ценова серия.', 'No price series available.')}</div>
               )}
             </div>
 
             {/* Holdings, Countries, Sectors */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               <AllocationList
-                title="Топ 10 позиции"
+                title={tx('Топ 10 позиции', 'Top 10 Holdings')}
                 icon={<Layers className="w-3.5 h-3.5 text-indigo-400" />}
                 items={detail?.topHoldings || []}
-                subtitle={detail?.top10Weight ? `Общо: ${detail.top10Weight}` : undefined}
+                subtitle={detail?.top10Weight ? `${tx('Общо:', 'Total:')} ${detail.top10Weight}` : undefined}
                 barColor="bg-indigo-500"
               />
               <AllocationList
-                title="Държави"
+                title={tx('Държави', 'Countries')}
                 icon={<Globe className="w-3.5 h-3.5 text-emerald-400" />}
                 items={detail?.countries || []}
                 barColor="bg-emerald-500"
               />
               <AllocationList
-                title="Сектори"
+                title={tx('Сектори', 'Sectors')}
                 icon={<PieChart className="w-3.5 h-3.5 text-amber-400" />}
                 items={detail?.sectors || []}
                 barColor="bg-amber-500"

@@ -5,6 +5,7 @@ import {
   ExternalLink, Info, ShieldCheck, ArrowRight, Save, Layers, BarChart3, 
   Table as TableIcon, RefreshCw, AlertTriangle, HelpCircle
 } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   isOpen: boolean;
@@ -25,6 +26,7 @@ interface InfoTooltipProps {
 }
 
 function DcfInfoBadge({ title, textBg, textEn, align = 'left' }: InfoTooltipProps) {
+  const { tx, lang } = useLanguage();
   const [open, setOpen] = useState(false);
   const badgeRef = useRef<HTMLSpanElement>(null);
 
@@ -60,7 +62,7 @@ function DcfInfoBadge({ title, textBg, textEn, align = 'left' }: InfoTooltipProp
           e.stopPropagation();
           setOpen(prev => !prev);
         }}
-        aria-label={`Информация за ${title}`}
+        aria-label={`${tx('Информация за', 'Info about')} ${title}`}
         className="w-4 h-4 rounded-full bg-stone-800/90 hover:bg-blue-500/25 border border-stone-700 hover:border-blue-400/60 text-stone-400 hover:text-blue-300 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
       >
         <svg className="h-[9px] w-[9px]" viewBox="0 0 4 16" fill="currentColor" aria-hidden="true">
@@ -80,9 +82,9 @@ function DcfInfoBadge({ title, textBg, textEn, align = 'left' }: InfoTooltipProp
             </span>
           </div>
           <p className="text-[11px] leading-relaxed text-stone-200">
-            {textBg}
+            {lang === 'en' ? (textEn || textBg) : textBg}
           </p>
-          {textEn && (
+          {lang === 'bg' && textEn && (
             <p className="text-[10px] leading-relaxed text-stone-400 mt-1.5 pt-1.5 border-t border-stone-800/80 italic">
               {textEn}
             </p>
@@ -103,6 +105,7 @@ export default function DcfCalculatorModal({
   onSwitchToPeModel,
   standalone = false,
 }: Props) {
+  const { tx } = useLanguage();
   // Selected stock
   const [selectedStock, setSelectedStock] = useState<Stock | null>(initialStock);
   const [searchQuery, setSearchQuery] = useState(initialStock?.ticker || '');
@@ -437,7 +440,7 @@ export default function DcfCalculatorModal({
     setIsRecalculating(true);
     setHasPendingChanges(false);
     setFlashHeroHighlight(true);
-    setRecalcFeedback(`Преизчислено: Fair Value $${dcf.finalFairValue.toFixed(2)}`);
+    setRecalcFeedback(`${tx('Преизчислено', 'Recalculated')}: Fair Value $${dcf.finalFairValue.toFixed(2)}`);
 
     setTimeout(() => {
       setIsRecalculating(false);
@@ -457,7 +460,12 @@ export default function DcfCalculatorModal({
     if (!selectedStock) return;
     if (onUpdateFairPrice) {
       onUpdateFairPrice(selectedStock.ticker, dcf.finalFairValue);
-      setSavedSuccessMsg(`Справедливата цена на ${selectedStock.ticker} ($${dcf.finalFairValue.toFixed(2)}) беше запазена успешно!`);
+      setSavedSuccessMsg(
+        tx(
+          `Справедливата цена на ${selectedStock.ticker} ($${dcf.finalFairValue.toFixed(2)}) беше запазена успешно!`,
+          `Fair Value for ${selectedStock.ticker} ($${dcf.finalFairValue.toFixed(2)}) was saved successfully!`
+        )
+      );
       setTimeout(() => setSavedSuccessMsg(null), 3500);
     }
   };
@@ -494,7 +502,10 @@ export default function DcfCalculatorModal({
                 </h1>
               </div>
               <p className="text-xs text-stone-400">
-                Оценка на акции чрез 10-годишен модел на дисконтираните свободни парични потоци (DCF)
+                {tx(
+                  'Оценка на акции чрез 10-годишен модел на дисконтираните свободни парични потоци (DCF)',
+                  'Stock valuation using a 10-year Discounted Free Cash Flow (DCF) model'
+                )}
               </p>
             </div>
           </div>
@@ -505,7 +516,7 @@ export default function DcfCalculatorModal({
               <button
                 onClick={onSwitchToPeModel}
                 className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 transition-colors cursor-pointer"
-                title="Отвори Fair Value Calculator (P/E Multiple)"
+                title={tx('Отвори Fair Value Calculator (P/E Multiple)', 'Open Fair Value Calculator (P/E Multiple)')}
               >
                 <Layers className="w-3.5 h-3.5" />
                 <span>P/E Multiple Model</span>
@@ -518,16 +529,16 @@ export default function DcfCalculatorModal({
                 window.open(`${window.location.origin}${window.location.pathname}#dcf-calculator`, '_blank');
               }}
               className="px-2.5 py-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
-              title="Отвори в нов прозорец"
+              title={tx('Отвори в нов прозорец', 'Open in new window')}
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Нов прозорец</span>
+              <span>{tx('Нов прозорец', 'New Window')}</span>
             </button>
 
             <button
               onClick={onClose}
               className="p-1.5 text-stone-400 hover:text-white hover:bg-stone-800 rounded-lg transition-colors cursor-pointer"
-              title="Затвори"
+              title={tx('Затвори', 'Close')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -547,7 +558,10 @@ export default function DcfCalculatorModal({
                   setIsSearchOpen(true);
                 }}
                 onFocus={() => setIsSearchOpen(true)}
-                placeholder="Търсене на акция от портфолиото за автоматично попълване..."
+                placeholder={tx(
+                  'Търсене на акция от портфолиото за автоматично попълване...',
+                  'Search for a stock to pre-fill its numbers...'
+                )}
                 className="w-full bg-stone-950 border border-stone-800 rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-stone-200 placeholder-stone-500 focus:outline-none focus:border-blue-500"
               />
               {searchQuery && (
@@ -590,10 +604,10 @@ export default function DcfCalculatorModal({
               <button
                 onClick={handleResetToBenchmark}
                 className="px-2.5 py-1.5 text-xs font-bold text-stone-400 hover:text-stone-200 bg-stone-800/50 hover:bg-stone-800 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                title="Върни началните стойности (1:1 с StockAnalysis)"
+                title={tx('Върни началните стойности (1:1 с StockAnalysis)', 'Reset to default values (1:1 with StockAnalysis)')}
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Нулирай</span>
+                <span>{tx('Нулирай', 'Reset')}</span>
               </button>
             )}
 
@@ -601,10 +615,13 @@ export default function DcfCalculatorModal({
               <button
                 onClick={handleSaveToTable}
                 className="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
-                title={`Запази Fair Value ($${dcf.finalFairValue.toFixed(2)}) за ${selectedStock.ticker} в таблицата`}
+                title={tx(
+                  `Запази Fair Value ($${dcf.finalFairValue.toFixed(2)}) за ${selectedStock.ticker} в таблицата`,
+                  `Save Fair Value ($${dcf.finalFairValue.toFixed(2)}) for ${selectedStock.ticker} to the table`
+                )}
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>Запази за {selectedStock.ticker}</span>
+                <span>{tx(`Запази за ${selectedStock.ticker}`, `Save for ${selectedStock.ticker}`)}</span>
               </button>
             )}
           </div>
@@ -628,7 +645,7 @@ export default function DcfCalculatorModal({
                 Assumptions
               </h2>
               <span className="text-[10px] text-stone-500">
-                Параметри на модела
+                {tx('Параметри на модела', 'Model parameters')}
               </span>
             </div>
 
@@ -638,12 +655,12 @@ export default function DcfCalculatorModal({
                 <span className="inline-flex items-center">
                   Current Stock Price
                   <DcfInfoBadge
-                    title="Current Stock Price (Текуща цена)"
+                    title={tx('Current Stock Price (Текуща цена)', 'Current Stock Price')}
                     textBg="Пазарната цена на акцията, спрямо която се сравнява изчислената справедлива стойност (Fair Value). Започва с примерна стойност — потърсете компания горе за автоматично попълване."
                     textEn="The share price the fair value is compared against. Starts from an example value. Search for a stock above to pre-fill it."
                   />
                 </span>
-                <span className="text-[10px] text-stone-500">Текуща цена</span>
+                <span className="text-[10px] text-stone-500">{tx('Текуща цена', 'Market price')}</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
@@ -683,13 +700,13 @@ export default function DcfCalculatorModal({
                 <span className="inline-flex items-center">
                   Free Cash Flow per Share
                   <DcfInfoBadge
-                    title="Free Cash Flow per Share (FCF на акция)"
+                    title={tx('Free Cash Flow per Share (FCF на акция)', 'Free Cash Flow per Share')}
                     textBg="Свободният паричен поток за последните 12 месеца, разделен на броя акции в обращение. Започва с примерна стойност — потърсете компания горе за автоматично попълване."
                     textEn="Free cash flow over the last 12 months divided by shares outstanding. Starts from an example value. Search for a stock above to pre-fill it."
                   />
                 </span>
                 <span className="text-[10px] text-stone-500">
-                  {isLoadingLiveFcf ? 'Зареждане FCF...' : (liveFcfSourceNote || 'FCF на акция')}
+                  {isLoadingLiveFcf ? tx('Зареждане FCF...', 'Loading FCF...') : (liveFcfSourceNote || tx('FCF на акция', 'TTM FCF/sh'))}
                 </span>
               </label>
               <div className="flex items-center gap-1.5">
@@ -735,7 +752,7 @@ export default function DcfCalculatorModal({
                     textEn="Expected annual growth in free cash flow for the first five years. Starts from an example value. Search for a stock above to pre-fill it."
                   />
                 </span>
-                <span className="text-[10px] text-stone-500">Ръст год. 1–5</span>
+                <span className="text-[10px] text-stone-500">{tx('Ръст год. 1–5', 'Yrs 1–5 CAGR')}</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
@@ -781,7 +798,7 @@ export default function DcfCalculatorModal({
                     textEn="Expected annual growth for years six to ten, usually lower as the business matures. Starts at half of the years 1–5 growth rate."
                   />
                 </span>
-                <span className="text-[10px] text-stone-500">Ръст год. 6–10</span>
+                <span className="text-[10px] text-stone-500">{tx('Ръст год. 6–10', 'Yrs 6–10 CAGR')}</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
@@ -822,12 +839,12 @@ export default function DcfCalculatorModal({
                 <span className="inline-flex items-center">
                   Terminal Growth Rate
                   <DcfInfoBadge
-                    title="Terminal Growth Rate (Терминален ръст)"
+                    title={tx('Terminal Growth Rate (Терминален ръст)', 'Terminal Growth Rate')}
                     textBg="Темпът на растеж, който се приема за постоянен завинаги след 10-ата година. Не трябва да надвишава дългосрочния икономически растеж (БВП), затова 2–3% е типична стойност."
                     textEn="Growth assumed forever after year ten. It should not exceed long-run economic growth, so 2–3% is typical."
                   />
                 </span>
-                <span className="text-[10px] text-stone-500">Терминален ръст</span>
+                <span className="text-[10px] text-stone-500">{tx('Терминален ръст', 'Perpetual g')}</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
@@ -868,12 +885,12 @@ export default function DcfCalculatorModal({
                 <span className="inline-flex items-center">
                   Discount Rate
                   <DcfInfoBadge
-                    title="Discount Rate (Дисконтов % / WACC)"
+                    title={tx('Discount Rate (Дисконтов % / WACC)', 'Discount Rate (WACC)')}
                     textBg="Годишната възвръщаемост, която изисквате, или среднопретеглената цена на капитала на компанията (WACC). По-високият процент намалява справедливата стойност."
                     textEn="The annual return you require, or the company's weighted average cost of capital. Higher rates lower the fair value."
                   />
                 </span>
-                <span className="text-[10px] text-stone-500">Дисконтов % (WACC)</span>
+                <span className="text-[10px] text-stone-500">{tx('Дисконтов % (WACC)', 'WACC')}</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
@@ -914,12 +931,12 @@ export default function DcfCalculatorModal({
                 <span className="inline-flex items-center">
                   Margin of Safety
                   <DcfInfoBadge
-                    title="Margin of Safety (Марж на сигурност)"
+                    title={tx('Margin of Safety (Марж на сигурност)', 'Margin of Safety')}
                     textBg="Намалява справедливата стойност с този процент, за да добави буфер за сигурност при евентуални грешки в допусканията."
                     textEn="Reduce the fair value by this percentage to add room for errors in the assumptions."
                   />
                 </span>
-                <span className="text-[10px] text-stone-500">Марж на сигурност</span>
+                <span className="text-[10px] text-stone-500">{tx('Марж на сигурност', 'Buffer %')}</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
@@ -958,7 +975,11 @@ export default function DcfCalculatorModal({
               <div className="p-2.5 rounded-lg bg-rose-950/70 border border-rose-800 text-rose-300 text-xs flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Внимание:</strong> Discount Rate ({discountRate}%) трябва да е строго по-висок от Terminal Growth ({terminalGrowth}%).
+                  <strong>{tx('Внимание:', 'Warning:')}</strong>{' '}
+                  {tx(
+                    `Discount Rate (${discountRate}%) трябва да е строго по-висок от Terminal Growth (${terminalGrowth}%).`,
+                    `Discount Rate (${discountRate}%) must be strictly higher than Terminal Growth (${terminalGrowth}%).`
+                  )}
                 </span>
               </div>
             )}
@@ -974,13 +995,16 @@ export default function DcfCalculatorModal({
                     ? 'bg-amber-500 hover:bg-amber-400 text-stone-950 shadow-amber-500/30 ring-2 ring-amber-400/80 animate-pulse'
                     : 'bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/40 hover:border-blue-500'
                 }`}
-                title="Преизчисли всички резултати и дисконтираните парични потоци с новите входни данни"
+                title={tx(
+                  'Преизчисли всички резултати и дисконтираните парични потоци с новите входни данни',
+                  'Recalculate all results and discounted cash flows with the new inputs'
+                )}
               >
                 <RefreshCw className={`w-4 h-4 ${isRecalculating ? 'animate-spin' : ''}`} />
-                <span>Преизчисли</span>
+                <span>{tx('Преизчисли', 'Recalculate')}</span>
                 {hasPendingChanges && (
                   <span className="px-1.5 py-0.5 text-[9px] bg-stone-950 text-amber-300 rounded font-black tracking-normal">
-                    Нови данни
+                    {tx('Нови данни', 'Updated')}
                   </span>
                 )}
               </button>
@@ -998,17 +1022,25 @@ export default function DcfCalculatorModal({
                     type="button"
                     onClick={handleSaveToTable}
                     className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                    title={`Запази DCF Fair Value от $${dcf.finalFairValue.toFixed(2)} за ${selectedStock.ticker} в Интерактивната Таблица`}
+                    title={tx(
+                      `Запази DCF Fair Value от $${dcf.finalFairValue.toFixed(2)} за ${selectedStock.ticker} в Интерактивната Таблица`,
+                      `Save DCF Fair Value of $${dcf.finalFairValue.toFixed(2)} for ${selectedStock.ticker} to the Interactive Table`
+                    )}
                   >
                     <Save className="w-4 h-4" />
-                    <span>Запази за {selectedStock.ticker} (${dcf.finalFairValue.toFixed(2)})</span>
+                    <span>
+                      {tx(`Запази за ${selectedStock.ticker}`, `Save for ${selectedStock.ticker}`)} (${dcf.finalFairValue.toFixed(2)})
+                    </span>
                   </button>
                 </div>
               )}
 
               {!selectedStock && (
                 <p className="text-[10px] text-stone-500 text-center leading-tight pt-1">
-                  💡 Изберете компания от търсачката по-горе, за да запазите оценката в таблицата.
+                  💡 {tx(
+                    'Изберете компания от търсачката по-горе, за да запазите оценката в таблицата.',
+                    'Select a company from the search bar above to save this valuation to the table.'
+                  )}
                 </p>
               )}
             </div>
@@ -1029,7 +1061,7 @@ export default function DcfCalculatorModal({
                   />
                 </span>
                 <span className="text-base sm:text-lg font-bold text-white block mt-0.5">${dcf.valueYears1To10.toFixed(2)}</span>
-                <span className="text-[9px] text-stone-500 block">Сума от 10-те год.</span>
+                <span className="text-[9px] text-stone-500 block">{tx('Сума от 10-те год.', 'PV of 10-yr FCF')}</span>
               </div>
               <div className="bg-stone-950/70 border border-stone-800 rounded-xl p-3">
                 <span className="text-[10px] text-stone-400 font-medium inline-flex items-center">
@@ -1042,7 +1074,7 @@ export default function DcfCalculatorModal({
                   />
                 </span>
                 <span className="text-base sm:text-lg font-bold text-white block mt-0.5">${dcf.terminalValueToday.toFixed(2)}</span>
-                <span className="text-[9px] text-stone-500 block">Стойност след год. 10</span>
+                <span className="text-[9px] text-stone-500 block">{tx('Стойност след год. 10', 'PV after Year 10')}</span>
               </div>
               <div className="bg-stone-950/70 border border-stone-800 rounded-xl p-3">
                 <span className="text-[10px] text-stone-400 font-medium inline-flex items-center">
@@ -1055,7 +1087,7 @@ export default function DcfCalculatorModal({
                   />
                 </span>
                 <span className="text-base sm:text-lg font-bold text-white block mt-0.5">{dcf.terminalSharePct.toFixed(1)}%</span>
-                <span className="text-[9px] text-stone-500 block">Дял от крайната цена</span>
+                <span className="text-[9px] text-stone-500 block">{tx('Дял от крайната цена', 'Share of total value')}</span>
               </div>
               <div className="bg-stone-950/70 border border-stone-800 rounded-xl p-3">
                 <span className="text-[10px] text-stone-400 font-medium inline-flex items-center">
@@ -1068,7 +1100,7 @@ export default function DcfCalculatorModal({
                   />
                 </span>
                 <span className="text-base sm:text-lg font-bold text-white block mt-0.5">${dcf.fcfYear10.toFixed(2)}</span>
-                <span className="text-[9px] text-stone-500 block">Паричен поток в год. 10</span>
+                <span className="text-[9px] text-stone-500 block">{tx('Паричен поток в год. 10', 'Year 10 FCF/sh')}</span>
               </div>
             </div>
 
@@ -1094,7 +1126,7 @@ export default function DcfCalculatorModal({
                     }`}>
                       {dcf.isUndervalued ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
                       {dcf.differencePct >= 0 ? `+${dcf.differencePct}%` : `${dcf.differencePct}%`}{' '}
-                      {dcf.isUndervalued ? 'upside (подценена)' : 'downside (надценена)'}
+                      {dcf.isUndervalued ? tx('upside (подценена)', 'upside (undervalued)') : tx('downside (надценена)', 'downside (overvalued)')}
                     </span>
                   </div>
                 </div>
@@ -1104,9 +1136,9 @@ export default function DcfCalculatorModal({
                   <span className="text-base font-bold text-white">${dcf.safePrice.toFixed(2)}</span>
                   {marginOfSafety > 0 && (
                     <span className="text-[10px] text-amber-400 inline-flex items-center justify-end mt-0.5">
-                      Fair Value (Без марж): ${dcf.rawFairValue.toFixed(2)}
+                      {tx('Fair Value (Без марж)', 'Fair Value (Pre-MoS)')}: ${dcf.rawFairValue.toFixed(2)}
                       <DcfInfoBadge
-                        title="Fair Value (Без марж)"
+                        title={tx('Fair Value (Без марж)', 'Fair Value (Pre-MoS)')}
                         textBg={`Справедливата стойност по DCF модела преди прилагането на вашия ${marginOfSafety}% марж на сигурност.`}
                         textEn={`The Discounted Cash Flow fair value before your ${marginOfSafety}% margin of safety is applied.`}
                         align="right"
@@ -1190,7 +1222,7 @@ export default function DcfCalculatorModal({
                   }`}
                 >
                   <BarChart3 className="w-3.5 h-3.5" />
-                  <span>Графика & Чувствителност</span>
+                  <span>{tx('Графика & Чувствителност', 'Chart & Sensitivity')}</span>
                 </button>
                 <button
                   onClick={() => setActiveTab('table')}
@@ -1201,12 +1233,12 @@ export default function DcfCalculatorModal({
                   }`}
                 >
                   <TableIcon className="w-3.5 h-3.5" />
-                  <span>Таблица с парични потоци</span>
+                  <span>{tx('Таблица с парични потоци', 'Cash Flow Table')}</span>
                 </button>
               </div>
 
               <span className="text-[10px] text-stone-500 hidden sm:inline">
-                Прогнози за 10 години
+                {tx('Прогнози за 10 години', '10-Year Forecast')}
               </span>
             </div>
 
@@ -1224,18 +1256,18 @@ export default function DcfCalculatorModal({
                           textEn={'"Projected FCF" grows free cash flow per share at your two growth rates for ten years. "Discounted to Today" is the same cash flow after discounting at the discount rate. The fair value is the sum of the discounted bars plus the discounted terminal value.'}
                         />
                         <span className="text-[10px] text-stone-400 font-normal">
-                          (Прогнозирани парични потоци за 10 години)
+                          {tx('(Прогнозирани парични потоци за 10 години)', '(10-year projected cash flows)')}
                         </span>
                       </h3>
                     </div>
                     <div className="flex items-center gap-3 text-[10px]">
                       <span className="flex items-center gap-1.5 text-blue-400">
                         <span className="w-2.5 h-2.5 rounded-xs bg-blue-500" />
-                        Прогнозиран FCF
+                        {tx('Прогнозиран FCF', 'Projected FCF')}
                       </span>
                       <span className="flex items-center gap-1.5 text-emerald-400">
                         <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
-                        Дисконтиран FCF (Днес)
+                        {tx('Дисконтиран FCF (Днес)', 'Discounted FCF (Today)')}
                       </span>
                     </div>
                   </div>
@@ -1412,31 +1444,31 @@ export default function DcfCalculatorModal({
                       return (
                         <div className="absolute top-2 right-4 bg-stone-900/95 backdrop-blur-md border border-stone-700 shadow-2xl rounded-xl p-3 text-xs space-y-1.5 pointer-events-none min-w-[220px] animate-in fade-in duration-100 z-10 border-blue-500/40">
                           <div className="font-bold text-white border-b border-stone-800 pb-1.5 flex justify-between items-center">
-                            <span>Година {item.year}</span>
+                            <span>{tx('Година', 'Year')} {item.year}</span>
                             <span className="text-[10px] text-blue-400 font-mono font-bold">
-                              +{item.growthRatePct.toFixed(1)}% ръст
+                              +{item.growthRatePct.toFixed(1)}% {tx('ръст', 'growth')}
                             </span>
                           </div>
                           <div className="flex items-center justify-between text-blue-400 font-mono">
                             <span className="font-semibold text-stone-300 flex items-center gap-1.5">
                               <span className="w-2.5 h-2.5 rounded-xs bg-blue-500 inline-block" />
-                              Прогнозиран FCF:
+                              {tx('Прогнозиран FCF:', 'Projected FCF:')}
                             </span>
                             <span className="font-bold text-white">${item.projectedFcf.toFixed(2)}</span>
                           </div>
                           <div className="flex items-center justify-between text-emerald-400 font-mono">
                             <span className="font-semibold text-stone-300 flex items-center gap-1.5">
                               <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
-                              Дисконтиран (Днес):
+                              {tx('Дисконтиран (Днес):', 'Discounted (Today):')}
                             </span>
                             <span className="font-bold text-white">${item.pv.toFixed(2)}</span>
                           </div>
                           <div className="flex items-center justify-between text-stone-400 font-mono text-[11px] pt-1 border-t border-stone-800/80">
-                            <span>Дисконтов коефициент:</span>
+                            <span>{tx('Дисконтов коефициент:', 'Discount factor:')}</span>
                             <span className="text-stone-300 font-bold">{discountFactorPct.toFixed(1)}%</span>
                           </div>
                           <div className="flex items-center justify-between text-stone-400 font-mono text-[11px]">
-                            <span>Натрупване до Год. {item.year}:</span>
+                            <span>{tx(`Натрупване до Год. ${item.year}:`, `Cumulative PV (Y${item.year}):`)}</span>
                             <span className="text-emerald-300 font-bold">${cumulativePv.toFixed(2)}</span>
                           </div>
                         </div>
@@ -1452,7 +1484,10 @@ export default function DcfCalculatorModal({
                       Fair value by discount rate and terminal growth
                     </h3>
                     <p className="text-[11px] text-stone-400 mt-0.5">
-                      Зелените клетки са над текущата цена (${dcf.safePrice.toFixed(2)}), червените – под нея. Очертаната клетка в центъра отговаря на текущите ви допускания.
+                      {tx(
+                        `Зелените клетки са над текущата цена ($${dcf.safePrice.toFixed(2)}), червените – под нея. Очертаната клетка в центъра отговаря на текущите ви допускания.`,
+                        `Green cells are above the current price ($${dcf.safePrice.toFixed(2)}), red cells are below. The outlined center cell matches your current assumptions.`
+                      )}
                     </p>
                   </div>
 
@@ -1504,7 +1539,10 @@ export default function DcfCalculatorModal({
                                       ? 'ring-2 ring-blue-500 font-extrabold bg-blue-950/60 text-white shadow-xs'
                                       : ''
                                   }`}
-                                  title={`Кликни за да приложиш: Discount ${row.discountRatePct}%, Terminal ${dcf.sensitivityTerminalRates[cIdx]}%`}
+                                  title={tx(
+                                    `Кликни за да приложиш: Discount ${row.discountRatePct}%, Terminal ${dcf.sensitivityTerminalRates[cIdx]}%`,
+                                    `Click to apply: Discount ${row.discountRatePct}%, Terminal ${dcf.sensitivityTerminalRates[cIdx]}%`
+                                  )}
                                 >
                                   ${col.fairValue.toFixed(2)}
                                 </td>
@@ -1523,11 +1561,11 @@ export default function DcfCalculatorModal({
                 <table className="w-full text-xs text-left border-collapse">
                   <thead>
                     <tr className="bg-stone-900 border-b border-stone-800 text-[11px] text-stone-400">
-                      <th className="px-3 py-2 font-semibold">Година</th>
-                      <th className="px-3 py-2 font-semibold text-right">Темп на растеж</th>
-                      <th className="px-3 py-2 font-semibold text-right">Прогнозиран FCF на акция</th>
-                      <th className="px-3 py-2 font-semibold text-right">Дисконтов коефициент</th>
-                      <th className="px-3 py-2 font-semibold text-right">Дисконтирана стойност (Днес)</th>
+                      <th className="px-3 py-2 font-semibold">{tx('Година', 'Year')}</th>
+                      <th className="px-3 py-2 font-semibold text-right">{tx('Темп на растеж', 'Growth Rate')}</th>
+                      <th className="px-3 py-2 font-semibold text-right">{tx('Прогнозиран FCF на акция', 'Projected FCF / Share')}</th>
+                      <th className="px-3 py-2 font-semibold text-right">{tx('Дисконтов коефициент', 'Discount Factor')}</th>
+                      <th className="px-3 py-2 font-semibold text-right">{tx('Дисконтирана стойност (Днес)', 'Present Value (Today)')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1535,7 +1573,7 @@ export default function DcfCalculatorModal({
                       const discountFactor = Math.pow(1 + discountRate / 100, item.year);
                       return (
                         <tr key={item.year} className="border-b border-stone-800/60 last:border-0 hover:bg-stone-900/30">
-                          <td className="px-3 py-2 font-bold text-white">Година {item.year}</td>
+                          <td className="px-3 py-2 font-bold text-white">{tx('Година', 'Year')} {item.year}</td>
                           <td className="px-3 py-2 text-right text-stone-400">+{item.growthRatePct}%</td>
                           <td className="px-3 py-2 text-right font-bold text-blue-400">${item.projectedFcf.toFixed(2)}</td>
                           <td className="px-3 py-2 text-right text-stone-400">{discountFactor.toFixed(3)}x</td>
@@ -1547,7 +1585,7 @@ export default function DcfCalculatorModal({
                   <tfoot>
                     <tr className="bg-stone-900/80 font-bold border-t border-stone-700">
                       <td colSpan={4} className="px-3 py-2.5 text-stone-300">
-                        Общо дисконтирани парични потоци за 10-те години:
+                        {tx('Общо дисконтирани парични потоци за 10-те години:', 'Total Present Value of 10-Year Cash Flows:')}
                       </td>
                       <td className="px-3 py-2.5 text-right text-emerald-300 text-sm">
                         ${dcf.valueYears1To10.toFixed(2)}
@@ -1555,7 +1593,7 @@ export default function DcfCalculatorModal({
                     </tr>
                     <tr className="bg-stone-900/80 font-bold border-t border-stone-800/60">
                       <td colSpan={4} className="px-3 py-2 text-stone-300">
-                        Дисконтирана терминална стойност след 10-ата година:
+                        {tx('Дисконтирана терминална стойност след 10-ата година:', 'Discounted Terminal Value after Year 10:')}
                       </td>
                       <td className="px-3 py-2 text-right text-emerald-300 text-sm">
                         ${dcf.terminalValueToday.toFixed(2)}
@@ -1563,7 +1601,9 @@ export default function DcfCalculatorModal({
                     </tr>
                     <tr className="bg-stone-950 font-extrabold border-t-2 border-stone-700 text-white">
                       <td colSpan={4} className="px-3 py-3">
-                        {marginOfSafety > 0 ? `Fair Value с ${marginOfSafety}% марж на сигурност:` : 'Крайна справедлива стойност (Fair Value):'}
+                        {marginOfSafety > 0
+                          ? tx(`Fair Value с ${marginOfSafety}% марж на сигурност:`, `Fair Value with ${marginOfSafety}% Margin of Safety:`)
+                          : tx('Крайна справедлива стойност (Fair Value):', 'Final Fair Value (Intrinsic Value):')}
                       </td>
                       <td className="px-3 py-3 text-right text-base text-white">
                         ${dcf.finalFairValue.toFixed(2)}
@@ -1578,10 +1618,13 @@ export default function DcfCalculatorModal({
             <div className="bg-stone-950/70 border border-stone-800 rounded-xl p-4 sm:p-5 text-xs text-stone-300 leading-relaxed flex flex-col gap-2.5">
               <h4 className="font-bold text-white text-sm flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-blue-400" />
-                Как работи моделът на дисконтираните парични потоци (DCF):
+                {tx('Как работи моделът на дисконтираните парични потоци (DCF):', 'How the Discounted Cash Flow (DCF) Model Works:')}
               </h4>
               <p className="text-stone-400">
-                Моделът прогнозира свободния паричен поток на акция (FCF per Share) за следващите 10 години, използвайки два периода на растеж (години 1–5 и години 6–10), след което приема, че паричният поток продължава да расте вечно с постоянен терминален темп. Всеки бъдещ паричен поток се дисконтира към днешна дата с изисквания дисконтов процент (WACC), а тяхната сума формира справедливата стойност на акцията.
+                {tx(
+                  'Моделът прогнозира свободния паричен поток на акция (FCF per Share) за следващите 10 години, използвайки два периода на растеж (години 1–5 и години 6–10), след което приема, че паричният поток продължава да расте вечно с постоянен терминален темп. Всеки бъдещ паричен поток се дисконтира към днешна дата с изисквания дисконтов процент (WACC), а тяхната сума формира справедливата стойност на акцията.',
+                  'The model projects Free Cash Flow per Share (FCF per Share) for the next 10 years using two growth phases (Years 1–5 and Years 6–10), then assumes cash flows grow perpetually at a constant terminal growth rate. Each future cash flow is discounted back to today using your required discount rate (WACC), and their sum equals the stock Fair Value.'
+                )}
               </p>
               <div className="bg-stone-900 border border-stone-800 rounded-lg p-2.5 font-mono text-[11px] text-blue-300">
                 Fair Value = Σ [ FCFₜ / (1 + r)ᵗ ] + Terminal Value / (1 + r)¹⁰
@@ -1595,7 +1638,9 @@ export default function DcfCalculatorModal({
         <div className="p-3 sm:p-4 border-t border-stone-800 bg-stone-950 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-stone-400">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Математически модел: 10-Year Discounted Cash Flow (Gordon Growth Model)</span>
+            <span>
+              {tx('Математически модел:', 'Mathematical Model:')} 10-Year Discounted Cash Flow (Gordon Growth Model)
+            </span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -1608,7 +1653,7 @@ export default function DcfCalculatorModal({
               onClick={onClose}
               className="px-4 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold transition-colors cursor-pointer"
             >
-              Затвори
+              {tx('Затвори', 'Close')}
             </button>
           </div>
         </div>

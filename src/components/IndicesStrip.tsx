@@ -73,7 +73,7 @@ function IndexHoverChart({ changePct, name, dailyLabel }: { changePct?: number; 
 }
 
 export default function IndicesStrip({ indices, className }: Props) {
-  const { tx } = useLanguage();
+  const { tx, locale } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string>('US Markets');
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -146,10 +146,10 @@ export default function IndicesStrip({ indices, className }: Props) {
   ];
 
   const FALLBACK_BONDS: MarketIndex[] = [
-    { name: 'US 10Y Yield', value: 5.09, changePct: -1.99, ticker: '^TNX', changeVal: -0.10, category: 'Bonds (Облигации)' },
-    { name: 'US 30Y Yield', value: 5.43, changePct: -1.79, ticker: '^TYX', changeVal: -0.10, category: 'Bonds (Облигации)' },
-    { name: 'US 5Y Yield', value: 4.90, changePct: -1.50, ticker: '^FVX', changeVal: -0.07, category: 'Bonds (Облигации)' },
-    { name: 'US 13W T-Bill', value: 4.09, changePct: 0.07, ticker: '^IRX', changeVal: 0.00, category: 'Bonds (Облигации)' },
+    { name: 'US 10Y Yield', value: 5.09, changePct: -1.99, ticker: '^TNX', changeVal: -0.10, category: tx('Bonds (Облигации)', 'Bonds') },
+    { name: 'US 30Y Yield', value: 5.43, changePct: -1.79, ticker: '^TYX', changeVal: -0.10, category: tx('Bonds (Облигации)', 'Bonds') },
+    { name: 'US 5Y Yield', value: 4.90, changePct: -1.50, ticker: '^FVX', changeVal: -0.07, category: tx('Bonds (Облигации)', 'Bonds') },
+    { name: 'US 13W T-Bill', value: 4.09, changePct: 0.07, ticker: '^IRX', changeVal: 0.00, category: tx('Bonds (Облигации)', 'Bonds') },
   ];
 
   // Filter indices based on active category with guaranteed item lists
@@ -182,10 +182,10 @@ export default function IndicesStrip({ indices, className }: Props) {
   const formatPrice = (val: number, name: string) => {
     if (selectedCategory.startsWith('Bonds')) return `${val.toFixed(2)}%`;
     if (name.includes('/') || selectedCategory.startsWith('Currencies')) {
-      if (val < 5) return val.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-      return val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (val < 5) return val.toLocaleString(locale, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+      return val.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
-    return val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return val.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
  return (

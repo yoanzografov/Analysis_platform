@@ -112,6 +112,7 @@ function WeightList({
   subtitle?: string;
   barColor: string;
 }) {
+  const { tx } = useLanguage();
   return (
     <div className="rounded-2xl border border-border bg-card/70 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -124,7 +125,7 @@ function WeightList({
         )}
       </div>
       {items.length === 0 ? (
-        <div className="py-6 text-center text-xs text-ink-muted">Няма налични данни</div>
+        <div className="py-6 text-center text-xs text-ink-muted">{tx('Няма налични данни', 'No data available')}</div>
       ) : (
         <div className="space-y-2.5">
           {items.map((item, idx) => {
@@ -398,7 +399,10 @@ export default function EtfProfileView({ etf, onBack }: Props) {
 
       {!loading && (profile?.isin || etf.isin) && profile && profile.justEtfAvailable === false && (
         <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-300 font-medium">
-          justETF временно не отговаря или е променил структурата си — показват се наличните данни и котировки от Yahoo Finance.
+          {tx(
+            'justETF временно не отговаря или е променил структурата си — показват се наличните данни и котировки от Yahoo Finance.',
+            'justETF is temporarily unavailable — displaying available data and live quotes from Yahoo Finance.'
+          )}
         </div>
       )}
 
@@ -421,7 +425,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
             {/* 52W Range & Quick Highlights */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="rounded-xl border border-border bg-card/70 p-3">
-                <div className="text-[10px] font-bold uppercase text-ink-faint">Активи (AUM)</div>
+                <div className="text-[10px] font-bold uppercase text-ink-faint">{tx('Активи (AUM)', 'AUM')}</div>
                 <div className="text-sm font-black font-mono text-ink mt-1 truncate" title={fundSize}>
                   {fundSize}
                 </div>
@@ -431,13 +435,13 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                 <div className="text-sm font-black font-mono text-indigo-400 mt-1">{ter}</div>
               </div>
               <div className="rounded-xl border border-border bg-card/70 p-3">
-                <div className="text-[10px] font-bold uppercase text-ink-faint">Дивидент Yield</div>
+                <div className="text-[10px] font-bold uppercase text-ink-faint">Dividend Yield</div>
                 <div className="text-sm font-black font-mono text-emerald-400 mt-1">
                   {divYield != null ? `${divYield.toFixed(2)}%` : '—'}
                 </div>
               </div>
               <div className="rounded-xl border border-border bg-card/70 p-3">
-                <div className="text-[10px] font-bold uppercase text-ink-faint">Политика</div>
+                <div className="text-[10px] font-bold uppercase text-ink-faint">{tx('Политика', 'Distribution Policy')}</div>
                 <div className="text-sm font-black text-ink mt-1 truncate">{distPolicy}</div>
               </div>
             </div>
@@ -445,7 +449,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
             {low52 != null && high52 != null && (
               <div className="rounded-2xl border border-border bg-card/70 p-4 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-ink-muted">52-седмичен диапазон</span>
+                  <span className="font-bold text-ink-muted">{tx('52-седмичен диапазон', '52-Week Range')}</span>
                   <span className="font-mono font-bold text-ink">
                     {sym}
                     {low52.toFixed(2)} – {sym}
@@ -469,24 +473,24 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                 <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
                     <Building2 className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>Борси и валути (Stock Exchanges)</span>
+                    <span>{tx('Борси и валути (Stock Exchanges)', 'Stock Exchanges & Currencies')}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setTab('exchanges')}
                     className="text-[11px] font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer"
                   >
-                    Виж всички ({activeListings.length}) →
+                    {tx('Виж всички', 'View all')} ({activeListings.length}) →
                   </button>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead className="bg-bg/60 border-b border-border/60 text-[10px] font-black uppercase text-ink-faint">
                       <tr>
-                        <th className="py-2 px-3">Борса</th>
-                        <th className="py-2 px-3">Валута</th>
-                        <th className="py-2 px-3">Тикер</th>
-                        <th className="py-2 px-3 text-right">Избор</th>
+                        <th className="py-2 px-3">{tx('Борса', 'Exchange')}</th>
+                        <th className="py-2 px-3">{tx('Валута', 'Currency')}</th>
+                        <th className="py-2 px-3">{tx('Тикер', 'Ticker')}</th>
+                        <th className="py-2 px-3 text-right">{tx('Избор', 'Action')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/40">
@@ -507,7 +511,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                             <td className="py-2 px-3 text-right">
                               {isActive ? (
                                 <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 text-[10px] font-black">
-                                  Активна
+                                  {tx('Активна', 'Active')}
                                 </span>
                               ) : canSwitch ? (
                                 <button
@@ -515,7 +519,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                                   onClick={() => setSelectedTicker(l.ticker)}
                                   className="px-2 py-0.5 rounded-md border border-border bg-bg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 text-[10px] font-bold text-ink-muted cursor-pointer transition-colors"
                                 >
-                                  Превключи
+                                  {tx('Превключи', 'Switch')}
                                 </button>
                               ) : (
                                 <span className="text-[10px] text-ink-faint">—</span>
@@ -567,27 +571,27 @@ export default function EtfProfileView({ etf, onBack }: Props) {
           <div className="px-4 py-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
               <Building2 className="w-4 h-4 text-indigo-400" />
-              <span>Борси и валути на търговия (Stock Exchanges)</span>
+              <span>{tx('Борси и валути на търговия (Stock Exchanges)', 'Stock Exchanges & Trading Currencies')}</span>
             </div>
             <span className="text-[11px] text-ink-muted">
-              Валута на фонда: <strong className="font-mono text-ink">{profile?.fundCurrency || currency}</strong>
+              {tx('Валута на фонда:', 'Fund Currency:')} <strong className="font-mono text-ink">{profile?.fundCurrency || currency}</strong>
             </span>
           </div>
           {activeListings.length === 0 ? (
             <div className="p-6 text-center text-xs text-ink-muted">
-              Няма налични допълнителни борсови листинги за този ETF. Текуща борса: <strong>{profile?.exchange || '—'}</strong> ({currency}).
+              {tx('Няма налични допълнителни борсови листинги за този ETF. Текуща борса:', 'No additional exchange listings available for this ETF. Current exchange:')} <strong>{profile?.exchange || '—'}</strong> ({currency}).
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-bg/70 border-b border-border text-[10px] font-black uppercase text-ink-muted">
                   <tr>
-                    <th className="py-3 px-4">Борса (Listing)</th>
-                    <th className="py-3 px-4">Валута (Trade Currency)</th>
-                    <th className="py-3 px-4">Тикер (Ticker)</th>
+                    <th className="py-3 px-4">{tx('Борса (Listing)', 'Exchange (Listing)')}</th>
+                    <th className="py-3 px-4">{tx('Валута (Trade Currency)', 'Trade Currency')}</th>
+                    <th className="py-3 px-4">{tx('Тикер (Ticker)', 'Ticker')}</th>
                     <th className="py-3 px-4">Reuters RIC</th>
                     <th className="py-3 px-4">Bloomberg</th>
-                    <th className="py-3 px-4 text-right">Котировка</th>
+                    <th className="py-3 px-4 text-right">{tx('Котировка', 'Quote')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
@@ -610,7 +614,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                         <td className="py-2.5 px-4 text-right">
                           {isActive ? (
                             <span className="px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[11px] font-black">
-                              Активна ({currency})
+                              {tx('Активна', 'Active')} ({currency})
                             </span>
                           ) : canSwitch ? (
                             <button
@@ -618,10 +622,10 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                               onClick={() => setSelectedTicker(l.ticker)}
                               className="px-2.5 py-1 rounded-lg border border-border bg-bg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 text-[11px] font-bold text-ink-muted cursor-pointer transition-colors"
                             >
-                              Превключи →
+                              {tx('Превключи →', 'Switch →')}
                             </button>
                           ) : (
-                            <span className="text-[11px] text-ink-faint">Само за справка</span>
+                            <span className="text-[11px] text-ink-faint">{tx('Само за справка', 'Reference only')}</span>
                           )}
                         </td>
                       </tr>
@@ -666,7 +670,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                 <div className="flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-emerald-400" />
                   <span className="text-xs font-black uppercase tracking-wider text-ink">
-                    justETF Историческа доходност с реинвестирани дивиденти (EUR)
+                    {tx('justETF Историческа доходност с реинвестирани дивиденти (EUR)', 'justETF Historical Total Return incl. Dividends (EUR)')}
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-mono">
@@ -677,7 +681,7 @@ export default function EtfProfileView({ etf, onBack }: Props) {
                   )}
                   {profile?.totalPerformancePct != null && (
                     <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-black">
-                      Общо: {profile.totalPerformancePct >= 0 ? '+' : ''}
+                      {tx('Общо:', 'Total:')} {profile.totalPerformancePct >= 0 ? '+' : ''}
                       {profile.totalPerformancePct.toFixed(1)}%
                     </span>
                   )}

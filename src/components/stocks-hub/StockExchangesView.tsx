@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Building2, Search, ArrowLeft } from 'lucide-react';
 import AllStocksView from './AllStocksView';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ExchangeRow {
   code: string;
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function StockExchangesView({ onSelectSymbol, onOpenScreener }: Props) {
+  const { tx } = useLanguage();
   const [rows, setRows] = useState<ExchangeRow[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -39,7 +41,7 @@ export default function StockExchangesView({ onSelectSymbol, onOpenScreener }: P
           onClick={() => setSelected(null)}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Назад към всички борси
+          <ArrowLeft className="w-3.5 h-3.5" /> {tx('Назад към всички борси', 'Back to all exchanges')}
         </button>
         <AllStocksView
           initialMarket={selected.market}
@@ -63,10 +65,13 @@ export default function StockExchangesView({ onSelectSymbol, onOpenScreener }: P
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
             <Building2 className="w-5 h-5 text-indigo-400" />
-            <span>Световни борси (Stock Exchanges)</span>
+            <span>{tx('Световни борси (Stock Exchanges)', 'Stock Exchanges')}</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Кликни върху борса, за да разгледаш листнатите на нея компании в реално време.
+            {tx(
+              'Кликни върху борса, за да разгледаш листнатите на нея компании в реално време.',
+              'Click an exchange to browse its listed companies in real time.'
+            )}
           </p>
         </div>
 
@@ -76,7 +81,7 @@ export default function StockExchangesView({ onSelectSymbol, onOpenScreener }: P
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Търси борса или код..."
+            placeholder={tx('Търси борса или код...', 'Search exchange or code...')}
             className="pl-8 pr-3 py-1.5 rounded-lg border border-border bg-card text-xs text-ink outline-none focus:border-indigo-500 w-56"
           />
         </div>
@@ -87,11 +92,11 @@ export default function StockExchangesView({ onSelectSymbol, onOpenScreener }: P
           <table className="w-full text-xs border-collapse">
             <thead className="bg-bg/70 border-b border-border text-[11px] uppercase text-ink-muted">
               <tr>
-                <th className="px-3 py-2.5 text-left">Борса</th>
-                <th className="px-3 py-2.5 text-left">Държава</th>
-                <th className="px-3 py-2.5 text-left">Код</th>
-                <th className="px-3 py-2.5 text-left">Валута</th>
-                <th className="px-3 py-2.5 text-right">Активни акции</th>
+                <th className="px-3 py-2.5 text-left">{tx('Борса', 'Exchange')}</th>
+                <th className="px-3 py-2.5 text-left">{tx('Държава', 'Country')}</th>
+                <th className="px-3 py-2.5 text-left">{tx('Код', 'Code')}</th>
+                <th className="px-3 py-2.5 text-left">{tx('Валута', 'Currency')}</th>
+                <th className="px-3 py-2.5 text-right">{tx('Активни акции', 'Listed Stocks')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">

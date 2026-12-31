@@ -6,6 +6,7 @@ import { FundamentalData } from 'react-ts-tradingview-widgets';
 import { getTradingViewSymbol } from '../utils/tvSymbolMap';
 import { fetchTradingViewLiveDividend, TVLiveDividendData } from '../utils/tvFinancialsFetcher';
 import { getStockDividendData } from '../utils/stockFinancials';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props { 
   stock: Stock; 
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function DividendModal({ stock, onClose, onUpdateStockDividend }: Props) {
+  const { tx } = useLanguage();
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [liveData, setLiveData] = useState<TVLiveDividendData>(() => getStockDividendData(stock));
@@ -82,7 +84,7 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
             <button 
               onClick={onClose}
               className="p-1.5 hover:bg-[#2a2e39] rounded-full transition-colors text-stone-400 hover:text-white cursor-pointer"
-              title="Затвори"
+              title={tx('Затвори', 'Close')}
             >
               <X size={20} />
             </button>
@@ -97,9 +99,11 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
             <div className="p-4 rounded-xl bg-[#1e222d] border border-[#2a2e39] flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold text-white text-sm block">Не изплаща дивидент</span>
+                <span className="font-bold text-white text-sm block">{tx('Не изплаща дивидент', 'Does Not Pay a Dividend')}</span>
                 <p className="text-xs text-stone-400 mt-1 leading-relaxed">
-                  Компанията <span className="text-white font-semibold">{stock.companyName} ({stock.ticker})</span> към момента не разпределя паричен дивидент към своите акционери или е компания за растеж.
+                  {tx('Компанията', 'The company')}{' '}
+                  <span className="text-white font-semibold">{stock.companyName} ({stock.ticker})</span>{' '}
+                  {tx('към момента не разпределя паричен дивидент към своите акционери или е компания за растеж.', 'does not currently pay a cash dividend to shareholders or is a growth-focused company.')}
                 </p>
               </div>
             </div>
@@ -109,8 +113,8 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
               {/* Ex-dividend date */}
               <div className="flex items-center justify-between px-4 py-3 hover:bg-white/[0.02] transition-colors">
                 <div className="flex flex-col">
-                  <span className="text-stone-300 font-semibold text-xs">Ex-dividend date</span>
-                  <span className="text-[11px] text-stone-500">Дата на отсичане</span>
+                  <span className="text-stone-300 font-semibold text-xs">Ex-Dividend Date</span>
+                  <span className="text-[11px] text-stone-500">{tx('Дата на отсичане', 'Cutoff date for eligibility')}</span>
                 </div>
                 <span className="font-bold text-white tabular-nums text-sm">
                   {liveData.exDateStr}
@@ -120,8 +124,8 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
               {/* Amount (Per Share) */}
               <div className="flex items-center justify-between px-4 py-3 hover:bg-white/[0.02] transition-colors">
                 <div className="flex flex-col">
-                  <span className="text-stone-300 font-semibold text-xs">Amount (Период)</span>
-                  <span className="text-[11px] text-stone-500">Сума на акция</span>
+                  <span className="text-stone-300 font-semibold text-xs">{tx('Сума (Период)', 'Amount (Period)')}</span>
+                  <span className="text-[11px] text-stone-500">{tx('Сума на акция', 'Amount per share')}</span>
                 </div>
                 <div className="text-right">
                   <span className="font-extrabold text-emerald-400 tabular-nums text-sm">
@@ -129,7 +133,7 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
                   </span>
                   {liveData.annualAmountStr && liveData.annualAmountStr !== '0.00' && (
                     <span className="block text-[10px] text-stone-400 font-mono">
-                      Годишно: {liveData.annualAmountStr}
+                      {tx('Годишно:', 'Annual:')} {liveData.annualAmountStr}
                     </span>
                   )}
                 </div>
@@ -138,8 +142,8 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
               {/* Payment date */}
               <div className="flex items-center justify-between px-4 py-3 hover:bg-white/[0.02] transition-colors">
                 <div className="flex flex-col">
-                  <span className="text-stone-300 font-semibold text-xs">Payment date</span>
-                  <span className="text-[11px] text-stone-500">Дата на изплащане</span>
+                  <span className="text-stone-300 font-semibold text-xs">{tx('Дата на плащане', 'Payment Date')}</span>
+                  <span className="text-[11px] text-stone-500">{tx('Дата на изплащане', 'Distribution payout date')}</span>
                 </div>
                 <span className="font-bold text-white tabular-nums text-sm">
                   {liveData.payDateStr}
@@ -151,7 +155,7 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
                 <div className="flex items-center justify-between px-4 py-3 hover:bg-white/[0.02] transition-colors">
                   <div className="flex flex-col">
                     <span className="text-stone-300 font-semibold text-xs">Dividend Yield</span>
-                    <span className="text-[11px] text-stone-500">Дивидентна доходност</span>
+                    <span className="text-[11px] text-stone-500">{tx('Дивидентна доходност', 'Annualized yield')}</span>
                   </div>
                   <span className="font-extrabold text-emerald-400 tabular-nums text-sm">
                     {liveData.yieldPctStr}
@@ -164,7 +168,7 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
                 <div className="flex items-center justify-between px-4 py-3 hover:bg-white/[0.02] transition-colors">
                   <div className="flex flex-col">
                     <span className="text-stone-300 font-semibold text-xs">Payout Ratio</span>
-                    <span className="text-[11px] text-stone-500">Дял от чистата печалба</span>
+                    <span className="text-[11px] text-stone-500">{tx('Дял от чистата печалба', 'Share of Net Income')}</span>
                   </div>
                   <span className="font-bold text-amber-400 tabular-nums text-sm">
                     {liveData.payoutRatioStr}
@@ -176,8 +180,8 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
               {liveData.frequency && (
                 <div className="flex items-center justify-between px-4 py-3 hover:bg-white/[0.02] transition-colors">
                   <div className="flex flex-col">
-                    <span className="text-stone-300 font-semibold text-xs">Frequency</span>
-                    <span className="text-[11px] text-stone-500">Честота на плащане</span>
+                    <span className="text-stone-300 font-semibold text-xs">{tx('Честота', 'Frequency')}</span>
+                    <span className="text-[11px] text-stone-500">{tx('Честота на плащане', 'Payment schedule')}</span>
                   </div>
                   <span className="font-medium text-stone-300 text-xs">
                     {liveData.frequency}
@@ -193,7 +197,7 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
             onClick={() => setShowFullHistory(!showFullHistory)}
             className="w-full py-2.5 px-4 bg-[#1e222d] hover:bg-[#2a2e39] border border-[#363a45] rounded-xl text-stone-200 hover:text-white font-semibold text-xs transition-all cursor-pointer flex items-center justify-between shadow-sm"
           >
-            <span>More {stock.ticker} dividends & history</span>
+            <span>{tx(`Повече дивиденти и история за ${stock.ticker}`, `More ${stock.ticker} dividends & history`)}</span>
             {showFullHistory ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
 
@@ -221,7 +225,7 @@ export default function DividendModal({ stock, onClose, onUpdateStockDividend }:
             className="inline-flex items-center gap-1.5 text-xs text-[#2962ff] hover:text-[#5383ff] transition-colors font-bold no-underline"
           >
             <ExternalLink size={13} />
-            Пълна история в TradingView
+            {tx('Пълна история в TradingView', 'Full history on TradingView')}
           </a>
           <span className="text-[11px] text-emerald-400/80 font-mono font-semibold flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />

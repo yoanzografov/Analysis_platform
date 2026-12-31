@@ -32,13 +32,13 @@ const LINE_COLORS = ['#3b82f6', '#f97316', '#9333ea', '#10b981', '#ec4899', '#06
 
 type AssetClass = 'Stock' | 'ETF' | 'Commodity' | 'Crypto' | 'Bond' | 'Index';
 
-const ASSET_CLASS_META: Record<AssetClass, { labelBg: string; cls: string }> = {
-  Stock: { labelBg: 'Акция', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },
-  ETF: { labelBg: 'ETF', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  Commodity: { labelBg: 'Суровина', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-  Crypto: { labelBg: 'Крипто', cls: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
-  Bond: { labelBg: 'Облигация', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-  Index: { labelBg: 'Индекс', cls: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
+const ASSET_CLASS_STYLE: Record<AssetClass, string> = {
+  Stock: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+  ETF: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+  Commodity: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  Crypto: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+  Bond: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  Index: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
 };
 
 type MetricFormat = 'pct' | 'pctSigned' | 'money' | 'price' | 'ratio' | 'shares';
@@ -247,7 +247,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
         setSymbols(json.symbols);
       }
     } catch (e: any) {
-      setError(e?.message || 'Грешка при сравнението');
+      setError(e?.message || tx('Грешка при сравнението', 'Comparison error'));
     } finally {
       setLoading(false);
     }
@@ -316,12 +316,23 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
     color: LINE_COLORS[idx % LINE_COLORS.length],
   }));
 
+  const assetClassLabel = (key: AssetClass): string => {
+    switch (key) {
+      case 'Stock': return tx('Акция', 'Stock');
+      case 'ETF': return 'ETF';
+      case 'Commodity': return tx('Суровина', 'Commodity');
+      case 'Crypto': return tx('Крипто', 'Crypto');
+      case 'Bond': return tx('Облигация', 'Bond');
+      case 'Index': return tx('Индекс', 'Index');
+    }
+  };
+
   const renderAssetBadge = (cls?: string) => {
     const key = (cls as AssetClass) || 'Stock';
-    const meta = ASSET_CLASS_META[key] || ASSET_CLASS_META.Stock;
+    const style = ASSET_CLASS_STYLE[key] || ASSET_CLASS_STYLE.Stock;
     return (
-      <span className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${meta.cls}`}>
-        {meta.labelBg}
+      <span className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${style}`}>
+        {assetClassLabel(key)}
       </span>
     );
   };
@@ -469,7 +480,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                             type="button"
                             onClick={e => toggleFavMetric(m.id, e)}
                             className={`p-0.5 rounded hover:bg-card cursor-pointer ${isFav ? 'text-amber-400' : 'text-ink-faint/40 hover:text-ink-muted'}`}
-                            title={isFav ? 'Премахни от любими' : 'Отбележи като любима'}
+                            title={isFav ? tx('Премахни от любими', 'Remove from favorites') : tx('Отбележи като любима', 'Mark as favorite')}
                           >
                             <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-amber-400' : ''}`} />
                           </button>
@@ -547,7 +558,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                           type="button"
                           onClick={() => setSavedList(prev => prev.filter(x => x.id !== item.id))}
                           className="text-ink-faint hover:text-rose-400 cursor-pointer p-1"
-                          title="Изтрий"
+                          title={tx('Изтрий', 'Delete')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -616,7 +627,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                     type="button"
                     onClick={() => removeSymbol(sym)}
                     className="text-ink-muted hover:text-ink cursor-pointer"
-                    aria-label={`Премахни ${sym}`}
+                    aria-label={tx(`Премахни ${sym}`, `Remove ${sym}`)}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -807,7 +818,7 @@ export default function StockComparisonView({ onSelectSymbol }: StockComparisonV
                         }
                       }}
                       className={`${clickable ? 'hover:bg-indigo-500/8 cursor-pointer' : 'hover:bg-card-hover/40'} transition-colors`}
-                      title={clickable ? 'Отвори пълния анализ' : `${s.name} (${s.symbol})`}
+                      title={clickable ? tx('Отвори пълния анализ', 'Open full analysis') : `${s.name} (${s.symbol})`}
                     >
                       <td className="px-3 py-2.5 font-mono font-black whitespace-nowrap" style={{ color: LINE_COLORS[idx % LINE_COLORS.length] }}>
                         {s.symbol}

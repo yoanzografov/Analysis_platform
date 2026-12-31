@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Stock, PriceAlert } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 import { 
   BellRing, 
   Ban, 
@@ -49,6 +50,7 @@ const StockLogo = ({ ticker }: { ticker: string }) => {
 };
 
 export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdateAlert, onDeleteAlert }: Props) {
+  const { tx } = useLanguage();
   const targetInputRef = useRef<HTMLInputElement>(null);
   const [editingAlertId, setEditingAlertId] = useState<string | null>(null);
   const [newTicker, setNewTicker] = useState('');
@@ -95,7 +97,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
 
     const priceNum = parseFloat(modalTargetVal);
     if (isNaN(priceNum) || priceNum <= 0) {
-      setModalError('Моля въведете валидна таргет цена (по-голяма от 0)');
+      setModalError(tx('Моля въведете валидна таргет цена (по-голяма от 0)', 'Please enter a valid target price greater than 0'));
       return;
     }
 
@@ -135,19 +137,19 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
     setFormError('');
 
     if (!newTicker) {
-      setFormError('Въведете тикер (напр. AAPL)');
+      setFormError(tx('Въведете тикер (напр. AAPL)', 'Enter a ticker (e.g. AAPL)'));
       return;
     }
     const tick = newTicker.trim().toUpperCase();
     const foundStock = stocks.find(s => s.ticker === tick);
     if (!foundStock) {
-      setFormError(`Не намерихме акция с тикер ${tick}`);
+      setFormError(tx(`Не намерихме акция с тикер ${tick}`, `Stock with ticker ${tick} not found`));
       return;
     }
 
     const priceNum = parseFloat(targetVal);
     if (isNaN(priceNum) || priceNum <= 0) {
-      setFormError('Въведете валидна цена');
+      setFormError(tx('Въведете валидна цена', 'Enter a valid price'));
       return;
     }
 
@@ -173,7 +175,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
       <div className="p-3 bg-bg border-b border-border">
         <form onSubmit={handleCreateOrUpdateAlert} className="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-2.5 w-full">
           <div className="col-span-1 sm:w-28">
-            <label className="block text-[9px] text-ink-faint font-semibold uppercase mb-0.5">ТИКЕР</label>
+            <label className="block text-[9px] text-ink-faint font-semibold uppercase mb-0.5">{tx('ТИКЕР', 'TICKER')}</label>
             <input
               type="text"
               placeholder="AAPL..."
@@ -184,19 +186,19 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
           </div>
 
           <div className="col-span-1 sm:w-36">
-            <label className="block text-[9px] text-ink-faint font-semibold uppercase mb-0.5">СИГНАЛ ПРИ</label>
+            <label className="block text-[9px] text-ink-faint font-semibold uppercase mb-0.5">{tx('СИГНАЛ ПРИ', 'ALERT WHEN')}</label>
             <select
               value={criteria}
               onChange={e => setCriteria(e.target.value as any)}
               className="w-full bg-bg rounded-xl border border-border px-2 py-1 text-xs text-ink font-extrabold focus:outline-none focus:border-indigo-500 h-[28px]"
             >
-              <option value="ABOVE">ЦЕНА НАД (▲)</option>
-              <option value="BELOW">ЦЕНА ПОД (▼)</option>
+              <option value="ABOVE">{tx('ЦЕНА НАД (▲)', 'PRICE ABOVE (▲)')}</option>
+              <option value="BELOW">{tx('ЦЕНА ПОД (▼)', 'PRICE BELOW (▼)')}</option>
             </select>
           </div>
 
           <div className="col-span-2 sm:col-span-1 sm:w-32">
-            <label className="block text-[9px] text-ink-faint font-semibold uppercase mb-0.5">ТАРГЕТ ЦЕНА ($)</label>
+            <label className="block text-[9px] text-ink-faint font-semibold uppercase mb-0.5">{tx('ТАРГЕТ ЦЕНА ($)', 'TARGET PRICE ($)')}</label>
             <input
               ref={targetInputRef}
               type="number"
@@ -220,12 +222,12 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
               {editingAlertId ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  Запази промяната
+                  {tx('Запази промяната', 'Save Change')}
                 </>
               ) : (
                 <>
                   <PlusCircle className="w-3.5 h-3.5" />
-                  Запази сигнала
+                  {tx('Запази сигнала', 'Save Alert')}
                 </>
               )}
             </button>
@@ -237,7 +239,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                 className="w-full sm:w-auto px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase transition-all rounded-md border border-red-500/40 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white flex items-center justify-center gap-1 cursor-pointer shrink-0 h-[30px]"
               >
                 <XCircle className="w-3.5 h-3.5" />
-                Отказ
+                {tx('Отказ', 'Cancel')}
               </button>
             )}
           </div>
@@ -253,10 +255,10 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
         <div className="flex flex-wrap items-center justify-between gap-1 mb-2.5">
           <h4 className="text-[10px] font-extrabold text-ink flex items-center gap-1.5 uppercase tracking-wide">
             <BellRing className="w-3.5 h-3.5 text-indigo-400" />
-            АКТИВНИ ТРИГЕРИ ({alerts.length}):
+            {tx(`АКТИВНИ ТРИГЕРИ (${alerts.length}):`, `ACTIVE TRIGGERS (${alerts.length}):`)}
           </h4>
           <span className="text-[9px] text-ink-faint font-normal normal-case">
-            (кликнете за редакция, макс 10 реда)
+            {tx('(кликнете за редакция, макс 10 реда)', '(click to edit, max 10 rows)')}
           </span>
         </div>
 
@@ -264,15 +266,15 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
         {alerts.length > 0 && (
           <div className="hidden sm:flex items-center justify-between px-3 py-2 mb-1.5 text-[10px] font-black uppercase text-ink-faint tracking-wider bg-card/40 border border-border/40 rounded-xl select-none">
             <div className="flex items-center gap-3">
-              <div className="w-44 sm:w-56 shrink-0">Компания / Тикер</div>
-              <div className="w-36 shrink-0 text-left">Сигнал при / Таргет</div>
+              <div className="w-44 sm:w-56 shrink-0">{tx('Компания / Тикер', 'Company / Ticker')}</div>
+              <div className="w-36 shrink-0 text-left">{tx('Сигнал при / Таргет', 'Trigger / Target')}</div>
             </div>
             <div className="flex items-center justify-end gap-2 shrink-0">
               <div className="w-24 text-center shrink-0">Current Price</div>
               <div className="w-24 text-center shrink-0">Fair Price</div>
               <div className="w-16 text-center shrink-0 flex items-center justify-center gap-1">
                 <Pencil className="w-3 h-3 text-indigo-400" />
-                <span>Редакция</span>
+                <span>{tx('Редакция', 'Edit')}</span>
               </div>
             </div>
           </div>
@@ -309,7 +311,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                     key={alert.id}
                     onClick={() => handleOpenEditModal(alert)}
                     className={`rounded-xl border px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-sans tabular-nums cursor-pointer transition-all group ${badgeStyle}`}
-                    title="Кликнете за редакция на сигнала за известие"
+                    title={tx('Кликнете за редакция на сигнала за известие', 'Click to edit price alert')}
                   >
                     <div className="flex items-center gap-3 w-full sm:w-auto">
                       {/* Left: Ticker & Company Name with fixed width so target column aligns vertically */}
@@ -330,12 +332,12 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                         {isTriggered ? (
                           <span className="flex items-center gap-1 font-extrabold text-xs">
                             <Flame className="w-3.5 h-3.5 text-amber-400 animate-bounce" />
-                            {isTriggeredAbove ? 'ЗАДЕЙСТВАН НАД ▲' : 'ЗАДЕЙСТВАН ПОД ▼'} (${curPrice.toFixed(2)})
+                            {isTriggeredAbove ? tx('ЗАДЕЙСТВАН НАД ▲', 'TRIGGERED ABOVE ▲') : tx('ЗАДЕЙСТВАН ПОД ▼', 'TRIGGERED BELOW ▼')} (${curPrice.toFixed(2)})
                           </span>
                         ) : isNear ? (
                           <span className="flex items-center gap-1 font-bold text-xs text-amber-400">
                             <AlertTriangle className="w-3.5 h-3.5" />
-                            БЛИЗО ДО ТАРГЕТА (${curPrice.toFixed(2)})
+                            {tx('БЛИЗО ДО ТАРГЕТА', 'NEAR TARGET')} (${curPrice.toFixed(2)})
                           </span>
                         ) : (
                           <button
@@ -345,10 +347,10 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                               handleOpenEditModal(alert);
                             }}
                             className="text-xs font-bold text-ink flex items-center gap-1.5 bg-bg/80 border border-border/70 hover:border-indigo-500/60 px-2.5 py-1 rounded-lg transition-colors cursor-pointer group/cond shadow-2xs"
-                            title="Кликнете за промяна на сигнала за известие"
+                            title={tx('Кликнете за промяна на сигнала за известие', 'Click to change price alert')}
                           >
                             <span className={`font-black ${alert.criteria === 'ABOVE' ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {alert.criteria === 'ABOVE' ? 'над ▲' : 'под ▼'}
+                              {alert.criteria === 'ABOVE' ? tx('над ▲', 'above ▲') : tx('под ▼', 'below ▼')}
                             </span>
                             <span className="font-black text-ink font-mono">${alert.targetPrice.toFixed(2)}</span>
                             <Pencil className="w-3 h-3 text-indigo-400 opacity-70 group-hover/cond:opacity-100" />
@@ -390,7 +392,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                             handleOpenEditModal(alert);
                           }}
                           className="h-6.5 w-6.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 hover:bg-indigo-500 text-indigo-300 hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs group/btn"
-                          title="Редактирай сигнала за известие (Молив)"
+                          title={tx('Редактирай сигнала за известие', 'Edit price alert')}
                         >
                           <Pencil className="w-3.5 h-3.5 text-indigo-400 group-hover/btn:text-white" />
                         </button>
@@ -406,7 +408,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                             onDeleteAlert(alert.id);
                           }}
                           className="h-6.5 w-6.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs"
-                          title="Изтрий известието"
+                          title={tx('Изтрий известието', 'Delete alert')}
                         >
                           <Ban className="w-3.5 h-3.5" />
                         </button>
@@ -418,7 +420,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
             </div>
           ) : (
             <div className="text-center text-xs text-ink-faint py-4">
-              Няма активни известия за цена.
+              {tx('Няма активни известия за цена.', 'No active price alerts.')}
             </div>
           )}
         </div>
@@ -446,14 +448,14 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                   </div>
                   <div>
                     <h3 className="text-base font-black text-ink flex items-center gap-2">
-                      Редакция на сигнал за известие
+                      {tx('Редакция на сигнал за известие', 'Edit Price Alert')}
                       <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                         {editingModalAlert.ticker}
                       </span>
                     </h3>
                     <p className="text-xs text-ink-faint">
-                      {modalStock?.companyName || 'Настройка на ценовия тригер'}
-                      {modalCurPrice > 0 && ` • Текуща цена: $${modalCurPrice.toFixed(2)}`}
+                      {modalStock?.companyName || tx('Настройка на ценовия тригер', 'Configure price trigger')}
+                      {modalCurPrice > 0 && ` • ${tx('Текуща цена:', 'Current price:')} $${modalCurPrice.toFixed(2)}`}
                     </p>
                   </div>
                 </div>
@@ -462,7 +464,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                   type="button"
                   onClick={handleCloseEditModal}
                   className="p-1.5 rounded-xl text-ink-faint hover:text-ink hover:bg-bg border border-transparent hover:border-border/60 transition-all cursor-pointer"
-                  title="Затвори (Esc)"
+                  title={tx('Затвори (Esc)', 'Close (Esc)')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -473,7 +475,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                 {/* 1. Criteria Selector (Signal Direction) */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-black text-ink uppercase tracking-wider">
-                    1. Сигнал за известие (Посока на задействане):
+                    {tx('1. Сигнал за известие (Посока на задействане):', '1. Trigger Condition (Direction):')}
                   </label>
                   <div className="grid grid-cols-2 gap-2.5">
                     {/* ABOVE Card */}
@@ -488,10 +490,10 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                     >
                       <div className="flex items-center gap-1.5 font-black text-xs uppercase">
                         <TrendingUp className="w-4 h-4 text-emerald-400" />
-                        <span>ЦЕНА НАД (▲)</span>
+                        <span>{tx('ЦЕНА НАД (▲)', 'PRICE ABOVE (▲)')}</span>
                       </div>
                       <span className="text-[11px] text-ink-faint leading-tight">
-                        Известие при поскъпване над таргета
+                        {tx('Известие при поскъпване над таргета', 'Notify when price rises above target')}
                       </span>
                     </button>
 
@@ -507,10 +509,10 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                     >
                       <div className="flex items-center gap-1.5 font-black text-xs uppercase">
                         <TrendingDown className="w-4 h-4 text-rose-400" />
-                        <span>ЦЕНА ПОД (▼)</span>
+                        <span>{tx('ЦЕНА ПОД (▼)', 'PRICE BELOW (▼)')}</span>
                       </div>
                       <span className="text-[11px] text-ink-faint leading-tight">
-                        Известие при спад под таргета
+                        {tx('Известие при спад под таргета', 'Notify when price drops below target')}
                       </span>
                     </button>
                   </div>
@@ -520,11 +522,11 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-black text-ink uppercase tracking-wider">
-                      2. Таргет цена ($):
+                      {tx('2. Таргет цена ($):', '2. Target Price ($):')}
                     </label>
                     {modalCurPrice > 0 && (
                       <span className="text-[11px] font-mono text-ink-muted">
-                        Текуща: <strong className="text-emerald-400 font-bold">${modalCurPrice.toFixed(2)}</strong>
+                        {tx('Текуща:', 'Current:')} <strong className="text-emerald-400 font-bold">${modalCurPrice.toFixed(2)}</strong>
                       </span>
                     )}
                   </div>
@@ -534,7 +536,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                       type="number"
                       step="0.01"
                       required
-                      placeholder="Въведете таргет цена..."
+                      placeholder={tx('Въведете таргет цена...', 'Enter target price...')}
                       value={modalTargetVal}
                       onChange={e => setModalTargetVal(e.target.value)}
                       className="w-full pl-8 pr-4 py-2.5 rounded-2xl bg-bg border-2 border-border/80 text-sm font-mono font-black text-ink focus:outline-none focus:border-indigo-500 transition-colors"
@@ -545,13 +547,13 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                   {/* Quick percentage adjustment buttons */}
                   {modalCurPrice > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="text-[10px] text-ink-faint font-semibold uppercase">Бърз избор:</span>
+                      <span className="text-[10px] text-ink-faint font-semibold uppercase">{tx('Бърз избор:', 'Quick select:')}</span>
                       <button
                         type="button"
                         onClick={() => setModalTargetVal(modalCurPrice.toFixed(2))}
                         className="px-2 py-0.5 rounded-lg bg-bg border border-border/70 hover:border-indigo-500/50 text-[10px] font-mono text-ink-muted hover:text-ink cursor-pointer transition-colors"
                       >
-                        Текуща
+                        {tx('Текуща', 'Current')}
                       </button>
                       <button
                         type="button"
@@ -600,10 +602,10 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                     <span className={`w-2.5 h-2.5 rounded-full ${modalIsActive ? 'bg-emerald-400 animate-pulse' : 'bg-stone-500'}`} />
                     <div>
                       <span className="text-xs font-black text-ink block">
-                        Статус: {modalIsActive ? 'Активен сигнал (🟢 ВКЛ)' : 'Паузиран (⚪ ИЗКЛ)'}
+                        {tx('Статус:', 'Status:')} {modalIsActive ? tx('Активен сигнал (🟢 ВКЛ)', 'Active alert (🟢 ON)') : tx('Паузиран (⚪ ИЗКЛ)', 'Paused (⚪ OFF)')}
                       </span>
                       <span className="text-[10px] text-ink-faint block">
-                        {modalIsActive ? 'Системата ще изпрати известие при достигане на таргета' : 'Сигналът е временно деактивиран'}
+                        {modalIsActive ? tx('Системата ще изпрати известие при достигане на таргета', 'System will notify when target price is reached') : tx('Сигналът е временно деактивиран', 'Alert is temporarily disabled')}
                       </span>
                     </div>
                   </div>
@@ -616,7 +618,7 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                         : 'bg-card text-ink-muted border border-border/60 hover:text-ink'
                     }`}
                   >
-                    {modalIsActive ? 'ВКЛ' : 'ИЗКЛ'}
+                    {modalIsActive ? tx('ВКЛ', 'ON') : tx('ИЗКЛ', 'OFF')}
                   </button>
                 </div>
 
@@ -633,14 +635,14 @@ export default function PriceAlertPlanner({ stocks, alerts, onAddAlert, onUpdate
                     onClick={handleCloseEditModal}
                     className="px-4 py-2 rounded-xl text-xs font-bold text-ink-muted hover:text-ink hover:bg-bg border border-border/60 transition-colors cursor-pointer"
                   >
-                    Отказ
+                    {tx('Отказ', 'Cancel')}
                   </button>
                   <button
                     type="submit"
                     className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition-all cursor-pointer shadow-md flex items-center gap-1.5"
                   >
                     <Check className="w-4 h-4" />
-                    Запази промените
+                    {tx('Запази промените', 'Save Changes')}
                   </button>
                 </div>
               </form>

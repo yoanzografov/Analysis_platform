@@ -56,13 +56,13 @@ const COUNTRY_CODE_FLAGS: Record<string, string> = {
   BG: '🇧🇬',
 };
 
-const COUNTRY_CODE_NAMES: Record<string, string> = {
-  DE: 'Германия',
-  FR: 'Франция',
-  IT: 'Италия',
-  ES: 'Испания',
-  EU: 'Еврозона',
-  BG: 'България',
+const COUNTRY_CODE_EN: Record<string, string> = {
+  DE: 'Germany',
+  FR: 'France',
+  IT: 'Italy',
+  ES: 'Spain',
+  EU: 'Eurozone',
+  BG: 'Bulgaria',
 };
 
 const POPULAR_CURRENCIES = ['ALL', 'USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CNY', 'CAD', 'AUD'];
@@ -106,6 +106,19 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
   const [impactFilter, setImpactFilter] = useState<ImpactFilter>('all');
   const [currencyFilter, setCurrencyFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const getCountryName = (code?: string, fallback?: string): string => {
+    if (!code) return fallback || '';
+    switch (code) {
+      case 'DE': return tx('Германия', COUNTRY_CODE_EN.DE);
+      case 'FR': return tx('Франция', COUNTRY_CODE_EN.FR);
+      case 'IT': return tx('Италия', COUNTRY_CODE_EN.IT);
+      case 'ES': return tx('Испания', COUNTRY_CODE_EN.ES);
+      case 'EU': return tx('Еврозона', COUNTRY_CODE_EN.EU);
+      case 'BG': return tx('България', COUNTRY_CODE_EN.BG);
+      default: return code;
+    }
+  };
 
   const fetchCalendar = async (force = false) => {
     setLoading(true);
@@ -174,13 +187,15 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
       if (impactFilter !== 'all' && ev.impact !== impactFilter) return false;
       if (currencyFilter !== 'ALL' && ev.country !== currencyFilter) return false;
       if (q) {
-        const hay = `${ev.title} ${ev.country} ${ev.countryCode || ''} ${ev.period || ''} ${ev.countryCode ? (COUNTRY_CODE_NAMES[ev.countryCode] || '') : ''}`.toLowerCase();
+        const localizedCountry = ev.countryCode ? getCountryName(ev.countryCode, ev.country) : '';
+        const enCountry = ev.countryCode ? (COUNTRY_CODE_EN[ev.countryCode] || '') : '';
+        const hay = `${ev.title} ${ev.country} ${ev.countryCode || ''} ${ev.period || ''} ${localizedCountry} ${enCountry}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
       return true;
     });
-  }, [events, dateTab, impactFilter, currencyFilter, searchQuery]);
+  }, [events, dateTab, impactFilter, currencyFilter, searchQuery, tx]);
 
   // Group events by local day header (Investing.com style)
   const groupedDays = useMemo(() => {
@@ -196,7 +211,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
 
     for (const [k, items] of byKey.entries()) {
       const dt = new Date(items[0].date);
-      const dayLabel = dt.toLocaleDateString('bg-BG', {
+      const dayLabel = dt.toLocaleDateString(locale, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -205,7 +220,7 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
       groups.push({ dayKey: k, dayLabel, items });
     }
     return groups;
-  }, [filteredEvents]);
+  }, [filteredEvents, locale]);
 
   if (!isOpen) return null;
 
@@ -425,12 +440,12 @@ export default function EconomicCalendarModal({ isOpen, onClose }: Props) {
                         <tr
                           key={`${group.dayKey}-${idx}`}
                           className="border-b border-border/40 hover:bg-indigo-500/10 transition-colors"
-                          title={ev.source ? `Източник: ${ev.source}` : undefined}
+                          title={ev.source ? `${tx('Източник:', 'Source:')} ${ev.source}` : undefined}
                         >
                           <td className="py-2.5 px-4 font-mono text-ink-muted whitespace-nowrap">
                             {timeStr}
                           </td>
-                          <td className="py-2.5 px-3 font-bold whitespace-nowrap" title={ev.countryCode ? COUNTRY_CODE_NAMES[ev.countryCode] || ev.countryCode : ev.country}>
+                          <td className="py-2.5 px-3 font-bold whitespace-nowrap" title={getCountryName(ev.countryCode, ev.country)}>
                             <span className="mr-1">{flag}</span>
                             <span className="text-ink">{ev.country}</span>
                             {showCountryTag && (

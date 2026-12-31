@@ -939,7 +939,7 @@ export default function App() {
 
       const response = await fetch(`/api/stock-quotes?symbols=${encodeURIComponent(allSymbols.join(','))}`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error('Грешка при комуникация със сървъра за котировки');
+        throw new Error(tx('Грешка при комуникация със сървъра за котировки', 'Error communicating with quote server'));
       }
 
       const data = await response.json();
@@ -1074,23 +1074,29 @@ export default function App() {
  id: `${Date.now()}-${Math.random()}`,
  timestamp: new Date().toLocaleTimeString(),
  ticker: 'YAHOO',
- message: `Пазарната таблица и индексите се опресниха с реални данни в реално време от Yahoo Finance!`,
+ message: tx('Пазарната таблица и индексите се опресниха с реални данни в реално време от Yahoo Finance!', 'Market table and indices refreshed with live Yahoo Finance data!'),
  type: 'success'
  };
         const logsToAdd: NotificationLog[] = [newLog];
         if (low52List.length > 0 || high52List.length > 0) {
           const detailParts: string[] = [];
           if (low52List.length > 0) {
-            detailParts.push(`🎯 52W Дъно (${low52List.length}): ${low52List.slice(0, 4).join(', ')}${low52List.length > 4 ? '...' : ''}`);
+            detailParts.push(tx(
+              `🎯 52W Дъно (${low52List.length}): ${low52List.slice(0, 4).join(', ')}${low52List.length > 4 ? '...' : ''}`,
+              `🎯 52W Low (${low52List.length}): ${low52List.slice(0, 4).join(', ')}${low52List.length > 4 ? '...' : ''}`
+            ));
           }
           if (high52List.length > 0) {
-            detailParts.push(`🔥 52W Връх (${high52List.length}): ${high52List.slice(0, 4).join(', ')}${high52List.length > 4 ? '...' : ''}`);
+            detailParts.push(tx(
+              `🔥 52W Връх (${high52List.length}): ${high52List.slice(0, 4).join(', ')}${high52List.length > 4 ? '...' : ''}`,
+              `🔥 52W High (${high52List.length}): ${high52List.slice(0, 4).join(', ')}${high52List.length > 4 ? '...' : ''}`
+            ));
           }
           logsToAdd.unshift({
             id: `${Date.now()}-52w`,
             timestamp: new Date().toLocaleTimeString(),
             ticker: '52W ALERT',
-            message: `Отчетени 52W екстремуми: ${detailParts.join(' | ')}`,
+            message: tx(`Отчетени 52W екстремуми: ${detailParts.join(' | ')}`, `52W Extremes detected: ${detailParts.join(' | ')}`),
             type: 'alert'
           });
         }
@@ -1101,7 +1107,7 @@ export default function App() {
       }
     } catch (err: any) {
       console.error(err);
-      setQuotesSyncError('Временен проблем при обновяване на котировките.');
+      setQuotesSyncError(tx('Временен проблем при обновяване на котировките.', 'Temporary issue refreshing live quotes.'));
     } finally {
       setIsFetchingLivePrices(false);
     }
@@ -1430,7 +1436,7 @@ export default function App() {
         if (!isLoadedRef.current || isFirstLoad) {
           setIsLoaded(true);
           setLogs([
-            { id: Date.now().toString(), timestamp: new Date().toLocaleTimeString(), ticker: 'SYS', message: `Успешен вход като ${currentUser.email}! Личното ви портфолио е синхронизирано.`, type: 'info' },
+            { id: Date.now().toString(), timestamp: new Date().toLocaleTimeString(), ticker: 'SYS', message: tx(`Успешен вход като ${currentUser.email}! Личното ви портфолио е синхронизирано.`, `Signed in as ${currentUser.email}! Your personal portfolio is synced.`), type: 'info' },
           ]);
           setTimeout(() => {
             fetchRealStockPricesDirect(migratedStocks, incomingPositions);
@@ -1610,7 +1616,7 @@ export default function App() {
  id: `${Date.now()}-${Math.random()}`,
  timestamp: new Date().toLocaleTimeString(),
  ticker: 'SYNC',
- message: 'Google Sheet таблицата бе синхронизирана успешно в реално време.',
+ message: tx('Google Sheet таблицата бе синхронизирана успешно в реално време.', 'Google Sheet synced successfully in real time.'),
  type: 'success'
  };
  setLogs(prev => [newLog, ...prev]);
@@ -1621,7 +1627,7 @@ export default function App() {
  }, 200);
 
  // Simple visual notification
- setActiveAlertToast(`Успешно синхронизирахте ${parsedStocks.length} акции!`);
+ setActiveAlertToast(tx(`Успешно синхронизирахте ${parsedStocks.length} акции!`, `Successfully synced ${parsedStocks.length} stocks!`));
  setTimeout(() => setActiveAlertToast(null), 4000);
  }
  };
@@ -1632,7 +1638,7 @@ export default function App() {
   };
 
   const handleDeleteStock = (ticker: string) => {
-    const confirmDelete = window.confirm(`Сигурни ли сте, че искате да изтриете акцията ${ticker}?`);
+    const confirmDelete = window.confirm(tx(`Сигурни ли сте, че искате да изтриете акцията ${ticker}?`, `Are you sure you want to delete ${ticker}?`));
     if (!confirmDelete) return;
 
     const upper = ticker.toUpperCase();
@@ -1650,7 +1656,7 @@ export default function App() {
       id: `${Date.now()}-${Math.random()}`,
       timestamp: new Date().toLocaleTimeString(),
       ticker,
-      message: `Изтрит актив: ${ticker}`,
+      message: tx(`Изтрит актив: ${ticker}`, `Deleted asset: ${ticker}`),
       type: 'info' as const
     };
     setLogs(prev => [newLog, ...prev]);
@@ -1679,11 +1685,11 @@ export default function App() {
       id: `${Date.now()}-${Math.random()}`,
       timestamp: new Date().toLocaleTimeString(),
       ticker: 'SYS',
-      message: 'Портфолиото бе нулирано успешно. Базовите пазарни активи са запазени.',
+      message: tx('Портфолиото бе нулирано успешно. Базовите пазарни активи са запазени.', 'Portfolio reset successfully. Base market assets were preserved.'),
       type: 'info'
     };
     setLogs(prev => [newLog, ...prev]);
-    setActiveAlertToast('Данните бяха нулирани успешно!');
+    setActiveAlertToast(tx('Данните бяха нулирани успешно!', 'Data reset successfully!'));
     setTimeout(() => setActiveAlertToast(null), 4000);
     setShowNewUserModal(false);
   };
@@ -1713,11 +1719,11 @@ export default function App() {
       id: `${Date.now()}-${Math.random()}`,
       timestamp: new Date().toLocaleTimeString(),
       ticker: 'SYS',
-      message: 'Фабричните данни бяха възстановени успешно.',
+      message: tx('Фабричните данни бяха възстановени успешно.', 'Default data restored successfully.'),
       type: 'success'
     };
     setLogs(prev => [newLog, ...prev]);
-    setActiveAlertToast('Фабричните данни бяха възстановени!');
+    setActiveAlertToast(tx('Фабричните данни бяха възстановени!', 'Default data restored!'));
     setTimeout(() => setActiveAlertToast(null), 4000);
     setConfirmRestore(false);
   };
@@ -1849,7 +1855,10 @@ export default function App() {
  }
 
  if (triggered) {
- const message = `Предупреждение за цена! Акцията ${stock.ticker} премина гранатата от $${alert.targetPrice} (Текуща: $${newPrice})`;
+ const message = tx(
+   `Предупреждение за цена! Акцията ${stock.ticker} премина границата от $${alert.targetPrice} (Текуща: $${newPrice})`,
+   `Price Alert! ${stock.ticker} crossed $${alert.targetPrice} (Current: $${newPrice})`
+ );
 
  const newLog: NotificationLog = {
  id: `${Date.now()}-${Math.random()}`,
@@ -1894,11 +1903,17 @@ export default function App() {
       id: `${Date.now()}-${Math.random()}`,
       timestamp: new Date().toLocaleTimeString(),
       ticker,
-      message: `Създаден нов сигнал за задействане при цена ${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}.`,
+      message: tx(
+        `Създаден нов сигнал за задействане при цена ${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}.`,
+        `Created price alert for ${criteria === 'ABOVE' ? 'above' : 'below'} $${targetPrice}.`
+      ),
       type: 'info'
     };
     setLogs(prev => [newLog, ...prev]);
-    setActiveAlertToast(`🔔 Сигналът за ${ticker} (${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}) беше добавен успешно!`);
+    setActiveAlertToast(tx(
+      `🔔 Сигналът за ${ticker} (${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}) беше добавен успешно!`,
+      `🔔 Price alert for ${ticker} (${criteria === 'ABOVE' ? 'above' : 'below'} $${targetPrice}) added!`
+    ));
     switchTab('alerts');
   };
 
@@ -1915,11 +1930,17 @@ export default function App() {
       id: `${Date.now()}-${Math.random()}`,
       timestamp: new Date().toLocaleTimeString(),
       ticker,
-      message: `Редактиран сигнал за задействане при цена ${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}.`,
+      message: tx(
+        `Редактиран сигнал за задействане при цена ${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}.`,
+        `Updated price alert for ${criteria === 'ABOVE' ? 'above' : 'below'} $${targetPrice}.`
+      ),
       type: 'info'
     };
     setLogs(prev => [newLog, ...prev]);
-    setActiveAlertToast(`🔔 Сигналът за ${ticker} беше обновен: ${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}!`);
+    setActiveAlertToast(tx(
+      `🔔 Сигналът за ${ticker} беше обновен: ${criteria === 'ABOVE' ? 'над' : 'под'} $${targetPrice}!`,
+      `🔔 Alert for ${ticker} updated: ${criteria === 'ABOVE' ? 'above' : 'below'} $${targetPrice}!`
+    ));
     setTimeout(() => setActiveAlertToast(null), 4000);
   };
 
@@ -1988,14 +2009,26 @@ export default function App() {
       timestamp: new Date().toLocaleTimeString(),
       ticker: pos.ticker,
       message: isMerge
-        ? `Обединена позиция за ${pos.ticker}: общо ${finalShares} бр. със средна цена $${finalAvgPrice}.`
-        : `Добавена нова позиция в портфолиото: ${pos.shares} бр. @ $${pos.buyPrice}.`,
+        ? tx(
+            `Обединена позиция за ${pos.ticker}: общо ${finalShares} бр. със средна цена $${finalAvgPrice}.`,
+            `Merged position for ${pos.ticker}: total ${finalShares} shares at avg $${finalAvgPrice}.`
+          )
+        : tx(
+            `Добавена нова позиция в портфолиото: ${pos.shares} бр. @ $${pos.buyPrice}.`,
+            `Added new portfolio position: ${pos.shares} shares @ $${pos.buyPrice}.`
+          ),
       type: 'success'
     };
     setLogs(prev => [newLog, ...prev]);
     setActiveAlertToast(isMerge
-      ? `💼 Обединена позиция за ${pos.ticker} (${finalShares} бр. @ $${finalAvgPrice})!`
-      : `💼 Успешно добавена позиция за ${pos.ticker}!`
+      ? tx(
+          `💼 Обединена позиция за ${pos.ticker} (${finalShares} бр. @ $${finalAvgPrice})!`,
+          `💼 Merged position for ${pos.ticker} (${finalShares} shares @ $${finalAvgPrice})!`
+        )
+      : tx(
+          `💼 Успешно добавена позиция за ${pos.ticker}!`,
+          `💼 Added position for ${pos.ticker}!`
+        )
     );
   };
 
@@ -2007,7 +2040,7 @@ export default function App() {
       }, 150);
       return next;
     });
-    setActiveAlertToast(`💼 Обновена позиция за ${updatedPos.ticker}!`);
+    setActiveAlertToast(tx(`💼 Обновена позиция за ${updatedPos.ticker}!`, `💼 Updated position for ${updatedPos.ticker}!`));
   };
 
   const handleDeletePosition = (id: string) => {
@@ -2018,7 +2051,7 @@ export default function App() {
       }, 150);
       return next;
     });
-    setActiveAlertToast(`💼 Позицията беше изтрита.`);
+    setActiveAlertToast(tx('💼 Позицията беше изтрита.', '💼 Position deleted.'));
   };
 
  // Export updated stocks table database back as a clean structured CSV spreadsheet
@@ -2316,7 +2349,7 @@ export default function App() {
           href="/"
           onClick={handleGoHome}
           className="flex items-center gap-3 max-w-full cursor-pointer group select-none no-underline"
-          title="Към началната страница на платформата (RAYVES CAPITAL)"
+          title={tx('Към началната страница на платформата (RAYVES CAPITAL)', 'Go to RAYVES CAPITAL Home')}
         >
           <img 
             src="/rayves-logo.jpg" 
@@ -2427,7 +2460,7 @@ export default function App() {
                   ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
                   : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
               }`}
-              title="Начало (Home)"
+              title={tx('Начало (Home)', 'Home')}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <Home className={`w-4 h-4 shrink-0 ${activeMainTab === 'home' ? 'text-white' : 'text-emerald-400 group-hover:scale-110 transition-transform'}`} />
@@ -2473,7 +2506,7 @@ export default function App() {
                       ? 'border-indigo-400/40 hover:bg-indigo-500 text-white'
                       : 'border-border/50 hover:bg-card text-ink-faint hover:text-ink'
                   }`}
-                  title={isStocksMenuOpen ? 'Скрий подменю Stocks' : 'Разгъни подменю Stocks'}
+                  title={isStocksMenuOpen ? tx('Скрий подменю Stocks', 'Collapse Stocks submenu') : tx('Разгъни подменю Stocks', 'Expand Stocks submenu')}
                   aria-label="Toggle Stocks submenu"
                 >
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${isStocksMenuOpen ? 'rotate-180' : ''}`} />
@@ -2554,7 +2587,7 @@ export default function App() {
                   ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
                   : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
               }`}
-              title="Сравнение на Акции, ETF, Суровини, Крипто и Облигации"
+              title={tx('Сравнение на Акции, ETF, Суровини, Крипто и Облигации', 'Compare Stocks, ETFs, Commodities, Crypto & Bonds')}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <ArrowLeftRight className={`w-4 h-4 shrink-0 ${activeMainTab === 'compare' ? 'text-white' : 'text-cyan-400 group-hover:scale-110 transition-transform'}`} />
@@ -2629,7 +2662,7 @@ export default function App() {
               type="button"
               onClick={() => setShowEconomicCalendarModal(true)}
               className="px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase font-sans tabular-nums transition-all cursor-pointer flex items-center justify-between gap-2.5 border shrink-0 lg:w-full group bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border"
-              title="Отвори Economic Calendar (TradingView)"
+              title={tx('Отвори Economic Calendar (TradingView)', 'Open Economic Calendar (TradingView)')}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <Calendar className="w-4 h-4 shrink-0 text-indigo-400 group-hover:scale-110 transition-transform" />
@@ -2686,7 +2719,7 @@ export default function App() {
                   ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30 font-black'
                   : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
               }`}
-              title="Отвори Fair Value platform (10 калкулатора) в нов прозорец"
+              title={tx('Отвори Fair Value platform (10 калкулатора) в нов прозорец', 'Open Fair Value platform (10 calculators) in a new tab')}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <Scale className={`w-4 h-4 shrink-0 ${activeMainTab === 'fair-value-suite' ? 'text-white' : 'text-blue-400 group-hover:scale-110 transition-transform'}`} />
@@ -2713,7 +2746,7 @@ export default function App() {
                     ? 'bg-card-hover text-ink border-border font-black'
                     : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
                 }`}
-                title="Отвори / затвори падащо меню Tools"
+                title={tx('Отвори / затвори падащо меню Tools', 'Toggle Tools dropdown menu')}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Wrench className="w-4 h-4 text-emerald-400 group-hover:rotate-45 transition-transform shrink-0" />
@@ -2734,7 +2767,7 @@ export default function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                    title="Отвори Percentage Calculator в нов прозорец"
+                    title={tx('Отвори Percentage Calculator в нов прозорец', 'Open Percentage Calculator in a new tab')}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <Percent className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -2747,7 +2780,7 @@ export default function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                    title="Отвори Stock Profit Calculator в нов прозорец"
+                    title={tx('Отвори Stock Profit Calculator в нов прозорец', 'Open Stock Profit Calculator in a new tab')}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -2760,7 +2793,7 @@ export default function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                    title="Отвори CAGR Calculator в нов прозорец"
+                    title={tx('Отвори CAGR Calculator в нов прозорец', 'Open CAGR Calculator in a new tab')}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -2773,7 +2806,7 @@ export default function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                    title="Отвори Сложна Лихва & Растеж в нов прозорец"
+                    title={tx('Отвори Сложна Лихва & Растеж в нов прозорец', 'Open Compound Interest Calculator in a new tab')}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <TrendingUp className="w-3.5 h-3.5 text-purple-400 shrink-0" />
@@ -2786,7 +2819,7 @@ export default function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                    title="Отвори Dividend & DRIP Калкулатор в нов прозорец"
+                    title={tx('Отвори Dividend & DRIP Калкулатор в нов прозорец', 'Open Dividend & DRIP Calculator in a new tab')}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -2799,7 +2832,7 @@ export default function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors group cursor-pointer"
-                    title="Отвори Inflation Calculator (Реален CPI) в нов прозорец"
+                    title={tx('Отвори Inflation Calculator (Реален CPI) в нов прозорец', 'Open Inflation Calculator (Real CPI) in a new tab')}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
@@ -2811,7 +2844,7 @@ export default function App() {
                     type="button"
                     onClick={() => setShowDcfModal(true)}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                    title="Отвори DCF Calculator"
+                    title={tx('Отвори DCF Calculator', 'Open DCF Calculator')}
                   >
                     <Calculator className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                     <span className="truncate">DCF Calculator</span>
@@ -2820,7 +2853,7 @@ export default function App() {
                     type="button"
                     onClick={() => setShowFairValueModal(true)}
                     className="w-full text-left flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] font-bold text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                    title="Отвори Fair Value (P/E)"
+                    title={tx('Отвори Fair Value (P/E)', 'Open Fair Value (P/E)')}
                   >
                     <Calculator className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                     <span className="truncate">Fair Value (P/E)</span>
@@ -2848,7 +2881,7 @@ export default function App() {
                     ? 'bg-card-hover text-ink border-border font-black'
                     : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
                 }`}
-                title="Отвори системни настройки и операции"
+                title={tx('Отвори системни настройки и операции', 'Open system settings & actions')}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Settings2 className="w-4 h-4 text-indigo-400 group-hover:rotate-90 transition-transform duration-300 shrink-0" />
@@ -2912,7 +2945,7 @@ export default function App() {
                       ? 'bg-card-hover text-ink border-border font-black'
                       : 'bg-transparent hover:bg-card-hover text-ink-muted hover:text-ink border-transparent hover:border-border font-bold'
                 }`}
-                title="Отвори категория Other"
+                title={tx('Отвори категория Other', 'Open Other section')}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Layers className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${activeMainTab === 'other' ? 'text-white' : 'text-purple-400'}`} />
@@ -3391,7 +3424,7 @@ export default function App() {
                 watch: newStock.watch || '',
                 ticker: upper,
                 companyName: parsedName || upper,
-                date: newStock.date || new Date().toLocaleDateString('bg-BG'),
+                date: newStock.date || new Date().toLocaleDateString(locale),
                 priceOfCalc: newStock.priceOfCalc ?? resolvedPrice,
                 dailyChangePct: newStock.dailyChangePct ?? 0,
                 currentPrice: resolvedPrice,
@@ -3431,11 +3464,11 @@ export default function App() {
               id: `${Date.now()}-${Math.random()}`,
               timestamp: new Date().toLocaleTimeString(),
               ticker: upper,
-              message: `Добавен актив: ${parsedName || upper} (${upper})`,
+              message: tx(`Добавен актив: ${parsedName || upper} (${upper})`, `Added asset: ${parsedName || upper} (${upper})`),
               type: 'success' as const
             };
             setLogs(prev => [newLog, ...prev]);
-            setActiveAlertToast(`Акцията ${parsedName || upper} (${upper}) беше добавена в таблицата!`);
+            setActiveAlertToast(tx(`Акцията ${parsedName || upper} (${upper}) беше добавена в таблицата!`, `Added ${parsedName || upper} (${upper}) to the table!`));
             setTimeout(() => setActiveAlertToast(null), 4000);
           }}
         />
@@ -3466,7 +3499,10 @@ export default function App() {
                   const sym = stk.ticker.toUpperCase().trim();
                   if (!stocks.some(s => s.ticker.toUpperCase().trim() === sym)) {
                     setStocks(prev => [stk, ...prev]);
-                    setActiveAlertToast(`Активът ${stk.ticker} (${stk.companyName}) беше успешно добавен към Интерактивната таблица!`);
+                    setActiveAlertToast(tx(
+                      `Активът ${stk.ticker} (${stk.companyName}) беше успешно добавен към Интерактивната таблица!`,
+                      `Added ${stk.ticker} (${stk.companyName}) to the Interactive Table!`
+                    ));
                     setTimeout(() => setActiveAlertToast(null), 4000);
                   }
                 }}
@@ -3533,7 +3569,7 @@ export default function App() {
           if (!currentTargetStock) {
             return (
               <div className="p-8 text-center text-xs text-ink-faint rounded-2xl border border-border bg-card">
-                Няма налични акции за анализ.
+                {tx('Няма налични акции за анализ.', 'No stocks available for analysis.')}
               </div>
             );
           }
@@ -3754,7 +3790,7 @@ export default function App() {
                 }, 100);
                 return nextList;
               });
-              setActiveAlertToast(`Акцията ${cleanSym} беше запазена в Интерактивната Таблица!`);
+              setActiveAlertToast(tx(`Акцията ${cleanSym} беше запазена в Интерактивната Таблица!`, `Saved ${cleanSym} to the Interactive Table!`));
               setTimeout(() => setActiveAlertToast(null), 4000);
             }}
           />
@@ -3840,7 +3876,7 @@ export default function App() {
             type="button"
             onClick={() => setIsQuoteModalOpen(true)}
             className="group flex flex-col items-center justify-between text-center p-5 rounded-2xl bg-card hover:bg-card-hover border border-border hover:border-amber-500/40 transition-all cursor-pointer shadow-xs"
-            title="Отвори пълния цитат и инвестиционна мъдрост"
+            title={tx('Отвори пълния цитат и инвестиционна мъдрост', 'Open full quote and investing wisdom')}
           >
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-black uppercase tracking-wider mb-2">
               <Sparkles className="w-3.5 h-3.5" />
@@ -3993,7 +4029,7 @@ export default function App() {
         }, 100);
         return nextList;
       });
-      setActiveAlertToast(`Акцията ${cleanSym} беше запазена в Интерактивната Таблица!`);
+      setActiveAlertToast(tx(`Акцията ${cleanSym} беше запазена в Интерактивната Таблица!`, `Stock ${cleanSym} was saved to the Interactive Table!`));
       setTimeout(() => setActiveAlertToast(null), 4000);
     }}
   />
@@ -4026,7 +4062,7 @@ export default function App() {
         };
         return updated;
       });
-      setActiveAlertToast(`Справедливата цена на ${cleanSym} ($${fairPrice.toFixed(2)}) беше запазена в таблицата!`);
+      setActiveAlertToast(tx(`Справедливата цена на ${cleanSym} ($${fairPrice.toFixed(2)}) беше запазена в таблицата!`, `Saved Fair Value for ${cleanSym} ($${fairPrice.toFixed(2)}) to the table!`));
       setTimeout(() => setActiveAlertToast(null), 4000);
     }}
   />
@@ -4059,7 +4095,7 @@ export default function App() {
         };
         return updated;
       });
-      setActiveAlertToast(`Справедливата цена на ${cleanSym} ($${fairPrice.toFixed(2)}) беше запазена в таблицата!`);
+      setActiveAlertToast(tx(`Справедливата цена на ${cleanSym} ($${fairPrice.toFixed(2)}) беше запазена в таблицата!`, `Saved Fair Value for ${cleanSym} ($${fairPrice.toFixed(2)}) to the table!`));
       setTimeout(() => setActiveAlertToast(null), 4000);
     }}
   />
@@ -4113,7 +4149,7 @@ export default function App() {
         <button
           onClick={() => setShowLogoModal(false)}
           className="absolute top-4 right-4 p-2 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 transition-colors cursor-pointer"
-          title="Затвори"
+          title={tx('Затвори', 'Close')}
         >
           <X className="w-5 h-5" />
         </button>

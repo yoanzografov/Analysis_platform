@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { FileText, Search, ExternalLink, BarChart2 } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ReleaseItem {
   symbol: string;
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export default function EarningsReleasesView({ onSelectSymbol }: Props) {
+  const { tx } = useLanguage();
   const [symbolInput, setSymbolInput] = useState('');
   const [activeSymbol, setActiveSymbol] = useState('');
   const [formFilter, setFormFilter] = useState<'all' | '8-K' | '10-Q' | '10-K'>('all');
@@ -43,7 +45,7 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
   const filtered = releases.filter(r => formFilter === 'all' || r.form.includes(formFilter));
 
   const groupedByDate = filtered.reduce<Record<string, ReleaseItem[]>>((acc, item) => {
-    const d = item.filingDate || 'Други';
+    const d = item.filingDate || tx('Други', 'Other');
     if (!acc[d]) acc[d] = [];
     acc[d].push(item);
     return acc;
@@ -56,10 +58,13 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
             <FileText className="w-5 h-5 text-indigo-400" />
-            <span>Официални отчети (SEC Earnings Releases)</span>
+            <span>{tx('Официални отчети (SEC Earnings Releases)', 'SEC Earnings Releases')}</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Директен поток от официалните тримесечни прессъобщения (8-K Item 2.02), 10-Q и 10-K отчети в SEC EDGAR.
+            {tx(
+              'Директен поток от официалните тримесечни прессъобщения (8-K Item 2.02), 10-Q и 10-K отчети в SEC EDGAR.',
+              'Live stream of official quarterly earnings releases (8-K Item 2.02), 10-Q, and 10-K filings from SEC EDGAR.'
+            )}
           </p>
         </div>
 
@@ -76,7 +81,7 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
               type="text"
               value={symbolInput}
               onChange={e => setSymbolInput(e.target.value)}
-              placeholder="Тикер (напр. NVDA, AAPL)..."
+              placeholder={tx('Тикер (напр. NVDA, AAPL)...', 'Ticker (e.g. NVDA, AAPL)...')}
               className="pl-8 pr-3 py-1.5 rounded-lg border border-border bg-card text-xs text-ink font-mono uppercase outline-none focus:border-indigo-500 w-52"
             />
           </div>
@@ -84,7 +89,7 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
             type="submit"
             className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
           >
-            Търси
+            {tx('Търси', 'Search')}
           </button>
           {activeSymbol && (
             <button
@@ -92,7 +97,7 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
               onClick={() => { setSymbolInput(''); setActiveSymbol(''); }}
               className="px-2.5 py-1.5 rounded-lg border border-border bg-card text-xs font-bold text-ink-muted hover:text-ink cursor-pointer"
             >
-              Топ компании
+              {tx('Топ компании', 'Top Companies')}
             </button>
           )}
         </form>
@@ -101,10 +106,10 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
       {/* Form Filter Pills */}
       <div className="flex items-center gap-1.5">
         {([
-          ['all', 'Всички документи'],
+          ['all', tx('Всички документи', 'All Filings')],
           ['8-K', '8-K Earnings Releases'],
-          ['10-Q', '10-Q Тримесечни'],
-          ['10-K', '10-K Годишни'],
+          ['10-Q', tx('10-Q Тримесечни', '10-Q Quarterly')],
+          ['10-K', tx('10-K Годишни', '10-K Annual')],
         ] as const).map(([f, label]) => (
           <button
             key={f}
@@ -128,7 +133,10 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
         </div>
       ) : dates.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-ink-muted">
-          Няма намерени SEC отчети{activeSymbol ? ` за ${activeSymbol}` : ''}. (SEC EDGAR покрива компании, листнати в САЩ.)
+          {tx(
+            `Няма намерени SEC отчети${activeSymbol ? ` за ${activeSymbol}` : ''}. (SEC EDGAR покрива компании, листнати в САЩ.)`,
+            `No SEC filings found${activeSymbol ? ` for ${activeSymbol}` : ''}. (SEC EDGAR covers US-listed companies.)`
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -162,7 +170,7 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
                         </span>
                       </div>
                       <p className="text-xs text-ink-muted">
-                        {rel.description} · Период към: <span className="font-mono text-ink">{rel.reportDate}</span>
+                        {rel.description} · {tx('Период към:', 'Period Ending:')} <span className="font-mono text-ink">{rel.reportDate}</span>
                       </p>
                     </div>
 
@@ -173,7 +181,7 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-bg hover:bg-card-hover text-xs font-bold text-ink cursor-pointer"
                       >
                         <BarChart2 className="w-3.5 h-3.5 text-indigo-400" />
-                        <span>Отчети</span>
+                        <span>Financials</span>
                       </button>
                       <a
                         href={rel.secUrl}
@@ -181,7 +189,7 @@ export default function EarningsReleasesView({ onSelectSymbol }: Props) {
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
                       >
-                        <span>Отвори SEC</span>
+                        <span>{tx('Отвори SEC', 'Open SEC')}</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     </div>

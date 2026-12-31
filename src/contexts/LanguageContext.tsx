@@ -17,6 +17,17 @@ export function txStatic(bg: string, en: string, lang: AppLanguage = getCurrentL
   return lang === 'en' ? en : bg;
 }
 
+function parseDateValue(date: Date | string | number): Date {
+  if (date instanceof Date) return date;
+  if (typeof date === 'string') {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    }
+  }
+  return new Date(date);
+}
+
 export interface LanguageContextValue {
   lang: AppLanguage;
   isEn: boolean;
@@ -37,7 +48,7 @@ const LanguageContext = createContext<LanguageContextValue>({
   toggleLang: () => {},
   tx: (_bg, en) => en,
   formatDate: (date, opts) => {
-    const d = date instanceof Date ? date : new Date(date);
+    const d = parseDateValue(date);
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', opts);
   },
 });
@@ -82,7 +93,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const formatDate = useCallback(
     (date: Date | string | number, opts?: Intl.DateTimeFormatOptions) => {
-      const d = date instanceof Date ? date : new Date(date);
+      const d = parseDateValue(date);
       if (Number.isNaN(d.getTime())) return '';
       return d.toLocaleDateString(locale, opts);
     },

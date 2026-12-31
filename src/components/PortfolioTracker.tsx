@@ -171,7 +171,7 @@ export default function PortfolioTracker({
   portfolioPrices = {},
   fxRates
 }: Props) {
-  const { tx } = useLanguage();
+  const { tx, tx: tr, isEn } = useLanguage();
   // Firebase Auth User & Account Sync
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(propCurrentUser ?? null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -329,7 +329,7 @@ export default function PortfolioTracker({
       localStorage.setItem('user_portfolio_cash', parsed.toString());
     } catch (e) {}
     if (onUpdateCash) onUpdateCash(parsed);
-    alert(`Кеш наличността (${baseSymbol}${parsed.toFixed(2)}) беше запазена и синхронизирана между всички ваши устройства!`);
+    alert(tr(`Кеш наличността (${baseSymbol}${parsed.toFixed(2)}) беше запазена и синхронизирана между всички ваши устройства!`, `Cash balance (${baseSymbol}${parsed.toFixed(2)}) was saved and synced across all your devices!`));
     setIsCashModalOpen(false);
   };
 
@@ -397,14 +397,14 @@ export default function PortfolioTracker({
   };
 
   const handleDeleteTransaction = (id: string) => {
-    if (window.confirm('Сигурни ли сте, че искате да изтриете тази транзакция от историята?')) {
+    if (window.confirm(tr('Сигурни ли сте, че искате да изтриете тази транзакция от историята?', 'Are you sure you want to delete this transaction from history?'))) {
       const next = history.filter(t => t.id !== id);
       updateHistory(next);
     }
   };
 
   const handleClearAllHistory = () => {
-    if (window.confirm('Сигурни ли сте, че искате да изчистите ЦЯЛАТА история на транзакциите? Това ще нулира Realized P/L на $0.00 на всички ваши устройства.')) {
+    if (window.confirm(tr('Сигурни ли сте, че искате да изчистите ЦЯЛАТА история на транзакциите? Това ще нулира Realized P/L на $0.00 на всички ваши устройства.', 'Are you sure you want to clear the ENTIRE transaction history? This will reset Realized P/L to $0.00 across all your devices.'))) {
       updateHistory([]);
     }
   };
@@ -540,7 +540,7 @@ export default function PortfolioTracker({
       try {
         const parsed = JSON.parse(event.target?.result as string);
         if (parsed.positions && Array.isArray(parsed.positions)) {
-          if (window.confirm(`Искате ли да импортирате ${parsed.positions.length} актива от резервния файл?`)) {
+          if (window.confirm(tr(`Искате ли да импортирате ${parsed.positions.length} актива от резервния файл?`, `Do you want to import ${parsed.positions.length} holdings from the backup file?`))) {
             const restoredPositions = consolidatePositions(parsed.positions);
             const restoredHistory = Array.isArray(parsed.history) ? parsed.history : history;
             const restoredDivs = Array.isArray(parsed.divRecords) ? parsed.divRecords : divRecords;
@@ -562,13 +562,13 @@ export default function PortfolioTracker({
               localStorage.setItem('user_portfolio_base_currency', restoredCurr);
             } catch {}
 
-            alert(`Успешно възстановени ${restoredPositions.length} актива и синхронизирани с облака!`);
+            alert(tr(`Успешно възстановени ${restoredPositions.length} актива и синхронизирани с облака!`, `Successfully restored ${restoredPositions.length} holdings and synced to cloud!`));
           }
         } else {
-          alert('Невалиден резервен файл на портфолиото.');
+          alert(tr('Невалиден резервен файл на портфолиото.', 'Invalid portfolio backup file.'));
         }
       } catch (err) {
-        alert('Грешка при четене на файла.');
+        alert(tr('Грешка при четене на файла.', 'Error reading the file.'));
       } finally {
         e.target.value = '';
       }
@@ -666,13 +666,13 @@ export default function PortfolioTracker({
     setFormError('');
 
     if (!ticker.trim()) {
-      setFormError('Въведете тикер (напр. AAPL или VWCE)');
+      setFormError(tr('Въведете тикер (напр. AAPL или VWCE)', 'Enter a ticker (e.g. AAPL or VWCE)'));
       return;
     }
 
     const sharesNum = parseFloat(shares);
     if (isNaN(sharesNum) || sharesNum <= 0) {
-      setFormError('Въведете валиден брой акции');
+      setFormError(tr('Въведете валиден брой акции', 'Enter a valid share count'));
       return;
     }
 
@@ -698,7 +698,7 @@ export default function PortfolioTracker({
     if (editingId) {
       const priceNum = parseFloat(buyPrice);
       if (isNaN(priceNum) || priceNum <= 0) {
-        setFormError('Въведете валидна цена');
+        setFormError(tr('Въведете валидна цена', 'Enter a valid price'));
         return;
       }
       onUpdatePosition(editingId, { ...payload, buyPrice: priceNum });
@@ -706,13 +706,13 @@ export default function PortfolioTracker({
     } else if (txType === 'Продажба') {
       const sellPriceNum = parseFloat(sellPrice);
       if (isNaN(sellPriceNum) || sellPriceNum <= 0) {
-        setFormError('Въведете валидна цена на продажба');
+        setFormError(tr('Въведете валидна цена на продажба', 'Enter a valid sell price'));
         return;
       }
 
       const existingPos = positions.find(p => p.ticker.toUpperCase() === payload.ticker);
       if (existingPos && sharesNum > existingPos.shares + 0.00001) {
-        setFormError(`Не можете да продадете ${sharesNum} акции. Притежавате само ${existingPos.shares} бр.`);
+        setFormError(tr(`Не можете да продадете ${sharesNum} акции. Притежавате само ${existingPos.shares} бр.`, `Cannot sell ${sharesNum} shares. You only hold ${existingPos.shares} shares.`));
         return;
       }
 
@@ -766,7 +766,7 @@ export default function PortfolioTracker({
     } else {
       const priceNum = parseFloat(buyPrice);
       if (isNaN(priceNum) || priceNum <= 0) {
-        setFormError('Въведете валидна цена на покупка');
+        setFormError(tr('Въведете валидна цена на покупка', 'Enter a valid buy price'));
         return;
       }
 
@@ -901,7 +901,7 @@ export default function PortfolioTracker({
     if (isNaN(amt) || amt <= 0) return;
 
     const label = divMode === 'bulk' 
-      ? `📦 ${divBulkNote.trim() || 'Обобщен дивидент'}`
+      ? `📦 ${divBulkNote.trim() || tr('Обобщен дивидент', 'Bulk Dividend')}`
       : divTicker.trim().toUpperCase();
 
     if (!label) return;
@@ -1419,7 +1419,7 @@ export default function PortfolioTracker({
             </div>
             <button
               onClick={() => setShowAssetAllocationInfo(!showAssetAllocationInfo)}
-              title="Натиснете за информация относно следенето на резултатите и алокацията на активи"
+              title={tr("Натиснете за информация относно следенето на резултатите и алокацията на активи", "Click for info on performance tracking and asset allocation")}
               className={`w-6 h-6 rounded-full flex items-center justify-center font-serif font-black text-xs transition-all cursor-pointer border ${
                 showAssetAllocationInfo 
                   ? 'bg-indigo-600 text-white border-indigo-400 shadow-md' 
@@ -1500,13 +1500,13 @@ export default function PortfolioTracker({
               </h3>
             </div>
             <span className="text-[10px] font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
-              {sectorList.length} Сектора
+              {sectorList.length} {tr("Сектора", "Sectors")}
             </span>
           </div>
 
           {sectorList.length === 0 ? (
             <div className="flex-1 flex items-center justify-center text-ink-faint text-xs font-semibold">
-              Няма данни за сектори.
+              {tr("Няма данни за сектори.", "No sector data.")}
             </div>
           ) : (
             <div className="flex-1 flex flex-col justify-between overflow-hidden my-2">
@@ -1550,7 +1550,7 @@ export default function PortfolioTracker({
                   })()}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none font-sans">
-                  <span className="text-[8px] font-black uppercase text-ink-faint tracking-wider">СЕКТОРИ</span>
+                  <span className="text-[8px] font-black uppercase text-ink-faint tracking-wider">{tr("СЕКТОРИ", "SECTORS")}</span>
                   <span className="text-xs font-black text-indigo-400">
                     {sectorList.length}
                   </span>
@@ -1582,8 +1582,8 @@ export default function PortfolioTracker({
           )}
 
           <div className="border-t border-border/10 pt-2 text-xs font-sans tabular-nums text-ink/60 uppercase tracking-tight flex items-center justify-between shrink-0">
-            <span>Разпределение по индустрии</span>
-            <span className="font-bold underline text-indigo-400">Сектори ({sectorList.length})</span>
+            <span>{tr("Разпределение по индустрии", "Industry breakdown")}</span>
+            <span className="font-bold underline text-indigo-400">{tr("Сектори", "Sectors")} ({sectorList.length})</span>
           </div>
         </div>
 
@@ -1600,13 +1600,13 @@ export default function PortfolioTracker({
               </h3>
             </div>
             <span className="text-[10px] font-bold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full border border-cyan-500/20">
-              {enrichedHoldings.length} Актива
+              {enrichedHoldings.length} {tr("Актива", "Assets")}
             </span>
           </div>
 
           {holdingsByWeight.length === 0 ? (
             <div className="flex-1 flex items-center justify-center text-ink-faint text-xs font-semibold">
-              Няма въведени акции.
+              {tr("Няма въведени акции.", "No positions added yet.")}
             </div>
           ) : (
             <div className="flex-1 flex flex-col justify-between overflow-hidden my-2">
@@ -1650,7 +1650,7 @@ export default function PortfolioTracker({
                   })()}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none font-sans">
-                  <span className="text-[8px] font-black uppercase text-ink-faint tracking-wider">ОБЩО</span>
+                  <span className="text-[8px] font-black uppercase text-ink-faint tracking-wider">{tr("ОБЩО", "TOTAL")}</span>
                   <span className="text-[11px] font-black text-cyan-400">
                     {isPrivacyMode ? '••••' : `${baseSymbol}${totalCurrentValue.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
                   </span>
@@ -1685,8 +1685,8 @@ export default function PortfolioTracker({
           )}
 
           <div className="border-t border-border/10 pt-2 text-xs font-sans tabular-nums text-ink/60 uppercase tracking-tight flex items-center justify-between shrink-0">
-            <span>Тегло на индивидуалните позиции</span>
-            <span className="font-bold underline text-cyan-400">Активи ({enrichedHoldings.length})</span>
+            <span>{tr("Тегло на индивидуалните позиции", "Individual position weights")}</span>
+            <span className="font-bold underline text-cyan-400">{tr("Активи", "Assets")} ({enrichedHoldings.length})</span>
           </div>
         </div>
 
@@ -1697,15 +1697,15 @@ export default function PortfolioTracker({
         <div className="bg-indigo-950/50 border border-indigo-500/40 rounded-xl p-4 text-xs space-y-3 text-indigo-100/90 backdrop-blur-md animate-in fade-in duration-200 mt-2">
           <div className="flex items-center gap-2 font-black text-indigo-300 text-sm border-b border-indigo-500/30 pb-2">
             <Info className="w-4 h-4 text-indigo-400" />
-            <span>Следене на резултатите и управление на алокацията на активите</span>
+            <span>{tr("Следене на резултатите и управление на алокацията на активите", "Performance Tracking & Asset Allocation Management")}</span>
           </div>
           
           <p className="leading-relaxed">
-            Следенето на представянето на портфейла от акции изисква своевременна информация за цените на акциите, сделките и друга съществена информация. Получаването на актуализации в реално време може да бъде предизвикателство, особено когато се разчита на остарели методи като ръчно въвеждане на данни или периодични извлечения. Без ясна представа за портфейла, инвеститорите могат да пропуснат критични пазарни движения или да не реагират своевременно на променящите се пазарни условия.
+            {tr("Следенето на представянето на портфейла от акции изисква своевременна информация за цените на акциите, сделките и друга съществена информация. Получаването на актуализации в реално време може да бъде предизвикателство, особено когато се разчита на остарели методи като ръчно въвеждане на данни или периодични извлечения. Без ясна представа за портфейла, инвеститорите могат да пропуснат критични пазарни движения или да не реагират своевременно на променящите се пазарни условия.", "Tracking stock portfolio performance requires timely data on stock prices, trades, and dividends. Getting real-time updates can be challenging when relying on manual spreadsheets or periodic statements. Without a clear real-time overview, investors risk missing key market moves or failing to respond promptly to changing conditions.")}
           </p>
           
           <p className="leading-relaxed border-t border-indigo-500/20 pt-2">
-            Също така, правилното разпределение на активите е от решаващо значение за диверсификацията на портфейла и управлението на риска. Управлението на алокацията става все по-сложно с нарастването на портфейла и включването на различни класове активи, сектори или географски региони. Ръчното проследяване и ребалансиране отнема време, а без цялостен преглед инвеститорите могат да пренебрегнат дисбаланси или разминавания в своята инвестиционна стратегия.
+            {tr("Също така, правилното разпределение на активите е от решаващо значение за диверсификацията на портфейла и управлението на риска. Управлението на алокацията става все по-сложно с нарастването на портфейла и включването на различни класове активи, сектори или географски региони. Ръчното проследяване и ребалансиране отнема време, а без цялостен преглед инвеститорите могат да пренебрегнат дисбаланси или разминавания в своята инвестиционна стратегия.", "Proper asset allocation is equally crucial for portfolio diversification and risk management. As a portfolio grows across asset classes, sectors, and geographies, manual tracking and rebalancing become time-consuming, making a unified dashboard essential to spot imbalances and stay aligned with your investment strategy.")}
           </p>
         </div>
       )}
@@ -1788,7 +1788,7 @@ export default function PortfolioTracker({
                             <span className="text-ink">{pos.ticker} ({pos.companyName || pos.ticker})</span>
                             {isOverConcentrated && (
                               <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                ⚠️ Висока концентрация ({pos.weightPct.toFixed(1)}%)
+                                ⚠️ {tr("Висока концентрация", "High concentration")} ({pos.weightPct.toFixed(1)}%)
                               </span>
                             )}
                           </div>
@@ -1916,13 +1916,13 @@ export default function PortfolioTracker({
               <span>{tx('Добавяне на Нов Актив', 'Add Position')}</span>
             </button>
 
-            {/* 3. История на транзакциите */}
+            {/* 3. {tr("История на транзакциите", "Transaction History")} */}
             <button 
               onClick={() => setIsHistoryModalOpen(true)}
               className="px-3.5 py-2 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-indigo-400 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs h-9 shrink-0"
             >
               <History className="w-4 h-4 text-indigo-400" />
-              <span>{tx('История на транзакциите', 'Transactions')} ({filteredHistory.length})</span>
+              <span>{tx('{tr("История на транзакциите", "Transaction History")}', 'Transactions')} ({filteredHistory.length})</span>
             </button>
 
             {/* 4. Получени дивиденти */}
@@ -2093,7 +2093,7 @@ export default function PortfolioTracker({
                               handleStartEdit(pos);
                             }}
                             className="p-1 rounded-md text-indigo-400 opacity-70 group-hover:opacity-100 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer shrink-0"
-                            title="Редактирай позицията"
+                            title={tr("Редактирай позицията", "Edit position")}
                           >
                             <Edit3 className="w-3.5 h-3.5 text-indigo-400" />
                           </button>
@@ -2109,7 +2109,7 @@ export default function PortfolioTracker({
                             setTvModalTicker(pos.ticker);
                           }}
                           className="inline-flex items-center justify-center p-1 rounded-md hover:bg-stone-100 dark:hover:bg-stone-800 border border-transparent hover:border-border transition-all cursor-pointer shrink-0 min-w-[64px]"
-                          title={`Кликнете за детайлна TradingView графика за ${pos.ticker}`}
+                          title={tr(`Кликнете за детайлна TradingView графика за ${pos.ticker}`, `Click for detailed TradingView chart for ${pos.ticker}`)}
                         >
                           <StockSparkline changePct={pos.matching?.dailyChangePct || 0} ticker={pos.ticker} />
                         </button>
@@ -2203,12 +2203,12 @@ export default function PortfolioTracker({
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (window.confirm(`Сигурни ли сте, че искате да изтриете позицията за ${pos.ticker}?`)) {
+                              if (window.confirm(tr(`Сигурни ли сте, че искате да изтриете позицията за ${pos.ticker}?`, `Are you sure you want to delete the position for ${pos.ticker}?`))) {
                                 onDeletePosition(pos.id);
                               }
                             }}
                             className="p-1 rounded-lg text-ink-faint hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
-                            title="Изтрий позиция"
+                            title={tr("Изтрий позиция", "Delete position")}
                           >
                             <Trash2 className="w-3.5 h-3.5 text-rose-400/80 hover:text-rose-400" />
                           </button>
@@ -2257,10 +2257,10 @@ export default function PortfolioTracker({
         <div className="p-3 bg-transparent border-t border-border flex flex-col sm:flex-row sm:items-center justify-between font-sans tabular-nums text-xs text-ink/90 gap-3">
           <div className="flex items-center gap-2">
             <span>
-              Показване на всички <span className="font-extrabold text-indigo-400">{enrichedHoldings.length}</span> позиции в портфейла
+              {isEn ? (<>Showing all <span className="font-extrabold text-indigo-400">{enrichedHoldings.length}</span> positions in portfolio</>) : (<>Показване на всички <span className="font-extrabold text-indigo-400">{enrichedHoldings.length}</span> позиции в портфейла</>)}
             </span>
             <span className="text-xs text-ink-faint italic hidden md:inline">
-              (Използвайте скрола за нагоре и надолу за преглед на целия списък)
+              {tr("(Използвайте скрола за нагоре и надолу за преглед на целия списък)", "(Scroll up and down to view the full list)")}
             </span>
           </div>
 
@@ -2268,17 +2268,17 @@ export default function PortfolioTracker({
             {/* Експорт */}
             <button 
               onClick={handleExportBackup}
-              title="Свали резервно копие на вашето портфолио"
+              title={tr("Свали резервно копие на вашето портфолио", "Download a backup of your portfolio")}
               className="px-3 py-1.5 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-ink-muted hover:text-ink flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0"
             >
               <Download className="w-4 h-4 text-emerald-400" />
-              <span>Експорт</span>
+              <span>{tr("Експорт", "Export")}</span>
             </button>
 
             {/* Импорт */}
-            <label title="Възстанови резервно копие на портфолиото" className="px-3 py-1.5 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-ink-muted hover:text-ink flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0">
+            <label title={tr("Възстанови резервно копие на портфолиото", "Restore a portfolio backup")} className="px-3 py-1.5 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-ink-muted hover:text-ink flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0">
               <Upload className="w-4 h-4 text-indigo-400" />
-              <span>Импорт</span>
+              <span>{tr("Импорт", "Import")}</span>
               <input type="file" accept=".json" onChange={handleImportBackup} className="hidden" />
             </label>
           </div>
@@ -2293,17 +2293,17 @@ export default function PortfolioTracker({
             <div className="flex items-center gap-2">
               <Newspaper className="w-5 h-5 text-purple-400" />
               <h3 className="text-sm font-black uppercase tracking-wide text-ink">
-                История на Транзакциите (Trade History Log)
+                {tr("История на Транзакциите (Trade History Log)", "Trade History Log")}
               </h3>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs font-extrabold text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/20">
-                {filteredHistory.length} Записа
+                {filteredHistory.length} {tr("Записа", "Records")}
               </span>
               <button 
                 onClick={() => setActiveSubTab('overview')}
                 className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card transition-all cursor-pointer"
-                title="Затвори История на транзакциите"
+                title={tr("Затвори История на транзакциите", "Close Trade History")}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2314,21 +2314,21 @@ export default function PortfolioTracker({
             <table className="w-full text-left border-collapse font-sans tabular-nums text-xs min-w-[700px]">
               <thead>
                 <tr className="bg-card/80 border-b border-border/40 text-[10px] uppercase font-bold text-ink-muted">
-                  <th className="py-2.5 px-3">ДАТА</th>
-                  <th className="py-2.5 px-3">ТИКЕР</th>
-                  <th className="py-2.5 px-3">ТИП</th>
-                  <th className="py-2.5 px-3 text-right">АКЦИИ</th>
-                  <th className="py-2.5 px-3 text-right">ЦЕНА</th>
-                  <th className="py-2.5 px-3 text-right">ОБЩА СУМА</th>
-                  <th className="py-2.5 px-3 text-right">РЕАЛИЗИРАНА P/L</th>
-                  <th className="py-2.5 px-3 text-center">ДЕЙСТВИЯ</th>
+                  <th className="py-2.5 px-3">{tr("ДАТА", "DATE")}</th>
+                  <th className="py-2.5 px-3">{tr("ТИКЕР", "TICKER")}</th>
+                  <th className="py-2.5 px-3">{tr("ТИП", "TYPE")}</th>
+                  <th className="py-2.5 px-3 text-right">{tr("АКЦИИ", "SHARES")}</th>
+                  <th className="py-2.5 px-3 text-right">{tr("ЦЕНА", "PRICE")}</th>
+                  <th className="py-2.5 px-3 text-right">{tr("ОБЩА СУМА", "TOTAL")}</th>
+                  <th className="py-2.5 px-3 text-right">{tr("РЕАЛИЗИРАНА P/L", "REALIZED P/L")}</th>
+                  <th className="py-2.5 px-3 text-center">{tr("ДЕЙСТВИЯ", "ACTIONS")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/20">
                 {filteredHistory.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-ink-faint italic">
-                      Няма регистрирани транзакции
+                      {tr("Няма регистрирани транзакции", "No recorded transactions")}
                     </td>
                   </tr>
                 ) : (
@@ -2340,7 +2340,7 @@ export default function PortfolioTracker({
                         <span className={`px-2 py-0.5 rounded text-[10px] ${
                           tx.type === 'Покупка' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'
                         }`}>
-                          {tx.type}
+                          {tx.type === 'Покупка' ? tr('Покупка', 'Buy') : tr('Продажба', 'Sell')}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono font-bold text-ink">{tx.shares}</td>
@@ -2360,7 +2360,7 @@ export default function PortfolioTracker({
                               handleOpenEditTxModal(tx);
                             }}
                             className="p-1 rounded-md text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer"
-                            title="Редактирай транзакция"
+                            title={tr("Редактирай транзакция", "Edit transaction")}
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -2371,7 +2371,7 @@ export default function PortfolioTracker({
                               handleDeleteTransaction(tx.id);
                             }}
                             className="p-1 rounded-md text-ink-faint hover:text-rose-400 hover:bg-rose-500/20 transition-all cursor-pointer"
-                            title="Изтрий транзакция"
+                            title={tr("Изтрий транзакция", "Delete transaction")}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2414,17 +2414,17 @@ export default function PortfolioTracker({
                   {editingId ? (
                     <>
                       <Edit3 className="w-5 h-5 text-indigo-400" />
-                      <span>Редактиране на Актив</span>
+                      <span>{tr("Редактиране на Актив", "Edit Position")}</span>
                     </>
                   ) : txType === 'Продажба' ? (
                     <>
                       <TrendingDown className="w-5 h-5 text-rose-400" />
-                      <span className="text-rose-400">Продажба на Актив (SELL)</span>
+                      <span className="text-rose-400">{tr("Продажба на Актив (SELL)", "Sell Position (SELL)")}</span>
                     </>
                   ) : (
                     <>
                       <PlusCircle className="w-5 h-5 text-emerald-400" />
-                      <span>Добавяне на Нов Актив (BUY)</span>
+                      <span>{tr("Добавяне на Нов Актив (BUY)", "Add New Position (BUY)")}</span>
                     </>
                   )}
                 </h3>
@@ -2446,7 +2446,7 @@ export default function PortfolioTracker({
                 {/* Transaction Type Switcher */}
                 {!editingId && (
                   <div>
-                    <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1.5">ТИП ТРАНЗАЦИЯ</label>
+                    <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1.5">{tr("ТИП ТРАНЗАЦИЯ", "TRANSACTION TYPE")}</label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -2458,7 +2458,7 @@ export default function PortfolioTracker({
                         }`}
                       >
                         <TrendingUp className="w-3.5 h-3.5" />
-                        🟢 BUY (Покупка)
+                        {tr("🟢 BUY (Покупка)", "🟢 BUY")}
                       </button>
                       <button
                         type="button"
@@ -2470,7 +2470,7 @@ export default function PortfolioTracker({
                         }`}
                       >
                         <TrendingDown className="w-3.5 h-3.5" />
-                        🔴 SELL (Продажба)
+                        {tr("🔴 SELL (Продажба)", "🔴 SELL")}
                       </button>
                     </div>
                   </div>
@@ -2482,18 +2482,17 @@ export default function PortfolioTracker({
                     <div className="flex items-center gap-2 font-bold">
                       <Briefcase className="w-4 h-4 text-emerald-400 shrink-0" />
                       <span>
-                        Вече притежавате: <strong className="text-ink font-mono">{modalExistingPos.shares}</strong> бр. {modalExistingPos.ticker} 
-                        (Текуща ср. цена: <strong className="text-ink font-mono">{currSym}{modalExistingPos.buyPrice.toFixed(2)}</strong>)
+                        {isEn ? (<>You already hold: <strong className="text-ink font-mono">{modalExistingPos.shares}</strong> sh. of {modalExistingPos.ticker} (Current avg. price: <strong className="text-ink font-mono">{currSym}{modalExistingPos.buyPrice.toFixed(2)}</strong>)</>) : (<>Вече притежавате: <strong className="text-ink font-mono">{modalExistingPos.shares}</strong> бр. {modalExistingPos.ticker} (Текуща ср. цена: <strong className="text-ink font-mono">{currSym}{modalExistingPos.buyPrice.toFixed(2)}</strong>)</>)}
                       </span>
                     </div>
                     <p className="text-[11px] text-ink-muted leading-tight">
-                      ℹ️ Новите акции ще бъдат обединени в съществуващия ред и автоматично ще преизчислят средно-претеглената цена (без дублиращи се редове).
+                      {tr("ℹ️ Новите акции ще бъдат обединени в съществуващия ред и автоматично ще преизчислят средно-претеглената цена (без дублиращи се редове).", "ℹ️ New shares will be merged into the existing row and automatically recalculate your weighted average price (no duplicate rows).")}
                     </p>
                     {sharesVal > 0 && parseFloat(buyPrice) > 0 && (
                       <div className="text-[11px] font-black text-emerald-400 font-mono mt-0.5 bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-500/20 flex items-center justify-between">
-                        <span>➔ Нова ср. цена след покупката:</span>
+                        <span>{tr("➔ Нова ср. цена след покупката:", "➔ New avg. price after buy:")}</span>
                         <strong className="text-emerald-300 text-xs font-mono">
-                          {(modalExistingPos.shares + sharesVal).toFixed(4)} бр. @ {currSym}{(((modalExistingPos.shares * modalExistingPos.buyPrice) + (sharesVal * parseFloat(buyPrice))) / (modalExistingPos.shares + sharesVal)).toFixed(2)}
+                          {(modalExistingPos.shares + sharesVal).toFixed(4)} {tr("бр.", "sh.")} @ {currSym}{(((modalExistingPos.shares * modalExistingPos.buyPrice) + (sharesVal * parseFloat(buyPrice))) / (modalExistingPos.shares + sharesVal)).toFixed(2)}
                         </strong>
                       </div>
                     )}
@@ -2512,8 +2511,7 @@ export default function PortfolioTracker({
                         <div className="flex items-center gap-1.5">
                           <Briefcase className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                           <span>
-                            Притежавате: <strong className="text-ink font-mono">{modalExistingPos.shares}</strong> бр. 
-                            (Ср. покупна: <strong className="text-ink font-mono">{currSym}{modalExistingPos.buyPrice.toFixed(2)}</strong>)
+                            {isEn ? (<>You hold: <strong className="text-ink font-mono">{modalExistingPos.shares}</strong> sh. (Avg. buy: <strong className="text-ink font-mono">{currSym}{modalExistingPos.buyPrice.toFixed(2)}</strong>)</>) : (<>Притежавате: <strong className="text-ink font-mono">{modalExistingPos.shares}</strong> бр. (Ср. покупна: <strong className="text-ink font-mono">{currSym}{modalExistingPos.buyPrice.toFixed(2)}</strong>)</>)}
                           </span>
                         </div>
                         <button
@@ -2521,13 +2519,13 @@ export default function PortfolioTracker({
                           onClick={() => setShares(modalExistingPos.shares.toString())}
                           className="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase transition-all cursor-pointer shrink-0 ml-2"
                         >
-                          Продай всички ({modalExistingPos.shares})
+                          {tr("Продай всички", "Sell all")} ({modalExistingPos.shares})
                         </button>
                       </>
                     ) : (
                       <div className="flex items-center gap-1.5 text-[11px]">
                         <Info className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>Няма намерена активна позиция с този тикер в портфолиото. Продажбата ще бъде записана в историята на транзакциите.</span>
+                        <span>{tr("Няма намерена активна позиция с този тикер в портфолиото. Продажбата ще бъде записана в историята на транзакциите.", "No active position found with this ticker in your portfolio. The sale will be recorded in transaction history.")}</span>
                       </div>
                     )}
                   </div>
@@ -2536,27 +2534,27 @@ export default function PortfolioTracker({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                      ТИКЕР <span className="text-rose-400 font-black">* (Задължително)</span>
+                      {tr("ТИКЕР", "TICKER")} <span className="text-rose-400 font-black">* ({tr("Задължително", "Required")})</span>
                     </label>
                     <input
                       type="text"
-                      placeholder="напр. AAPL или SAP.DE"
+                      placeholder={tr("напр. AAPL или SAP.DE", "e.g. AAPL or SAP.DE")}
                       value={ticker}
                       onChange={e => handleTickerChange(e.target.value)}
                       className="w-full bg-bg text-ink font-bold border border-border px-3 py-2 rounded-xl focus:outline-none uppercase"
                       required
                     />
                     <span className="text-[9px] text-indigo-400 mt-1 block leading-tight">
-                      САЩ (AAPL), Германия (.DE), Амстердам (.AS) и др.
+                      {tr("САЩ (AAPL), Германия (.DE), Амстердам (.AS) и др.", "US (AAPL), Germany (.DE), Amsterdam (.AS), etc.")}
                     </span>
                   </div>
                   <div>
                     <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                      ИМЕ НА АКТИВА <span className="text-ink-muted text-[9px]">(По желание)</span>
+                      {tr("ИМЕ НА АКТИВА", "ASSET NAME")} <span className="text-ink-muted text-[9px]">({tr("По желание", "Optional")})</span>
                     </label>
                     <input
                       type="text"
-                      placeholder="напр. Apple Inc."
+                      placeholder={tr("напр. Apple Inc.", "e.g. Apple Inc.")}
                       value={companyName}
                       onChange={e => setCompanyName(e.target.value)}
                       className="w-full bg-bg text-ink font-bold border border-border px-3 py-2 rounded-xl focus:outline-none"
@@ -2566,7 +2564,7 @@ export default function PortfolioTracker({
 
                 <div>
                   <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                    ПЛАТЕНА ТАКСА ({currSym} fee) <span className="text-ink-muted text-[9px]">(По желание)</span>
+                    {tr("ПЛАТЕНА ТАКСА", "FEE PAID")} ({currSym} fee) <span className="text-ink-muted text-[9px]">({tr("По желание", "Optional")})</span>
                   </label>
                   <input
                     type="number"
@@ -2581,12 +2579,12 @@ export default function PortfolioTracker({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                      {txType === 'Продажба' && !editingId ? 'БРОЙ ЗА ПРОДАЖБА' : 'БРОЙ АКЦИИ'} <span className="text-rose-400 font-black">*</span>
+                      {txType === 'Продажба' && !editingId ? tr('БРОЙ ЗА ПРОДАЖБА', 'SHARES TO SELL') : tr('БРОЙ АКЦИИ', 'NUMBER OF SHARES')} <span className="text-rose-400 font-black">*</span>
                     </label>
                     <input
                       type="number"
                       step="any"
-                      placeholder="напр. 15"
+                      placeholder={tr("напр. 15", "e.g. 15")}
                       value={shares}
                       onChange={e => setShares(e.target.value)}
                       className="w-full bg-bg text-ink font-bold border border-border px-3 py-2 rounded-xl focus:outline-none"
@@ -2596,7 +2594,7 @@ export default function PortfolioTracker({
                   <div>
                     <label className="block text-[10px] text-indigo-400 font-black uppercase mb-1 flex items-center gap-1">
                       <Calendar className="w-3 h-3 text-indigo-400" />
-                      📅 ДАТА НА СДЕЛКАТА
+                      📅 {tr("ДАТА НА СДЕЛКАТА", "TRADE DATE")}
                     </label>
                     <input
                       type="date"
@@ -2612,12 +2610,12 @@ export default function PortfolioTracker({
                 {(!txType || txType === 'Покупка' || editingId) && (
                   <div>
                     <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                      ГОДИШЕН ДИВИДЕНТ ЗА 1 АКЦИЯ ({currSym}) <span className="text-ink-muted text-[9px]">(По желание)</span>
+                      {tr("ГОДИШЕН ДИВИДЕНТ ЗА 1 АКЦИЯ", "ANNUAL DIVIDEND PER SHARE")} ({currSym}) <span className="text-ink-muted text-[9px]">({tr("По желание", "Optional")})</span>
                     </label>
                     <input
                       type="number"
                       step="0.01"
-                      placeholder="напр. 1.25"
+                      placeholder={tr("напр. 1.25", "e.g. 1.25")}
                       value={annualDiv}
                       onChange={e => setAnnualDiv(e.target.value)}
                       className="w-full bg-bg text-ink font-bold border border-border px-3 py-2 rounded-xl focus:outline-none text-emerald-400"
@@ -2628,9 +2626,9 @@ export default function PortfolioTracker({
                 {/* Currency Selector & Live Exchange Rate Auto-converter */}
                 <div className="p-3 bg-bg/50 rounded-2xl border border-border/50 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-[10px] text-ink-faint font-extrabold uppercase">ВАЛУТА НА АКТИВА</label>
+                    <label className="text-[10px] text-ink-faint font-extrabold uppercase">{tr("ВАЛУТА НА АКТИВА", "ASSET CURRENCY")}</label>
                     <span className="text-[10px] text-indigo-400 font-bold">
-                      Курс: 1 EUR = ${eurUsdRate.toFixed(4)} USD
+                      {tr("Курс:", "Rate:")} 1 EUR = ${eurUsdRate.toFixed(4)} USD
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -2665,7 +2663,7 @@ export default function PortfolioTracker({
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="block text-[10px] text-rose-400 font-black uppercase mb-1">
-                            ЦЕНА НА ПРОДАЖБА ({currSym}) <span className="text-rose-400">* (Задължително)</span>
+                            {tr("ЦЕНА НА ПРОДАЖБА", "SELL PRICE")} ({currSym}) <span className="text-rose-400">* ({tr("Задължително", "Required")})</span>
                           </label>
                           <input
                             type="number"
@@ -2679,7 +2677,7 @@ export default function PortfolioTracker({
                         </div>
                         <div>
                           <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                            ПРЕИЗЧИСЛЕНА В {positionCurrency === 'USD' ? 'EUR (€)' : 'USD ($)'}
+                            {tr("ПРЕИЗЧИСЛЕНА В", "CONVERTED TO")} {positionCurrency === 'USD' ? 'EUR (€)' : 'USD ($)'}
                           </label>
                           <div className="w-full bg-card/60 text-rose-400 font-mono font-extrabold border border-border/50 px-3 py-2 rounded-xl text-xs flex items-center h-[38px]">
                             {sellPrice && !isNaN(parseFloat(sellPrice)) ? (
@@ -2697,7 +2695,7 @@ export default function PortfolioTracker({
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                            ПОКУПНА ЦЕНА / БАЗА ({currSym})
+                            {tr("ПОКУПНА ЦЕНА / БАЗА", "COST BASIS / BUY PRICE")} ({currSym})
                           </label>
                           <input
                             type="number"
@@ -2708,12 +2706,12 @@ export default function PortfolioTracker({
                             className="w-full bg-bg text-ink font-mono font-bold border border-border px-3 py-2 rounded-xl focus:outline-none"
                           />
                           <span className="text-[9px] text-ink-faint mt-0.5 block">
-                            {modalExistingPos ? 'Автоматично заредена от портфолиото' : 'Покупна цена за точен P&L'}
+                            {modalExistingPos ? tr('Автоматично заредена от портфолиото', 'Auto-filled from portfolio') : tr('Покупна цена за точен P&L', 'Buy price for accurate P&L')}
                           </span>
                         </div>
                         <div>
                           <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                            ПРЕИЗЧИСЛЕНА В {positionCurrency === 'USD' ? 'EUR (€)' : 'USD ($)'}
+                            {tr("ПРЕИЗЧИСЛЕНА В", "CONVERTED TO")} {positionCurrency === 'USD' ? 'EUR (€)' : 'USD ($)'}
                           </label>
                           <div className="w-full bg-card/60 text-indigo-400 font-mono font-extrabold border border-border/50 px-3 py-2 rounded-xl text-xs flex items-center h-[38px]">
                             {buyPrice && !isNaN(parseFloat(buyPrice)) ? (
@@ -2741,7 +2739,7 @@ export default function PortfolioTracker({
                               ) : (
                                 <ArrowDownRight className="w-4 h-4 text-rose-400" />
                               )}
-                              Реализирана P/L:
+                              {tr("Реализирана P/L:", "Realized P/L:")}
                             </span>
                             <span className={`text-xs font-black font-mono ${
                               previewRealizedPnL >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -2751,22 +2749,22 @@ export default function PortfolioTracker({
                           </div>
                           <div className="grid grid-cols-3 gap-2 text-[10px] text-ink-muted pt-2 mt-2 border-t border-border/30">
                             <div>
-                              <span className="block text-[9px] uppercase font-bold text-ink-faint">Приход (Бруто)</span>
+                              <span className="block text-[9px] uppercase font-bold text-ink-faint">{tr("Приход (Бруто)", "Proceeds (Gross)")}</span>
                               <span className="font-mono font-bold text-ink">{currSym}{previewGrossRevenue.toFixed(2)}</span>
                             </div>
                             <div>
-                              <span className="block text-[9px] uppercase font-bold text-ink-faint">Разход (База)</span>
+                              <span className="block text-[9px] uppercase font-bold text-ink-faint">{tr("Разход (База)", "Cost Basis")}</span>
                               <span className="font-mono font-bold text-ink">{currSym}{previewCost.toFixed(2)}</span>
                             </div>
                             <div>
-                              <span className="block text-[9px] uppercase font-bold text-ink-faint">Такса</span>
+                              <span className="block text-[9px] uppercase font-bold text-ink-faint">{tr("Такса", "Fee")}</span>
                               <span className="font-mono font-bold text-ink">{currSym}{feeVal.toFixed(2)}</span>
                             </div>
                           </div>
                           <div className="mt-2 pt-2 border-t border-border/30 flex items-center justify-between text-[11px]">
                             <span className="font-extrabold text-ink-muted flex items-center gap-1">
                               <Coins className="w-3.5 h-3.5 text-amber-400" />
-                              Постъпление в свободен кеш:
+                              {tr("Постъпление в свободен кеш:", "Net proceeds to cash:")}
                             </span>
                             <span className="font-mono font-black text-emerald-400">+{currSym}{previewNetRevenue.toFixed(2)}</span>
                           </div>
@@ -2777,7 +2775,7 @@ export default function PortfolioTracker({
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <div>
                         <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                          ЦЕНА ЗАКУПУВАНЕ ({currSym}) <span className="text-rose-400 font-black">* (Задължително)</span>
+                          {tr("ЦЕНА ЗАКУПУВАНЕ", "BUY PRICE")} ({currSym}) <span className="text-rose-400 font-black">* ({tr("Задължително", "Required")})</span>
                         </label>
                         <input
                           type="number"
@@ -2791,7 +2789,7 @@ export default function PortfolioTracker({
                       </div>
                       <div>
                         <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">
-                          ПРЕИЗЧИСЛЕНА В {positionCurrency === 'USD' ? 'EUR (€)' : 'USD ($)'}
+                          {tr("ПРЕИЗЧИСЛЕНА В", "CONVERTED TO")} {positionCurrency === 'USD' ? 'EUR (€)' : 'USD ($)'}
                         </label>
                         <div className="w-full bg-card/60 text-emerald-400 font-mono font-extrabold border border-border/50 px-3 py-2 rounded-xl text-xs flex items-center h-[38px]">
                           {buyPrice && !isNaN(parseFloat(buyPrice)) ? (
@@ -2820,17 +2818,17 @@ export default function PortfolioTracker({
                   {editingId ? (
                     <>
                       <Check className="w-4 h-4" />
-                      <span>Запази промяната</span>
+                      <span>{tr("Запази промяната", "Save Changes")}</span>
                     </>
                   ) : txType === 'Продажба' ? (
                     <>
                       <TrendingDown className="w-4 h-4" />
-                      <span>Потвърди Продажбата (Sell)</span>
+                      <span>{tr("Потвърди Продажбата (Sell)", "Confirm Sale (Sell)")}</span>
                     </>
                   ) : (
                     <>
                       <PlusCircle className="w-4 h-4" />
-                      <span>Купи актив (Buy)</span>
+                      <span>{tr("Купи актив (Buy)", "Buy Asset (Buy)")}</span>
                     </>
                   )}
                 </button>
@@ -2849,7 +2847,7 @@ export default function PortfolioTracker({
             <div className="flex items-center justify-between border-b border-border/40 pb-3">
               <h3 className="text-sm font-extrabold uppercase text-ink flex items-center gap-2">
                 <Coins className="w-5 h-5 text-emerald-400" />
-                Управление на Кеша
+                {tr("Управление на Кеша", "Cash Management")}
               </h3>
               <button 
                 onClick={() => setIsCashModalOpen(false)}
@@ -2861,7 +2859,7 @@ export default function PortfolioTracker({
 
             <div className="space-y-4 text-xs">
               <div>
-                <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">НАЛИЧЕН КЕШ ({baseSymbol})</label>
+                <label className="block text-[10px] text-ink-faint font-extrabold uppercase mb-1">{tr("НАЛИЧЕН КЕШ", "AVAILABLE CASH")} ({baseSymbol})</label>
                 <input
                   type="number"
                   step="0.01"
@@ -2877,11 +2875,11 @@ export default function PortfolioTracker({
 
               <div className="bg-card/40 p-3 rounded-2xl border border-border/40 text-xs text-ink-faint space-y-1.5">
                 <div className="flex justify-between">
-                  <span>Обща стойност на портфейла:</span>
+                  <span>{tr("Обща стойност на портфейла:", "Total portfolio value:")}</span>
                   <span className="font-extrabold text-ink">{baseSymbol}{totalPortfolioValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Свободен кеш:</span>
+                  <span>{tr("Свободен кеш:", "Free cash:")}</span>
                   <span className="font-extrabold text-emerald-400">{baseSymbol}{(parseFloat(cashInput) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
@@ -2891,7 +2889,7 @@ export default function PortfolioTracker({
                 onClick={handleSaveCash}
                 className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
               >
-                Запази кеш
+                {tr("Запази кеш", "Save Cash")}
               </button>
             </div>
           </div>
@@ -2909,7 +2907,7 @@ export default function PortfolioTracker({
             <button 
               onClick={() => setIsHistoryModalOpen(false)}
               className="absolute top-5 right-5 p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card/80 transition-all cursor-pointer z-10"
-              title="Затвори История на транзакциите"
+              title={tr("Затвори История на транзакциите", "Close Trade History")}
             >
               <X className="w-5 h-5" />
             </button>
@@ -2919,21 +2917,21 @@ export default function PortfolioTracker({
               <div className="flex flex-wrap items-center gap-3">
                 <h3 className="text-sm font-extrabold uppercase text-ink flex items-center gap-2">
                   <History className="w-5 h-5 text-indigo-400" />
-                  История на транзакциите
+                  {tr("История на транзакциите", "Transaction History")}
                 </h3>
                 <span className={`text-xs font-black px-2.5 py-1 rounded-full border ${
                   realizedPnLSum >= 0
                     ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                     : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
                 }`}>
-                  Общо реализирана П/З: {realizedPnLSum >= 0 ? '+' : '-'}{baseSymbol}{Math.abs(realizedPnLSum).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {tr("Общо реализирана П/З:", "Total Realized P/L:")} {realizedPnLSum >= 0 ? '+' : '-'}{baseSymbol}{Math.abs(realizedPnLSum).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
 
               {/* Controls: Date Filters & Clear All */}
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-ink-faint">ОТ:</span>
+                  <span className="text-[10px] font-bold text-ink-faint">{tr("ОТ:", "FROM:")}</span>
                   <input
                     type="date"
                     value={historyFromDate}
@@ -2941,7 +2939,7 @@ export default function PortfolioTracker({
                     onClick={(e) => { try { (e.target as any).showPicker(); } catch (err) {} }}
                     className="bg-bg text-ink text-[11px] font-bold border border-border px-2.5 py-1 rounded-xl focus:outline-none cursor-pointer"
                   />
-                  <span className="text-[10px] font-bold text-ink-faint">ДО:</span>
+                  <span className="text-[10px] font-bold text-ink-faint">{tr("ДО:", "TO:")}</span>
                   <input
                     type="date"
                     value={historyToDate}
@@ -2956,9 +2954,9 @@ export default function PortfolioTracker({
                     type="button"
                     onClick={handleClearAllHistory}
                     className="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-all cursor-pointer"
-                    title="Изчисти всички транзакции и нулирай Realized P/L"
+                    title={tr("Изчисти всички транзакции и нулирай Realized P/L", "Clear all transactions and reset Realized P/L")}
                   >
-                    Изчисти историята
+                    {tr("Изчисти историята", "Clear History")}
                   </button>
                 )}
               </div>
@@ -2968,22 +2966,22 @@ export default function PortfolioTracker({
               <table className="w-full text-left border-collapse font-sans tabular-nums text-xs">
                 <thead>
                   <tr className="border-b border-border/40 text-[9px] font-extrabold uppercase text-ink-faint sticky top-0 bg-bg z-10">
-                    <th className="py-2.5 px-3">ДАТА</th>
-                    <th className="py-2.5 px-3">ТИКЕР</th>
-                    <th className="py-2.5 px-3 text-center">ТИП</th>
-                    <th className="py-2.5 px-3 text-right">АКЦИИ</th>
-                    <th className="py-2.5 px-3 text-right">ПОК. ЦЕНА</th>
-                    <th className="py-2.5 px-3 text-right">ПРОД. ЦЕНА</th>
-                    <th className="py-2.5 px-3 text-right">РЕАЛИЗИРАНА П/З</th>
-                    <th className="py-2.5 px-3 text-right">ВЪЗВРЪЩАЕМОСТ</th>
-                    <th className="py-2.5 px-2 text-center">ИЗТРИЙ</th>
+                    <th className="py-2.5 px-3">{tr("ДАТА", "DATE")}</th>
+                    <th className="py-2.5 px-3">{tr("ТИКЕР", "TICKER")}</th>
+                    <th className="py-2.5 px-3 text-center">{tr("ТИП", "TYPE")}</th>
+                    <th className="py-2.5 px-3 text-right">{tr("АКЦИИ", "SHARES")}</th>
+                    <th className="py-2.5 px-3 text-right">{tr("ПОК. ЦЕНА", "BUY PRICE")}</th>
+                    <th className="py-2.5 px-3 text-right">{tr("ПРОД. ЦЕНА", "SELL PRICE")}</th>
+                    <th className="py-2.5 px-3 text-right">{tr("РЕАЛИЗИРАНА П/З", "REALIZED P/L")}</th>
+                    <th className="py-2.5 px-3 text-right">{tr("ВЪЗВРЪЩАЕМОСТ", "RETURN")}</th>
+                    <th className="py-2.5 px-2 text-center">{tr("ИЗТРИЙ", "DELETE")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40 text-ink">
                   {filteredHistory.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-ink-faint font-bold text-xs">
-                        Няма записани транзакции в историята. При всяка покупка или продажба през бутоните BUY / SELL сделките се отчитат тук.
+                        {tr("Няма записани транзакции в историята. При всяка покупка или продажба през бутоните BUY / SELL сделките се отчитат тук.", "No transactions recorded yet. Every buy or sell made via the BUY / SELL buttons will appear here.")}
                       </td>
                     </tr>
                   ) : (
@@ -3009,7 +3007,7 @@ export default function PortfolioTracker({
                                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
                                 : 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
                             }`}>
-                              {tx.type === 'Покупка' ? '⊕ Покупка' : '⊖ Продажба'}
+                              {tx.type === 'Покупка' ? tr('⊕ Покупка', '⊕ Buy') : tr('⊖ Продажба', '⊖ Sell')}
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-right font-extrabold">{tx.shares}</td>
@@ -3043,7 +3041,7 @@ export default function PortfolioTracker({
                                 type="button"
                                 onClick={() => handleOpenEditTxModal(tx)}
                                 className="p-1 rounded text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/20 transition-all cursor-pointer"
-                                title="Редактирай транзакция"
+                                title={tr("Редактирай транзакция", "Edit transaction")}
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -3051,7 +3049,7 @@ export default function PortfolioTracker({
                                 type="button"
                                 onClick={() => handleDeleteTransaction(tx.id)}
                                 className="p-1 rounded text-ink-faint hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
-                                title="Изтрий транзакция"
+                                title={tr("Изтрий транзакция", "Delete transaction")}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -3077,11 +3075,11 @@ export default function PortfolioTracker({
             <div className="flex items-center justify-between border-b border-border/40 pb-3">
               <h3 className="text-sm font-extrabold uppercase text-ink flex items-center gap-2">
                 <Coins className="w-5 h-5 text-emerald-400" />
-                Получени Дивиденти (Мини Леджър)
+                {tr("Получени Дивиденти (Мини Леджър)", "Dividends Received (Mini Ledger)")}
               </h3>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                  Общо: ${totalDivEarned.toFixed(2)}
+                  {tr("Общо:", "Total:")} ${totalDivEarned.toFixed(2)}
                 </span>
                 <button 
                   onClick={() => setIsDividendsModalOpen(false)}
@@ -3103,7 +3101,7 @@ export default function PortfolioTracker({
                     : 'text-ink-muted hover:text-ink hover:bg-card/50'
                 }`}
               >
-                <span>👤 По отделна акция</span>
+                <span>{tr("👤 По отделна акция", "👤 By Individual Stock")}</span>
               </button>
               <button
                 type="button"
@@ -3114,7 +3112,7 @@ export default function PortfolioTracker({
                     : 'text-ink-muted hover:text-ink hover:bg-card/50'
                 }`}
               >
-                <span>📦 Месечен / Сумарен (Бърз)</span>
+                <span>{tr("📦 Месечен / Сумарен (Бърз)", "📦 Monthly / Bulk (Quick)")}</span>
               </button>
             </div>
 
@@ -3124,7 +3122,7 @@ export default function PortfolioTracker({
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
-                    placeholder="Тикер (AAPL)"
+                    placeholder={tr("Тикер (AAPL)", "Ticker (AAPL)")}
                     value={divTicker}
                     onChange={e => setDivTicker(e.target.value)}
                     className="w-24 bg-bg text-ink font-bold border border-border px-2.5 py-1.5 rounded-xl text-xs uppercase focus:outline-none focus:border-emerald-500"
@@ -3133,7 +3131,7 @@ export default function PortfolioTracker({
                   <input
                     type="number"
                     step="0.01"
-                    placeholder="Сума $"
+                    placeholder={tr("Сума $", "Amount $")}
                     value={divAmount}
                     onChange={e => setDivAmount(e.target.value)}
                     className="flex-1 bg-bg text-ink font-bold border border-border px-2.5 py-1.5 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
@@ -3149,7 +3147,7 @@ export default function PortfolioTracker({
                   <button
                     type="submit"
                     className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold transition-all cursor-pointer shrink-0"
-                    title="Добави дивидент"
+                    title={tr("Добави дивидент", "Add dividend")}
                   >
                     <PlusCircle className="w-4 h-4" />
                   </button>
@@ -3159,7 +3157,7 @@ export default function PortfolioTracker({
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      placeholder="Период / Описание (напр. Дивиденти Август 2026)"
+                      placeholder={tr("Период / Описание (напр. Дивиденти Август 2026)", "Period / Description (e.g. Dividends Aug 2026)")}
                       value={divBulkNote}
                       onChange={e => setDivBulkNote(e.target.value)}
                       className="flex-1 bg-bg text-ink font-bold border border-border px-2.5 py-1.5 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
@@ -3168,7 +3166,7 @@ export default function PortfolioTracker({
                     <input
                       type="number"
                       step="0.01"
-                      placeholder="Обща сума $"
+                      placeholder={tr("Обща сума $", "Total amount $")}
                       value={divAmount}
                       onChange={e => setDivAmount(e.target.value)}
                       className="w-28 bg-bg text-ink font-bold border border-border px-2.5 py-1.5 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
@@ -3184,7 +3182,7 @@ export default function PortfolioTracker({
                     <button
                       type="submit"
                       className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold transition-all cursor-pointer shrink-0"
-                      title="Запиши сумарен дивидент"
+                      title={tr("Запиши сумарен дивидент", "Save bulk dividend")}
                     >
                       <PlusCircle className="w-4 h-4" />
                     </button>
@@ -3197,7 +3195,7 @@ export default function PortfolioTracker({
                       onChange={e => setDivAutoCash(e.target.checked)}
                       className="rounded text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
                     />
-                    <span>Добави сумата автоматично към Кеш баланса на портфолиото</span>
+                    <span>{tr("Добави сумата автоматично към Кеш баланса на портфолиото", "Automatically add amount to portfolio Cash balance")}</span>
                   </label>
                 </div>
               )}
@@ -3206,8 +3204,8 @@ export default function PortfolioTracker({
             {/* Dividend History List */}
             <div className="space-y-1.5 mt-2 max-h-[320px] overflow-y-auto pr-1 custom-mini-scroll">
               <div className="flex items-center justify-between text-[10px] font-bold text-ink-faint border-b border-border/40 pb-1 uppercase">
-                <span>📋 История ({divRecords.length})</span>
-                <span>СУМА</span>
+                <span>📋 {tr("История", "History")} ({divRecords.length})</span>
+                <span>{tr("СУМА", "AMOUNT")}</span>
               </div>
 
               {divRecords.map(rec => {
@@ -3230,7 +3228,7 @@ export default function PortfolioTracker({
                       <button 
                         onClick={() => handleDeleteDividendRecord(rec.id)}
                         className="text-ink-faint hover:text-red-400 transition-colors cursor-pointer"
-                        title="Изтрий запис"
+                        title={tr("Изтрий запис", "Delete record")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -3252,7 +3250,7 @@ export default function PortfolioTracker({
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-extrabold uppercase text-ink flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-indigo-400" />
-                ✨ AI Инвестиционен Одит & Анализ на Диверсификацията
+                {tr("✨ AI Инвестиционен Одит & Анализ на Диверсификацията", "✨ AI Portfolio Audit & Diversification Analysis")}
               </h3>
               <button 
                 onClick={() => setIsAiAuditOpen(false)}
@@ -3264,16 +3262,16 @@ export default function PortfolioTracker({
 
             <div className="space-y-3 text-xs text-ink-muted leading-relaxed">
               <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-200">
-                <span className="font-extrabold block text-indigo-300 mb-1">🤖 Gemini AI Портфейлен Анализ:</span>
-                Портфейлът ви показва изключително силен текущ растеж <strong>(+62.42%)</strong>, воден главно от експозицията в технологичния сектор (AAPL & QCOM).
+                <span className="font-extrabold block text-indigo-300 mb-1">{tr("🤖 Gemini AI Портфейлен Анализ:", "🤖 Gemini AI Portfolio Analysis:")}</span>
+                {isEn ? (<>Your portfolio shows strong current growth <strong>(+62.42%)</strong>, primarily driven by technology sector exposure (AAPL & QCOM).</>) : (<>Портфейлът ви показва изключително силен текущ растеж <strong>(+62.42%)</strong>, воден главно от експозицията в технологичния сектор (AAPL & QCOM).</>)}
               </div>
 
               <div className="space-y-2">
-                <h4 className="font-extrabold text-ink uppercase text-[10px]">📊 Ключови констатации:</h4>
+                <h4 className="font-extrabold text-ink uppercase text-[10px]">{tr("📊 Ключови констатации:", "📊 Key Findings:")}</h4>
                 <ul className="space-y-1.5 list-disc list-inside text-ink-faint">
-                  <li><strong className="text-ink">Концентрация на риска:</strong> 65.1% от капитала е в AAPL. Препоръчва се ребалансиране към отбранителни или дивидентни сектори.</li>
-                  <li><strong className="text-ink">Пасивен приход:</strong> Прогнозиран годишен дивидентен поток от ${totalDivEarned.toFixed(2)} осигурява здрава доходна възвръщаемост.</li>
-                  <li><strong className="text-ink">Марж на безопасност (Moat):</strong> Акциите се търгуват близо до тяхната fair price оценка с +6.7% марж.</li>
+                  <li><strong className="text-ink">{tr("Концентрация на риска:", "Risk Concentration:")}</strong> {tr("65.1% от капитала е в AAPL. Препоръчва се ребалансиране към отбранителни или дивидентни сектори.", "65.1% of capital is in AAPL. Consider rebalancing into defensive or dividend sectors.")}</li>
+                  <li><strong className="text-ink">{tr("Пасивен приход:", "Passive Income:")}</strong> {tr(`Прогнозиран годишен дивидентен поток от $${totalDivEarned.toFixed(2)} осигурява здрава доходна възвръщаемост.`, `Projected annual dividend flow of $${totalDivEarned.toFixed(2)} provides steady income yield.`)}</li>
+                  <li><strong className="text-ink">{tr("Марж на безопасност (Moat):", "Margin of Safety (Moat):")}</strong> {tr("Акциите се търгуват близо до тяхната fair price оценка с +6.7% марж.", "Holdings trade near their fair value estimate with a +6.7% margin of safety.")}</li>
                 </ul>
               </div>
             </div>
@@ -3283,7 +3281,7 @@ export default function PortfolioTracker({
                 onClick={() => setIsAiAuditOpen(false)}
                 className="py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase"
               >
-                Затвори Одита
+                {tr("Затвори Одита", "Close Audit")}
               </button>
             </div>
           </div>
@@ -3308,7 +3306,7 @@ export default function PortfolioTracker({
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-indigo-400" />
                   <h3 className="text-sm font-extrabold uppercase text-ink">
-                    Графика — {tvModalTicker}
+                    {tr("Графика", "Chart")} — {tvModalTicker}
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
@@ -3322,7 +3320,7 @@ export default function PortfolioTracker({
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
-                      Интерактивна
+                      {tr("Интерактивна", "Interactive")}
                     </button>
                     <button
                       type="button"
@@ -3374,7 +3372,7 @@ export default function PortfolioTracker({
             <div className="flex items-center justify-between border-b border-border/40 pb-3">
               <h3 className="text-sm font-extrabold uppercase text-ink flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-indigo-400" />
-                Редактиране на Транзакция
+                {tr("Редактиране на Транзакция", "Edit Transaction")}
               </h3>
               <button 
                 onClick={() => { setIsEditTxModalOpen(false); setEditingTx(null); }}
@@ -3386,7 +3384,7 @@ export default function PortfolioTracker({
 
             <form onSubmit={handleSaveEditTx} className="space-y-4 text-xs font-sans">
               <div>
-                <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Тикер / Символ</label>
+                <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Тикер / Символ", "Ticker / Symbol")}</label>
                 <input
                   type="text"
                   value={editingTx.ticker}
@@ -3398,18 +3396,18 @@ export default function PortfolioTracker({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Тип Сделка</label>
+                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Тип Сделка", "Trade Type")}</label>
                   <select
                     value={editingTx.type}
                     onChange={e => setEditingTx({ ...editingTx, type: e.target.value as 'Покупка' | 'Продажба' })}
                     className="w-full bg-card border border-border rounded-xl px-3 py-2 text-ink font-bold text-xs outline-none focus:border-indigo-500 cursor-pointer"
                   >
-                    <option value="Покупка">⊕ Покупка</option>
-                    <option value="Продажба">⊖ Продажба</option>
+                    <option value="Покупка">{tr("⊕ Покупка", "⊕ Buy")}</option>
+                    <option value="Продажба">{tr("⊖ Продажба", "⊖ Sell")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Валута</label>
+                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Валута", "Currency")}</label>
                   <select
                     value={editingTx.currency || 'USD'}
                     onChange={e => setEditingTx({ ...editingTx, currency: e.target.value as 'USD' | 'EUR' | 'GBP' })}
@@ -3424,7 +3422,7 @@ export default function PortfolioTracker({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Дата</label>
+                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Дата", "Date")}</label>
                   <input
                     type="date"
                     value={editingTx.date}
@@ -3435,7 +3433,7 @@ export default function PortfolioTracker({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Брой Акции</label>
+                  <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Брой Акции", "Shares")}</label>
                   <input
                     type="number"
                     step="any"
@@ -3450,7 +3448,7 @@ export default function PortfolioTracker({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">
-                    {editingTx.type === 'Продажба' ? 'Покупна цена (База)' : 'Цена за акция'}
+                    {editingTx.type === 'Продажба' ? tr('Покупна цена (База)', 'Buy Price (Cost Basis)') : tr('Цена за акция', 'Price per Share')}
                   </label>
                   <input
                     type="number"
@@ -3474,7 +3472,7 @@ export default function PortfolioTracker({
                 </div>
                 {editingTx.type === 'Продажба' ? (
                   <div>
-                    <label className="block text-[11px] font-bold text-rose-400 uppercase mb-1">Цена на продажба</label>
+                    <label className="block text-[11px] font-bold text-rose-400 uppercase mb-1">{tr("Цена на продажба", "Sell Price")}</label>
                     <input
                       type="number"
                       step="any"
@@ -3498,7 +3496,7 @@ export default function PortfolioTracker({
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Реализирана P/L ($)</label>
+                    <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Реализирана P/L ($)", "Realized P/L ($)")}</label>
                     <input
                       type="number"
                       step="any"
@@ -3514,7 +3512,7 @@ export default function PortfolioTracker({
               {editingTx.type === 'Продажба' && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Реализирана P/L</label>
+                    <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Реализирана P/L", "Realized P/L")}</label>
                     <input
                       type="number"
                       step="any"
@@ -3525,7 +3523,7 @@ export default function PortfolioTracker({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">Възвръщаемост (%)</label>
+                    <label className="block text-[11px] font-bold text-ink-muted uppercase mb-1">{tr("Възвръщаемост (%)", "Return (%)")}</label>
                     <input
                       type="number"
                       step="any"
@@ -3544,14 +3542,14 @@ export default function PortfolioTracker({
                   onClick={() => { setIsEditTxModalOpen(false); setEditingTx(null); }}
                   className="px-4 py-2 rounded-xl border border-border text-ink-muted font-bold text-xs hover:bg-card transition-all cursor-pointer"
                 >
-                  Отказ
+                  {tr("Отказ", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-md transition-all cursor-pointer flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
-                  Запази Промените
+                  {tr("Запази Промените", "Save Changes")}
                 </button>
               </div>
             </form>

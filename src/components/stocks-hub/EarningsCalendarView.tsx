@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Calendar, Search, Download } from 'lucide-react';
 import { HUB_MARKETS, fmtCompactMoney, fmtPrice, fmtPct, exportCsv } from './types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface EarningsItem {
   symbol: string;
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export default function EarningsCalendarView({ onSelectSymbol }: Props) {
+  const { locale, tx } = useLanguage();
   const [market, setMarket] = useState('america');
   const [viewMode, setViewMode] = useState<'daily' | 'weekly'>('daily');
   const [minMcap, setMinMcap] = useState(500e6);
@@ -69,7 +71,7 @@ export default function EarningsCalendarView({ onSelectSymbol }: Props) {
 
   const fmtDayLabel = (iso: string) => {
     const d = new Date(`${iso}T12:00:00Z`);
-    return d.toLocaleDateString('bg-BG', { weekday: 'short', day: '2-digit', month: 'short' });
+    return d.toLocaleDateString(locale, { weekday: 'short', day: '2-digit', month: 'short' });
   };
 
   return (
@@ -78,10 +80,13 @@ export default function EarningsCalendarView({ onSelectSymbol }: Props) {
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
             <Calendar className="w-5 h-5 text-indigo-400" />
-            <span>Календар на отчетите (Earnings Calendar)</span>
+            <span>{tx('Календар на отчетите (Earnings Calendar)', 'Earnings Calendar')}</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Предстоящи финансови отчети за следващите 3 седмици с прогнози за EPS и приходи.
+            {tx(
+              'Предстоящи финансови отчети за следващите 3 седмици с прогнози за EPS и Revenue.',
+              'Upcoming earnings reports for the next 3 weeks with EPS and Revenue forecasts.'
+            )}
           </p>
         </div>
 
@@ -132,7 +137,7 @@ export default function EarningsCalendarView({ onSelectSymbol }: Props) {
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Потърси компания или тикер..."
+            placeholder={tx('Потърси компания или тикер...', 'Search company or ticker...')}
             className="pl-8 pr-3 py-1.5 rounded-lg border border-border bg-card text-xs text-ink outline-none focus:border-indigo-500 w-64"
           />
         </div>
@@ -155,7 +160,7 @@ export default function EarningsCalendarView({ onSelectSymbol }: Props) {
         <div className="h-64 rounded-xl border border-border bg-card/50 animate-pulse" />
       ) : dateBuckets.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-ink-muted">
-          Няма намерени предстоящи отчети за избраните филтри.
+          {tx('Няма намерени предстоящи отчети за избраните филтри.', 'No upcoming earnings reports found for the selected filters.')}
         </div>
       ) : viewMode === 'daily' ? (
         <div className="space-y-3">
@@ -170,8 +175,8 @@ export default function EarningsCalendarView({ onSelectSymbol }: Props) {
                   : 'border-border bg-card hover:bg-card-hover text-ink'
               }`}
             >
-              <div className="text-[11px] font-black">Всички дати</div>
-              <div className={`text-[10px] ${selectedDate === '' ? 'text-indigo-100' : 'text-ink-faint'}`}>{filteredAll.length} отчета</div>
+              <div className="text-[11px] font-black">{tx('Всички дати', 'All Dates')}</div>
+              <div className={`text-[10px] ${selectedDate === '' ? 'text-indigo-100' : 'text-ink-faint'}`}>{filteredAll.length} {tx('отчета', 'reports')}</div>
             </button>
             {dateBuckets.map(([d, arr]) => (
               <button
@@ -185,7 +190,7 @@ export default function EarningsCalendarView({ onSelectSymbol }: Props) {
                 }`}
               >
                 <div className="text-[11px] font-black capitalize">{fmtDayLabel(d)}</div>
-                <div className={`text-[10px] ${selectedDate === d ? 'text-indigo-100' : 'text-ink-faint'}`}>{arr.length} отчета</div>
+                <div className={`text-[10px] ${selectedDate === d ? 'text-indigo-100' : 'text-ink-faint'}`}>{arr.length} {tx('отчета', 'reports')}</div>
               </button>
             ))}
           </div>
@@ -196,7 +201,7 @@ export default function EarningsCalendarView({ onSelectSymbol }: Props) {
               <table className="w-full text-xs border-collapse">
                 <thead className="bg-bg/70 border-b border-border text-[11px] uppercase text-ink-muted">
                   <tr>
-                    <th className="px-3 py-2.5 text-left">Дата</th>
+                    <th className="px-3 py-2.5 text-left">{tx('Дата', 'Date')}</th>
                     <th className="px-3 py-2.5 text-left">Symbol</th>
                     <th className="px-3 py-2.5 text-left">Company</th>
                     <th className="px-3 py-2.5 text-right">Market Cap</th>

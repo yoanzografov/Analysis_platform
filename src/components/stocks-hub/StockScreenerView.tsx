@@ -22,6 +22,7 @@ import {
   analystBadge,
   exportCsv,
 } from './types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 type ScreenerTab = 'general' | 'performance' | 'analysts' | 'dividends' | 'financials' | 'valuation';
 
@@ -31,17 +32,6 @@ interface ActiveFilter {
   op: 'gt' | 'lt' | 'between';
   value: number | [number, number];
 }
-
-const POPULAR_SCREENS = [
-  { id: '', label: 'Всички акции (Без пресет)' },
-  { id: 'mega_cap', label: '🏆 Mega-Cap Лидери ($200B+)' },
-  { id: 'undervalued', label: '💎 Подценени Value (P/E 3–15, Margin > 5%)' },
-  { id: 'high_quality', label: '⭐ Високо качество (ROE > 20%, Margin > 15%)' },
-  { id: 'dividend_champions', label: '💰 Дивидентни шампиони (Yield 2.5–12%)' },
-  { id: 'hyper_growth', label: '🚀 Висок растеж (Приходи > +20% YoY)' },
-  { id: 'strong_buy', label: '📈 Strong Buy Анализатори (Upside > 10%)' },
-  { id: 'near_52w_high', label: '🔥 Моментум Лидери (1Y > +25%)' },
-];
 
 const FILTER_CATALOG: Array<{ field: string; label: string; unit: string; defaultOp: 'gt' | 'lt'; defaultVal: number; scale?: number }> = [
   { field: 'marketCap', label: 'Market Cap ($B)', unit: 'B', defaultOp: 'gt', defaultVal: 10, scale: 1e9 },
@@ -85,7 +75,19 @@ interface StockScreenerViewProps {
 }
 
 export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewProps) {
+  const { tx } = useLanguage();
   const [market, setMarket] = useState('america');
+
+  const popularScreens = [
+    { id: '', label: tx('Всички акции (Без пресет)', 'All Stocks (No Preset)') },
+    { id: 'mega_cap', label: tx('🏆 Mega-Cap Лидери ($200B+)', '🏆 Mega-Cap Leaders ($200B+)') },
+    { id: 'undervalued', label: tx('💎 Подценени Value (P/E 3–15, Margin > 5%)', '💎 Undervalued Value (P/E 3–15, Margin > 5%)') },
+    { id: 'high_quality', label: tx('⭐ Високо качество (ROE > 20%, Margin > 15%)', '⭐ High Quality (ROE > 20%, Margin > 15%)') },
+    { id: 'dividend_champions', label: tx('💰 Дивидентни шампиони (Yield 2.5–12%)', '💰 Dividend Champions (Yield 2.5–12%)') },
+    { id: 'hyper_growth', label: tx('🚀 Висок растеж (Revenue > +20% YoY)', '🚀 High Growth (Revenue > +20% YoY)') },
+    { id: 'strong_buy', label: tx('📈 Strong Buy Анализатори (Upside > 10%)', '📈 Strong Buy Analysts (Upside > 10%)') },
+    { id: 'near_52w_high', label: tx('🔥 Моментум Лидери (1Y > +25%)', '🔥 Momentum Leaders (1Y > +25%)') },
+  ];
   const [preset, setPreset] = useState('');
   const [sector, setSector] = useState('');
   const [filters, setFilters] = useState<ActiveFilter[]>([]);
@@ -144,7 +146,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
       setRows(json.rows || []);
       setTotalCount(json.totalCount || 0);
     } catch (e: any) {
-      setError(e?.message || 'Грешка при скрийнера');
+      setError(e?.message || tx('Грешка при скрийнера', 'Screener error'));
     } finally {
       setLoading(false);
     }
@@ -224,7 +226,10 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
             <span>Stock Screener</span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Филтрирай {totalCount.toLocaleString('en-US')} акции в реално време по оценка, рентабилност, дивиденти и растеж.
+            {tx(
+              `Филтрирай ${totalCount.toLocaleString('en-US')} акции в реално време по оценка, рентабилност, дивиденти и растеж.`,
+              `Screen ${totalCount.toLocaleString('en-US')} live stocks by valuation, profitability, dividends, and growth.`
+            )}
           </p>
         </div>
 
@@ -242,7 +247,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
             onChange={e => { setPreset(e.target.value); setPage(1); }}
             className="px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 text-xs font-bold text-indigo-300 cursor-pointer"
           >
-            {POPULAR_SCREENS.map(p => <option key={p.id} value={p.id} className="bg-bg text-ink">{p.label}</option>)}
+            {popularScreens.map(p => <option key={p.id} value={p.id} className="bg-bg text-ink">{p.label}</option>)}
           </select>
 
           <button
@@ -251,7 +256,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-card-hover text-xs font-bold text-ink cursor-pointer"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Филтри ({filters.length + (sector ? 1 : 0) + (preset ? 1 : 0)})</span>
+            <span>{tx('Филтри', 'Filters')} ({filters.length + (sector ? 1 : 0) + (preset ? 1 : 0)})</span>
           </button>
 
           {(filters.length > 0 || sector || preset || searchInput) && (
@@ -261,7 +266,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs font-bold cursor-pointer hover:bg-rose-500/20"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Изчисти</span>
+              <span>{tx('Изчисти', 'Reset')}</span>
             </button>
           )}
         </div>
@@ -272,13 +277,13 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
         <div className="rounded-xl border border-border bg-card/80 p-3.5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-ink-muted font-bold">Сектор:</span>
+              <span className="text-ink-muted font-bold">{tx('Сектор:', 'Sector:')}</span>
               <select
                 value={sector}
                 onChange={e => { setSector(e.target.value); setPage(1); }}
                 className="px-2.5 py-1.5 rounded-lg border border-border bg-bg text-xs font-semibold text-ink cursor-pointer"
               >
-                <option value="">Всички сектори</option>
+                <option value="">{tx('Всички сектори', 'All Sectors')}</option>
                 {SECTORS.filter(Boolean).map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
@@ -301,7 +306,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Добави филтър</span>
+                <span>{tx('Добави филтър', 'Add Filter')}</span>
               </button>
             </div>
           </div>
@@ -343,7 +348,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
           ) : (
             <div className="flex items-center gap-1.5 text-[11px] text-ink-faint">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Избери готова стратегия отгоре или добави собствени числови филтри (P/E, Market Cap, ROE, Div Yield и др.).</span>
+              <span>{tx('Избери готова стратегия отгоре или добави собствени числови филтри (P/E, Market Cap, ROE, Dividend Yield и др.).', 'Choose a preset strategy above or add custom numeric filters (P/E, Market Cap, ROE, Dividend Yield, etc.).')}</span>
             </div>
           )}
         </div>
@@ -475,7 +480,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
               ) : error ? (
                 <tr><td colSpan={10} className="px-4 py-8 text-center text-amber-400">{error}</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={10} className="px-4 py-8 text-center text-ink-muted">Няма акции, отговарящи на всички филтри. Опитай да разхлабиш критериите.</td></tr>
+                <tr><td colSpan={10} className="px-4 py-8 text-center text-ink-muted">{tx('Няма акции, отговарящи на всички филтри. Опитай да разхлабиш критериите.', 'No stocks match all filters. Try relaxing your criteria.')}</td></tr>
               ) : (
                 rows.map(r => {
                   const badge = analystBadge(r.recommend);
@@ -567,13 +572,13 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
         {/* Pagination */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-border bg-bg/40 text-xs">
           <div className="flex items-center gap-2 text-ink-muted">
-            <span>Общо: <strong className="text-ink">{totalCount.toLocaleString('en-US')}</strong> · Стр. <strong className="text-ink">{page}/{totalPages}</strong></span>
+            <span>{tx('Общо:', 'Total:')} <strong className="text-ink">{totalCount.toLocaleString('en-US')}</strong> · {tx('Стр.', 'Page')} <strong className="text-ink">{page}/{totalPages}</strong></span>
             <select
               value={pageSize}
               onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
               className="px-2 py-1 rounded border border-border bg-card text-ink text-xs font-bold cursor-pointer"
             >
-              {[25, 50, 100].map(n => <option key={n} value={n} className="bg-bg">{n} реда</option>)}
+              {[25, 50, 100].map(n => <option key={n} value={n} className="bg-bg">{n} {tx('реда', 'rows')}</option>)}
             </select>
           </div>
           <div className="flex items-center gap-1.5">
@@ -583,7 +588,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
               onClick={() => setPage(p => Math.max(1, p - 1))}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-card-hover text-ink disabled:opacity-40 cursor-pointer font-bold"
             >
-              <ChevronLeft className="w-3.5 h-3.5" /> Предишна
+              <ChevronLeft className="w-3.5 h-3.5" /> {tx('Предишна', 'Previous')}
             </button>
             <button
               type="button"
@@ -591,7 +596,7 @@ export default function StockScreenerView({ onSelectSymbol }: StockScreenerViewP
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-card-hover text-ink disabled:opacity-40 cursor-pointer font-bold"
             >
-              Следваща <ChevronRight className="w-3.5 h-3.5" />
+              {tx('Следваща', 'Next')} <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

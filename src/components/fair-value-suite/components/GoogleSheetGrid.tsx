@@ -3,6 +3,7 @@ import { SheetCell, SheetData, SheetMerge } from '../engine/googleSheetsData';
 import { CellValue, idxToCol } from '../engine/formulaEngine';
 import { PriceBar } from '../engine/models';
 import { parseSmartNumber } from '../utils/format';
+import { useLanguage } from '../../../contexts/LanguageContext';
 
 function isDarkHex(hex?: string): boolean {
   if (!hex || !hex.startsWith('#') || hex.length < 7) return false;
@@ -195,6 +196,7 @@ export const GoogleSheetGrid: React.FC<GoogleSheetGridProps> = ({
   onUpdateCell,
   priceHistory,
 }) => {
+  const { tx } = useLanguage();
   const [selectedRef, setSelectedRef] = useState<string>('B5');
   const [editingRef, setEditingRef] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<string>('');
@@ -356,12 +358,12 @@ export const GoogleSheetGrid: React.FC<GoogleSheetGridProps> = ({
               commitEdit(selectedRef, editDraft);
             }
           }}
-          placeholder="Изберете клетка за редакция или преглед на формула..."
+          placeholder={tx("Изберете клетка за редакция или преглед на формула...", "Select a cell to edit or inspect formula...")}
           className="flex-1 bg-white border border-[#dadce0] rounded px-2.5 py-1 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
         />
         {selectedCell?.cm && (
           <div className="hidden md:flex items-center gap-1.5 bg-amber-50 border border-amber-300 text-amber-900 px-2.5 py-1 rounded text-[11px] max-w-xl truncate">
-            <span className="font-bold">💬 Бележка ({selectedRef}):</span>
+            <span className="font-bold">{tx("💬 Бележка", "💬 Note")} ({selectedRef}):</span>
             <span className="truncate">{selectedCell.cm}</span>
           </div>
         )}
@@ -371,7 +373,7 @@ export const GoogleSheetGrid: React.FC<GoogleSheetGridProps> = ({
       {(hoveredComment || (selectedCell?.cm && { ref: selectedRef, text: selectedCell.cm })) && (
         <div className="bg-[#fff8e1] border-b border-amber-300 px-4 py-2 text-xs text-slate-800 flex items-start gap-2">
           <span className="font-black text-amber-700 whitespace-nowrap">
-            📌 Коментар в клетка {(hoveredComment ?? { ref: selectedRef }).ref}:
+            {tx("📌 Коментар в клетка", "📌 Cell comment")} {(hoveredComment ?? { ref: selectedRef }).ref}:
           </span>
           <div className="whitespace-pre-line leading-relaxed">
             {(hoveredComment ?? { text: selectedCell?.cm ?? '' }).text}

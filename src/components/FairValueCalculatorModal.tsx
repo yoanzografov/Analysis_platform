@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Stock } from '../types';
 import { Calculator, X, Search, RotateCcw, TrendingUp, TrendingDown, Check, ExternalLink, Info, ShieldCheck, ArrowRight, Save, Layers, BarChart3, Table as TableIcon, RefreshCw } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   isOpen: boolean;
@@ -25,6 +26,7 @@ function FairValueInfoBadge({
   textEn?: string;
   align?: 'left' | 'right' | 'center';
 }) {
+  const { tx, lang } = useLanguage();
   const [open, setOpen] = useState(false);
   const badgeRef = useRef<HTMLSpanElement>(null);
 
@@ -60,7 +62,7 @@ function FairValueInfoBadge({
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        aria-label="Информация"
+        aria-label={tx('Информация', 'Information')}
         className="w-3.5 h-3.5 rounded-full border border-ink-faint/50 bg-card/80 text-ink-muted hover:text-indigo-400 hover:border-indigo-400 flex items-center justify-center text-[9px] font-serif italic font-black leading-none transition-colors cursor-pointer"
       >
         i
@@ -71,9 +73,9 @@ function FairValueInfoBadge({
           className={`absolute bottom-full mb-2 ${positionClass} z-50 w-64 sm:w-72 p-2.5 rounded-xl bg-stone-950/95 border border-indigo-500/40 shadow-2xl text-left normal-case tracking-normal pointer-events-auto animate-in fade-in zoom-in-95 duration-150`}
         >
           <p className="text-[11px] font-medium text-stone-100 leading-relaxed">
-            {textBg}
+            {lang === 'en' ? (textEn || textBg) : textBg}
           </p>
-          {textEn && (
+          {lang === 'bg' && textEn && (
             <p className="text-[10px] font-normal text-stone-400 leading-snug mt-1.5 pt-1.5 border-t border-stone-800 italic">
               {textEn}
             </p>
@@ -94,6 +96,7 @@ export default function FairValueCalculatorModal({
   onSwitchToDcfModel,
   standalone = false,
 }: Props) {
+  const { tx } = useLanguage();
   // Selected Stock from Search (null = clean benchmark model like StockAnalysis defaults)
   const [selectedStock, setSelectedStock] = useState<Stock | null>(initialStock);
   const [searchQuery, setSearchQuery] = useState(initialStock?.ticker || '');
@@ -319,7 +322,7 @@ export default function FairValueCalculatorModal({
     setIsRecalculating(true);
     setHasPendingChanges(false);
     setFlashHeroHighlight(true);
-    setRecalcFeedback(`Преизчислено: Fair Value $${calculation.fairValue.toFixed(2)}`);
+    setRecalcFeedback(`${tx('Преизчислено', 'Recalculated')}: Fair Value $${calculation.fairValue.toFixed(2)}`);
 
     setTimeout(() => {
       setIsRecalculating(false);
@@ -384,12 +387,17 @@ export default function FairValueCalculatorModal({
   const handleSaveToTable = () => {
     const ticker = selectedStock?.ticker || searchQuery.trim().toUpperCase();
     if (!ticker) {
-      alert('Моля, потърсете и изберете акция за запазване в таблицата.');
+      alert(tx('Моля, потърсете и изберете акция за запазване в таблицата.', 'Please search and select a stock to save to the table.'));
       return;
     }
     if (onUpdateFairPrice) {
       onUpdateFairPrice(ticker, parseFloat(calculation.fairValue.toFixed(2)));
-      setSavedSuccessMsg(`Справедливата цена от $${calculation.fairValue.toFixed(2)} беше записана за ${ticker}!`);
+      setSavedSuccessMsg(
+        tx(
+          `Справедливата цена от $${calculation.fairValue.toFixed(2)} беше записана за ${ticker}!`,
+          `Fair Value of $${calculation.fairValue.toFixed(2)} was saved for ${ticker}!`
+        )
+      );
       setTimeout(() => setSavedSuccessMsg(null), 3500);
     }
   };
@@ -444,7 +452,10 @@ export default function FairValueCalculatorModal({
                 </span>
               </div>
               <p className="text-xs text-ink-faint">
-                Оценка на справедливата стойност (Intrinsic Value) според бъдещите печалби и кратно P/E
+                {tx(
+                  'Оценка на справедливата стойност (Intrinsic Value) според бъдещите печалби и кратно P/E',
+                  'Intrinsic Value estimate based on projected future earnings and Exit P/E multiple'
+                )}
               </p>
             </div>
           </div>
@@ -455,7 +466,7 @@ export default function FairValueCalculatorModal({
                 type="button"
                 onClick={onSwitchToDcfModel}
                 className="px-2.5 py-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-                title="Отвори DCF Calculator (Discounted Cash Flow)"
+                title={tx('Отвори DCF Calculator (Discounted Cash Flow)', 'Open DCF Calculator (Discounted Cash Flow)')}
               >
                 <Calculator className="w-3.5 h-3.5" />
                 <span>DCF Model (Cash Flow)</span>
@@ -467,16 +478,16 @@ export default function FairValueCalculatorModal({
                 window.open(`${window.location.origin}${window.location.pathname}#fair-value`, '_blank');
               }}
               className="px-2.5 py-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-              title="Отвори в самостоятелен прозорец"
+              title={tx('Отвори в самостоятелен прозорец', 'Open in standalone window')}
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Нов прозорец</span>
+              <span>{tx('Нов прозорец', 'New Window')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-full text-ink-faint hover:text-ink hover:bg-card-hover transition-all cursor-pointer"
-              title="Затвори"
+              title={tx('Затвори', 'Close')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -495,7 +506,10 @@ export default function FairValueCalculatorModal({
                 setIsSearchOpen(true);
               }}
               onFocus={() => setIsSearchOpen(true)}
-              placeholder="Search for a stock to pre-fill its numbers (optional) - напр. AAPL, MSFT, NVDA..."
+              placeholder={tx(
+                'Потърсете акция за автоматично попълване (по избор) — напр. AAPL, MSFT, NVDA...',
+                'Search for a stock to pre-fill its numbers (optional) — e.g. AAPL, MSFT, NVDA...'
+              )}
               className="w-full bg-bg border border-border/70 rounded-2xl pl-10 pr-24 py-2.5 text-xs sm:text-sm text-ink placeholder-ink-faint/60 focus:outline-none focus:border-indigo-500 shadow-inner"
             />
             {selectedStock ? (
@@ -507,7 +521,7 @@ export default function FairValueCalculatorModal({
                   type="button"
                   onClick={handleClearStock}
                   className="p-1 text-ink-faint hover:text-ink rounded-full hover:bg-card-hover transition-colors"
-                  title="Изчисти и върни фабричните параметри ($100 / $5)"
+                  title={tx('Изчисти и върни фабричните параметри ($100 / $5)', 'Clear and reset to default benchmark ($100 / $5)')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -561,10 +575,10 @@ export default function FairValueCalculatorModal({
                 type="button"
                 onClick={handleResetDefaults}
                 className="text-[11px] text-ink-faint hover:text-indigo-400 flex items-center gap-1 transition-colors cursor-pointer"
-                title="Върни фабрични стойности"
+                title={tx('Върни фабрични стойности', 'Reset to default values')}
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Reset</span>
+                <span>{tx('Нулирай', 'Reset')}</span>
               </button>
             </div>
 
@@ -764,7 +778,7 @@ export default function FairValueCalculatorModal({
                     textEn="How many years earnings are projected before applying the exit P/E ratio."
                   />
                 </span>
-                <span className="text-indigo-400 font-mono">{years} г.</span>
+                <span className="text-indigo-400 font-mono">{years} {tx('г.', 'yrs')}</span>
               </label>
               <div className="flex items-center gap-1">
                 <div className="relative flex-1">
@@ -953,13 +967,16 @@ export default function FairValueCalculatorModal({
                     ? 'bg-amber-500 hover:bg-amber-400 text-stone-950 shadow-amber-500/30 ring-2 ring-amber-400/80 animate-pulse'
                     : 'bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 border border-indigo-500/40 hover:border-indigo-500'
                 }`}
-                title="Преизчисли всички резултати и графиката с новите входни данни"
+                title={tx(
+                  'Преизчисли всички резултати и графиката с новите входни данни',
+                  'Recalculate all results and charts with the updated inputs'
+                )}
               >
                 <RefreshCw className={`w-4 h-4 ${isRecalculating ? 'animate-spin' : ''}`} />
-                <span>Преизчисли</span>
+                <span>{tx('Преизчисли', 'Recalculate')}</span>
                 {hasPendingChanges && (
                   <span className="px-1.5 py-0.5 text-[9px] bg-stone-950 text-amber-300 rounded font-black tracking-normal">
-                    Нови данни
+                    {tx('Нови данни', 'Updated')}
                   </span>
                 )}
               </button>
@@ -977,10 +994,15 @@ export default function FairValueCalculatorModal({
                     type="button"
                     onClick={handleSaveToTable}
                     className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                    title={`Запази справедлива цена от $${calculation.fairValue.toFixed(2)} за ${selectedStock.ticker} в Интерактивната Таблица`}
+                    title={tx(
+                      `Запази справедлива цена от $${calculation.fairValue.toFixed(2)} за ${selectedStock.ticker} в Интерактивната Таблица`,
+                      `Save Fair Value of $${calculation.fairValue.toFixed(2)} for ${selectedStock.ticker} to the Interactive Table`
+                    )}
                   >
                     <Save className="w-4 h-4" />
-                    <span>Запази за {selectedStock.ticker} (${calculation.fairValue.toFixed(2)})</span>
+                    <span>
+                      {tx(`Запази за ${selectedStock.ticker}`, `Save for ${selectedStock.ticker}`)} (${calculation.fairValue.toFixed(2)})
+                    </span>
                   </button>
                   {savedSuccessMsg && (
                     <p className="text-[11px] text-emerald-400 font-bold text-center mt-1.5 animate-in fade-in">
@@ -993,7 +1015,10 @@ export default function FairValueCalculatorModal({
               {/* Ако няма избрана компания от търсенето */}
               {!selectedStock && (
                 <p className="text-[10px] text-ink-faint text-center leading-tight pt-1">
-                  💡 Изберете компания от търсачката по-горе, за да активирате бутона за запазване в таблицата.
+                  💡 {tx(
+                    'Изберете компания от търсачката по-горе, за да активирате бутона за запазване в таблицата.',
+                    'Select a company from the search bar above to enable saving to the table.'
+                  )}
                 </p>
               )}
             </div>
@@ -1213,7 +1238,7 @@ export default function FairValueCalculatorModal({
                   }`}
                 >
                   <BarChart3 className="w-3.5 h-3.5" />
-                  <span>Графика & Сензитивност</span>
+                  <span>{tx('Графика & Сензитивност', 'Chart & Sensitivity')}</span>
                 </button>
                 <button
                   type="button"
@@ -1225,7 +1250,7 @@ export default function FairValueCalculatorModal({
                   }`}
                 >
                   <TableIcon className="w-3.5 h-3.5" />
-                  <span>Траектория по години</span>
+                  <span>{tx('Траектория по години', 'Yearly Trajectory')}</span>
                 </button>
               </div>
             </div>
@@ -1245,7 +1270,7 @@ export default function FairValueCalculatorModal({
                         type="button"
                         onClick={() => setShowChartInfo(!showChartInfo)}
                         className="text-ink-faint hover:text-ink p-1 rounded-full hover:bg-card-hover transition-colors cursor-pointer"
-                        title="Информация за модела на графиката"
+                        title={tx('Информация за модела на графиката', 'Chart model information')}
                       >
                         <Info className="w-4 h-4" />
                       </button>
@@ -1253,7 +1278,7 @@ export default function FairValueCalculatorModal({
                       {showChartInfo && (
                         <div className="absolute left-0 top-full mt-2 w-80 sm:w-96 p-4 bg-card border border-border rounded-2xl shadow-2xl text-xs text-ink-muted z-50 animate-in fade-in space-y-2 border-indigo-500/30">
                           <div className="font-bold text-ink text-[13px] border-b border-border/40 pb-1.5 flex items-center justify-between">
-                            <span>Как работи графиката (StockAnalysis):</span>
+                            <span>{tx('Как работи графиката (StockAnalysis):', 'How the chart works (StockAnalysis):')}</span>
                             <button
                               type="button"
                               onClick={() => setShowChartInfo(false)}
@@ -1263,13 +1288,24 @@ export default function FairValueCalculatorModal({
                             </button>
                           </div>
                           <p className="leading-relaxed">
-                            <strong className="text-emerald-400">■ Стълбове (EPS):</strong> Показват печалбата на акция за всяка година. Растежът тръгва от началния EPS темп и се забавя на равни годишни стъпки до терминалния темп в последната година.
+                            <strong className="text-emerald-400">{tx('■ Стълбове (EPS):', '■ Bars (EPS):')}</strong>{' '}
+                            {tx(
+                              'Показват печалбата на акция за всяка година. Растежът тръгва от началния EPS темп и се забавя на равни годишни стъпки до терминалния темп в последната година.',
+                              'Show earnings per share for each year. Growth starts at the initial EPS growth rate and decays in equal annual steps to the terminal rate in the final year.'
+                            )}
                           </p>
                           <p className="leading-relaxed">
-                            <strong className="text-sky-400">● Линия (Stock Price):</strong> Показва прогнозната цена на акцията: всяка година EPS се умножава по P/E, което се движи на равни стъпки от днешното P/E до избраното Exit P/E.
+                            <strong className="text-sky-400">{tx('● Линия (Stock Price):', '● Line (Stock Price):')}</strong>{' '}
+                            {tx(
+                              'Показва прогнозната цена на акцията: всяка година EPS се умножава по P/E, което се движи на равни стъпки от днешното P/E до избраното Exit P/E.',
+                              'Shows the projected stock price: each year EPS is multiplied by a P/E that steps linearly from today’s P/E to the chosen Exit P/E.'
+                            )}
                           </p>
                           <p className="leading-relaxed text-ink-faint text-[11px] pt-1 border-t border-border/30">
-                            Линията тръгва от днешната цена (${calculation.safePrice.toFixed(2)}) и завършва с цената в година {years} (${calculation.finalStockPrice.toFixed(2)}), която дисконтирана с вашата изискуема доходност дава справедливата стойност (${calculation.fairValue.toFixed(2)}).
+                            {tx(
+                              `Линията тръгва от днешната цена ($${calculation.safePrice.toFixed(2)}) и завършва с цената в година ${years} ($${calculation.finalStockPrice.toFixed(2)}), която дисконтирана с вашата изискуема доходност дава справедливата стойност ($${calculation.fairValue.toFixed(2)}).`,
+                              `The line starts at today's price ($${calculation.safePrice.toFixed(2)}) and ends at the Year ${years} price ($${calculation.finalStockPrice.toFixed(2)}), which discounted at your required return gives the Fair Value ($${calculation.fairValue.toFixed(2)}).`
+                            )}
                           </p>
                         </div>
                       )}
@@ -1558,7 +1594,7 @@ export default function FairValueCalculatorModal({
                             <span className="text-ink font-bold">{item.peRatio.toFixed(1)}x</span>
                           </div>
                           <div className="flex items-center justify-between text-ink-faint font-mono text-[11px] pt-1 border-t border-border/30">
-                            <span>Дисконтирано днес:</span>
+                            <span>{tx('Дисконтирано днес:', 'Discounted Today:')}</span>
                             <span className="text-ink font-mono font-bold">${item.discountedPrice.toFixed(2)}</span>
                           </div>
                         </div>
@@ -1574,7 +1610,10 @@ export default function FairValueCalculatorModal({
                       Fair value by EPS growth and exit P/E
                     </h3>
                     <p className="text-xs text-ink-muted mt-0.5">
-                      Зелените клетки са над текущата цена (${calculation.safePrice.toFixed(2)}), червените са под нея. Очертаната клетка отразява текущите ви параметри. Кликнете върху клетка за бърза промяна.
+                      {tx(
+                        `Зелените клетки са над текущата цена ($${calculation.safePrice.toFixed(2)}), червените са под нея. Очертаната клетка отразява текущите ви параметри. Кликнете върху клетка за бърза промяна.`,
+                        `Green cells are above the current price ($${calculation.safePrice.toFixed(2)}), red cells are below. The outlined cell reflects your current parameters. Click any cell to apply quickly.`
+                      )}
                     </p>
                   </div>
 
@@ -1616,7 +1655,10 @@ export default function FairValueCalculatorModal({
                                       ? 'bg-emerald-100 text-emerald-950 dark:bg-emerald-900/60 dark:text-emerald-100 hover:bg-emerald-200 dark:hover:bg-emerald-800'
                                       : 'bg-rose-100 text-rose-950 dark:bg-rose-900/50 dark:text-rose-100 hover:bg-rose-200 dark:hover:bg-rose-800'
                                   }`}
-                                  title={`Кликни за задаване: Growth ${row.growth.toFixed(1)}%, Exit P/E ${col.pe.toFixed(1)}x -> Fair Value $${col.fairValue.toFixed(2)}`}
+                                  title={tx(
+                                    `Кликни за задаване: Growth ${row.growth.toFixed(1)}%, Exit P/E ${col.pe.toFixed(1)}x -> Fair Value $${col.fairValue.toFixed(2)}`,
+                                    `Click to apply: Growth ${row.growth.toFixed(1)}%, Exit P/E ${col.pe.toFixed(1)}x -> Fair Value $${col.fairValue.toFixed(2)}`
+                                  )}
                                 >
                                   ${col.fairValue.toFixed(2)}
                                 </td>
@@ -1635,7 +1677,10 @@ export default function FairValueCalculatorModal({
                     How the Earnings Multiple method works
                   </h4>
                   <p className="text-xs sm:text-sm leading-relaxed text-ink-muted">
-                    Earnings per share (EPS) нарастват за избрания брой години, като растежът постепенно се забавя всяка година от началния до крайния темп, след което се умножава по изходното P/E, за да се изчисли бъдещата цена на акцията. Тази бъдеща цена се дисконтира обратно до днес с вашата изискуема годишна доходност (Hurdle Rate), което показва максималната цена, която можете да платите днес, за да постигнете тази възвръщаемост.
+                    {tx(
+                      'Earnings per share (EPS) нарастват за избрания брой години, като растежът постепенно се забавя всяка година от началния до крайния темп, след което се умножава по изходното P/E, за да се изчисли бъдещата цена на акцията. Тази бъдеща цена се дисконтира обратно до днес с вашата изискуема годишна доходност (Hurdle Rate), което показва максималната цена, която можете да платите днес, за да постигнете тази възвръщаемост.',
+                      'Earnings per share (EPS) grows over the selected number of years—smoothly tapering from your starting growth rate to the terminal growth rate—and is then multiplied by the Exit P/E Ratio to project the future share price. That future price is discounted back to today at your Required Annual Return (Hurdle Rate), showing the maximum Fair Value you can pay today to achieve your target return.'
+                    )}
                   </p>
                   <div className="mt-2 rounded-xl bg-bg border border-border/70 p-2.5 font-mono text-xs text-ink">
                     Fair Value = EPS in Year n × Exit P/E ÷ (1 + r)ⁿ
@@ -1650,24 +1695,26 @@ export default function FairValueCalculatorModal({
               <div className="space-y-4">
                 <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
                   <h3 className="text-sm font-bold text-ink uppercase tracking-wider">
-                    Траектория по години (1 до {years} г.)
+                    {tx(`Траектория по години (1 до ${years} г.)`, `Yearly Growth Trajectory (Year 1 to ${years})`)}
                   </h3>
                   <div className="overflow-x-auto rounded-xl border border-border">
                     <table className="w-full text-xs text-left">
                       <thead className="bg-bg text-ink-faint uppercase font-bold text-[10px] border-b border-border">
                         <tr>
-                          <th className="py-2.5 px-3">Година</th>
-                          <th className="py-2.5 px-3">Темп на растеж</th>
-                          <th className="py-2.5 px-3">Прогнозен EPS</th>
-                          <th className="py-2.5 px-3">P/E Съотношение</th>
-                          <th className="py-2.5 px-3">Бъдеща цена</th>
-                          <th className="py-2.5 px-3 text-right">Дисконтирана стойност ({requiredReturn.toFixed(1)}%)</th>
+                          <th className="py-2.5 px-3">{tx('Година', 'Year')}</th>
+                          <th className="py-2.5 px-3">{tx('Темп на растеж', 'Growth Rate')}</th>
+                          <th className="py-2.5 px-3">{tx('Прогнозен EPS', 'Projected EPS')}</th>
+                          <th className="py-2.5 px-3">{tx('P/E Съотношение', 'P/E Ratio')}</th>
+                          <th className="py-2.5 px-3">{tx('Бъдеща цена', 'Future Price')}</th>
+                          <th className="py-2.5 px-3 text-right">
+                            {tx('Дисконтирана стойност', 'Discounted Value')} ({requiredReturn.toFixed(1)}%)
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/40 font-mono">
                         {calculation.yearData.filter(d => d.year > 0).map(row => (
                           <tr key={row.year} className="hover:bg-bg/50">
-                            <td className="py-2 px-3 font-sans font-bold text-ink">Година {row.year}</td>
+                            <td className="py-2 px-3 font-sans font-bold text-ink">{tx('Година', 'Year')} {row.year}</td>
                             <td className="py-2 px-3 text-emerald-400">+{row.growthRate.toFixed(1)}%</td>
                             <td className="py-2 px-3 text-indigo-400 font-bold">${row.eps.toFixed(2)}</td>
                             <td className="py-2 px-3 text-ink font-semibold">{row.peRatio.toFixed(1)}x</td>

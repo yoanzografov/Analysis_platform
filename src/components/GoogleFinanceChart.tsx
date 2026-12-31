@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface GoogleFinanceChartProps {
   ticker: string;
@@ -42,6 +43,7 @@ export default function GoogleFinanceChart({
   height = 250,
   className = '',
 }: GoogleFinanceChartProps) {
+  const { tx, locale } = useLanguage();
   const [timeframe, setTimeframe] = useState<TimeframeId>(initialTimeframe);
   const [chartPoints, setChartPoints] = useState<ChartPoint[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -139,17 +141,17 @@ export default function GoogleFinanceChart({
 
             const dateLabel =
               timeframe === '1D'
-                ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                ? d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
                 : timeframe === '5D'
-                ? d.toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit' })
+                ? d.toLocaleDateString(locale, { month: 'short', day: 'numeric', hour: '2-digit' })
                 : timeframe === '1Y' || timeframe === '3Y' || timeframe === '5Y' || timeframe === '10Y' || timeframe === 'Max'
-                ? d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
-                : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                ? d.toLocaleDateString(locale, { month: 'short', year: '2-digit' })
+                : d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 
             const fullDate =
               timeframe === '1D' || timeframe === '5D'
-                ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-                : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                ? d.toLocaleString(locale, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+                : d.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
 
             pts.push({ date: dateLabel, price: pr, fullDate });
           }
@@ -168,7 +170,7 @@ export default function GoogleFinanceChart({
     return () => {
       active = false;
     };
-  }, [cleanTicker, timeframe, currentPrice]);
+  }, [cleanTicker, timeframe, currentPrice, locale]);
 
   // Overall Period Performance
   const overallReturn = useMemo(() => {
@@ -406,7 +408,7 @@ export default function GoogleFinanceChart({
                   setDragEndIndex(null);
                 }}
                 className="text-[10px] text-ink-muted hover:text-ink cursor-pointer ml-0.5"
-                title="Изчисти"
+                title={tx('Изчисти', 'Clear')}
               >
                 ✕
               </button>
@@ -421,7 +423,7 @@ export default function GoogleFinanceChart({
             type="button"
             onClick={handleDownloadCsv}
             className="p-1 rounded text-ink-faint hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-            title="Свали историческите данни като CSV"
+            title={tx('Свали историческите данни като CSV', 'Download historical data as CSV')}
           >
             <Download className="w-3.5 h-3.5" />
           </button>
@@ -433,7 +435,7 @@ export default function GoogleFinanceChart({
         {isLoading && (
           <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 text-xs font-semibold text-ink-faint bg-card/60 backdrop-blur-2xs rounded-lg">
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-400" />
-            <span>Зареждане на графика...</span>
+            <span>{tx('Зареждане на графика...', 'Loading chart...')}</span>
           </div>
         )}
 

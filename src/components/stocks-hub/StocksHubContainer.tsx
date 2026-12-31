@@ -33,7 +33,7 @@ export const STOCKS_HUB_NAV_ITEMS: Array<{
   badge?: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'explorer', label: 'Анализ на акция', icon: BarChart2 },
+  { id: 'explorer', label: 'Stock Analysis', icon: BarChart2 },
   { id: 'screener', label: 'Stock Screener', icon: SlidersHorizontal },
   { id: 'all', label: 'All Stocks', icon: Table2 },
   { id: 'exchanges', label: 'Stock Exchanges', icon: Building2 },

@@ -1,11 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { Upload, FileSpreadsheet, Check, AlertCircle, HelpCircle, Link2, RefreshCw } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
  onDataLoaded: (csvText: string) => void;
 }
 
 export default function CsvUploader({ onDataLoaded }: Props) {
+ const { tx } = useLanguage();
  const fileInputRef = useRef<HTMLInputElement>(null);
  const [dragActive, setDragActive] = useState(false);
  const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -30,7 +32,7 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  const processFile = (file: File) => {
  if (!file.name.endsWith('.csv')) {
  setStatus('error');
- setErrorMessage('Моля, качете валиден .csv файл, експортиран от вашата Google таблица.');
+ setErrorMessage(tx('Моля, качете валиден .csv файл, експортиран от вашата Google таблица.', 'Please upload a valid .csv file exported from your spreadsheet.'));
  return;
  }
 
@@ -46,7 +48,7 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  };
  reader.onerror = () => {
  setStatus('error');
- setErrorMessage('Възникна грешка при четенето на файла.');
+ setErrorMessage(tx('Възникна грешка при четенето на файла.', 'An error occurred while reading the file.'));
  };
  reader.readAsText(file);
  };
@@ -95,23 +97,26 @@ export default function CsvUploader({ onDataLoaded }: Props) {
 
  const response = await fetch(fetchUrl);
  if (!response.ok) {
- throw new Error('Неуспешно изтегляне. Код на грешка: ' + response.status);
+ throw new Error(tx('Неуспешно изтегляне. Код на грешка: ', 'Download failed. Error code: ') + response.status);
  }
 
  const text = await response.text();
  if (!text || (!text.toLowerCase().includes('ticker') && !text.toLowerCase().includes('stock') && !text.toLowerCase().includes('watch'))) {
- throw new Error('Изтегленият документ не съдържа валидна таблична структура (Watch, Ticker).');
+ throw new Error(tx('Изтегленият документ не съдържа валидна таблична структура (Watch, Ticker).', 'Downloaded document does not contain a valid table structure (Watch, Ticker).'));
  }
 
  onDataLoaded(text);
  setStatus('success');
- setFileName('Синхронизиран Гугъл линк');
+ setFileName(tx('Синхронизиран Google линк', 'Synced Google Sheet link'));
  setErrorMessage('');
  } catch (err: any) {
  console.error(err);
  setStatus('error');
  setErrorMessage(
- 'Грешка при връзка. Уверете се, че споделянето на таблицата в Google Sheets е настроено на "Всеки с линка може да преглежда" (Anyone with link can view).'
+ tx(
+ 'Грешка при връзка. Уверете се, че споделянето на таблицата в Google Sheets е настроено на "Всеки с линка може да преглежда" (Anyone with link can view).',
+ 'Connection error. Make sure your Google Sheet sharing is set to "Anyone with the link can view".'
+ )
  );
  } finally {
  setIsLoadingLink(false);
@@ -125,7 +130,7 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  <div className="flex items-center gap-2">
  <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
  <h3 className="text-xs uppercase font-extrabold text-ink tracking-wide font-sans tabular-nums">
- Синхронизиране с Google Sheets & CSV данни
+ {tx('Синхронизиране с Google Sheets & CSV данни', 'Sync Google Sheets & CSV Data')}
  </h3>
  </div>
  <button
@@ -133,29 +138,29 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  className="text-xs text-ink/70 hover:text-ink flex items-center gap-1 font-sans tabular-nums transition-colors border border-border/30 px-2 py-0.5 bg-[#D9D8D5]/40 cursor-pointer rounded-2xl"
  >
  <HelpCircle className="w-3" />
- {showHelp ? 'Скрий Помощ' : 'Инструкции'}
+ {showHelp ? tx('Скрий Помощ', 'Hide Help') : tx('Инструкции', 'Instructions')}
  </button>
  </div>
 
  {showHelp && (
  <div className="bg-[#D9D8D5] rounded-2xl p-3 text-xs text-ink leading-relaxed space-y-2 border border-border">
- <p className="font-bold font-serif italic text-xs">Два начина за синхронизиране на вашите данни от Google Sheets:</p>
+ <p className="font-bold font-serif italic text-xs">{tx('Два начина за синхронизиране на вашите данни от Google Sheets:', 'Two ways to sync your data from Google Sheets:')}</p>
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-sans tabular-nums text-ink/80">
  <div className="space-y-1 bg-card rounded-2xl p-2 border border-border/15">
- <span className="font-black text-[#10b981] block uppercase">Метод A: Чрез Линк (Препоръчително)</span>
- <p>1. В Google Sheet натиснете <span className="font-bold underline">Share</span> горе вдясно.</p>
- <p>2. Променете правата от Restricted на <span className="font-bold">"Anyone with the link"</span> (Всеки с линка може да преглежда).</p>
- <p>3. Копирайте линка на браузъра и го поставете в полето по-долу.</p>
+ <span className="font-black text-[#10b981] block uppercase">{tx('Метод A: Чрез Линк (Препоръчително)', 'Method A: Via Link (Recommended)')}</span>
+ <p>{tx('1. В Google Sheet натиснете Share горе вдясно.', '1. In Google Sheets, click Share at the top right.')}</p>
+ <p>{tx('2. Променете правата от Restricted на "Anyone with the link" (Всеки с линка може да преглежда).', '2. Change access from Restricted to "Anyone with the link can view".')}</p>
+ <p>{tx('3. Копирайте линка на браузъра и го поставете в полето по-долу.', '3. Copy the browser URL and paste it in the field below.')}</p>
  </div>
  
  <div className="space-y-1 bg-card rounded-2xl p-2 border border-border/15">
- <span className="font-black text-amber-800 block uppercase">Метод Б: Чрез CSV експорт</span>
- <p>1. Отидете на <span className="font-bold">File &gt; Download &gt; Comma Separated Values (.csv)</span>.</p>
- <p>2. Сваленият файл пренесете тук и го плъзнете в прекъснатото правоъгълно поле.</p>
+ <span className="font-black text-amber-800 block uppercase">{tx('Метод Б: Чрез CSV експорт', 'Method B: Via CSV Export')}</span>
+ <p>{tx('1. Отидете на File > Download > Comma Separated Values (.csv).', '1. Go to File > Download > Comma Separated Values (.csv).')}</p>
+ <p>{tx('2. Сваленият файл пренесете тук и го плъзнете в прекъснатото правоъгълно поле.', '2. Drag and drop the downloaded file into the dashed box below.')}</p>
  </div>
  </div>
  <p className="text-xs text-amber-400 font-sans tabular-nums font-bold mt-1">
- * Платформата поддържа оригиналната структура с показатели като "Fair Price" и "Current Price" и автоматично преизчислява формулите.
+ {tx('* Платформата поддържа оригиналната структура с показатели като "Fair Price" и "Current Price" и автоматично преизчислява формулите.', '* Supports standard columns like "Fair Price" and "Current Price" and automatically recalculates formulas.')}
  </p>
  </div>
  )}
@@ -168,10 +173,10 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  <div>
  <span className="text-xs uppercase font-bold text-ink-faint tracking-wider flex items-center gap-1">
  <Link2 className="w-3 h-3 text-[#10b981]" />
- Метод А: Директен ЛИНК
+ {tx('Метод А: Директен ЛИНК', 'Method A: Direct Link')}
  </span>
  <p className="text-xs text-ink-muted leading-tight mt-1 font-serif">
- Поставете споделения линк на вашата Google таблица тук за бърз live синхрон:
+ {tx('Поставете споделения линк на вашата Google таблица тук за бърз live синхрон:', 'Paste your shared Google Sheet link here for instant live sync:')}
  </p>
  <input 
  type="url" 
@@ -194,12 +199,12 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  {isLoadingLink ? (
  <>
  <RefreshCw className="w-3 h-3 animate-spin text-emerald-300" />
- Зареждане...
+ {tx('Зареждане...', 'Loading...')}
  </>
  ) : (
  <>
  <RefreshCw className="w-3 h-3" />
- Синхронизирай онлайн
+ {tx('Синхронизирай онлайн', 'Sync Online')}
  </>
  )}
  </button>
@@ -233,7 +238,7 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  <div className="p-1.5 rounded-2xl bg-emerald-700/10 text-[#10b981] mb-1.5 border border-emerald-700/40">
  <Check className="w-4 h-4" />
  </div>
- <p className="text-xs font-bold text-[#10b981] font-sans tabular-nums">Синхронизирането завърши успешно!</p>
+ <p className="text-xs font-bold text-[#10b981] font-sans tabular-nums">{tx('Синхронизирането завърши успешно!', 'Sync completed successfully!')}</p>
  <p className="text-xs text-ink/60 mt-0.5 font-sans tabular-nums italic">{fileName}</p>
  </div>
  ) : status === 'error' ? (
@@ -242,7 +247,7 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  <AlertCircle className="w-4 h-4" />
  </div>
  <p className="text-xs font-bold text-[#f43f5e] font-sans tabular-nums text-center max-w-xs">{errorMessage}</p>
- <p className="text-[8.5px] text-ink/80 mt-1 hover:underline">Кликнете за да качите CSV в друг формат</p>
+ <p className="text-[8.5px] text-ink/80 mt-1 hover:underline">{tx('Кликнете за да качите CSV в друг формат', 'Click to upload a different CSV file')}</p>
  </div>
  ) : (
  <div className="flex flex-col items-center">
@@ -250,10 +255,10 @@ export default function CsvUploader({ onDataLoaded }: Props) {
  <Upload className="w-3.5 h-3.5 text-ink" />
  </div>
  <p className="text-xs text-ink font-bold">
- Метод Б: Плъзнете своя <span className="underline font-sans tabular-nums">.csv</span> файл тук
+ {tx('Метод Б: Плъзнете своя .csv файл тук', 'Method B: Drag & drop your .csv file here')}
  </p>
  <p className="text-[8.5px] text-ink/55 font-sans tabular-nums mt-0.5 uppercase">
- ИЛИ КЛИКНЕТЕ за да изберете от компютъра
+ {tx('ИЛИ КЛИКНЕТЕ за да изберете от компютъра', 'OR CLICK to browse from your computer')}
  </p>
  </div>
  )}

@@ -29,6 +29,7 @@ import {
   WithdrawalFrequency,
   calculateCompoundInterest,
 } from '../utils/compoundInterest';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props {
   isOpen: boolean;
@@ -37,57 +38,57 @@ interface Props {
   standalone?: boolean;
 }
 
-const CURRENCY_OPTIONS: Array<{ code: CurrencyCode; label: string; title: string }> = [
-  { code: '$', label: '$', title: 'USD ($)' },
-  { code: '€', label: '€', title: 'EUR (€)' },
-  { code: '£', label: '£', title: 'GBP (£)' },
-  { code: '₹', label: '₹', title: 'INR (₹)' },
-  { code: '¥', label: '¥', title: 'JPY / CNY (¥)' },
-  { code: '', label: 'Без', title: 'Без валутен символ' },
+const CURRENCY_OPTIONS: Array<{ code: CurrencyCode; labelBg: string; labelEn: string; titleBg: string; titleEn: string }> = [
+  { code: '$', labelBg: '$', labelEn: '$', titleBg: 'USD ($)', titleEn: 'USD ($)' },
+  { code: '€', labelBg: '€', labelEn: '€', titleBg: 'EUR (€)', titleEn: 'EUR (€)' },
+  { code: '£', labelBg: '£', labelEn: '£', titleBg: 'GBP (£)', titleEn: 'GBP (£)' },
+  { code: '₹', labelBg: '₹', labelEn: '₹', titleBg: 'INR (₹)', titleEn: 'INR (₹)' },
+  { code: '¥', labelBg: '¥', labelEn: '¥', titleBg: 'JPY / CNY (¥)', titleEn: 'JPY / CNY (¥)' },
+  { code: '', labelBg: 'Без', labelEn: 'None', titleBg: 'Без валутен символ', titleEn: 'No currency symbol' },
 ];
 
-const RATE_PERIOD_OPTIONS: Array<{ value: RatePeriod; label: string }> = [
-  { value: 'daily', label: 'дневно' },
-  { value: 'weekly', label: 'седмично' },
-  { value: 'monthly', label: 'месечно' },
-  { value: 'quarterly', label: 'тримесечно' },
-  { value: 'yearly', label: 'годишно' },
+const RATE_PERIOD_OPTIONS: Array<{ value: RatePeriod; bg: string; en: string }> = [
+  { value: 'daily', bg: 'дневно', en: 'daily' },
+  { value: 'weekly', bg: 'седмично', en: 'weekly' },
+  { value: 'monthly', bg: 'месечно', en: 'monthly' },
+  { value: 'quarterly', bg: 'тримесечно', en: 'quarterly' },
+  { value: 'yearly', bg: 'годишно', en: 'yearly' },
 ];
 
-const COMPOUND_OPTIONS: Array<{ value: CompoundFrequency; label: string }> = [
-  { value: 'daily', label: 'Дневно (365/год.)' },
-  { value: 'daily360', label: 'Дневно (360/год.)' },
-  { value: 'semiweekly', label: 'Два пъти седмично (104/год.)' },
-  { value: 'weekly', label: 'Седмично (52/год.)' },
-  { value: 'biweekly', label: 'На 2 седмици (26/год.)' },
-  { value: 'halfmonthly', label: 'Два пъти месечно (24/год.)' },
-  { value: 'monthly', label: 'Месечно (12/год.)' },
-  { value: 'bimonthly', label: 'На 2 месеца (6/год.)' },
-  { value: 'quarterly', label: 'Тримесечно (4/год.)' },
-  { value: 'halfyearly', label: 'Шестмесечно (2/год.)' },
-  { value: 'yearly', label: 'Годишно (1/год.)' },
-  { value: 'custom', label: '-- Персонализирано --' },
+const COMPOUND_OPTIONS: Array<{ value: CompoundFrequency; bg: string; en: string }> = [
+  { value: 'daily', bg: 'Дневно (365/год.)', en: 'Daily (365/yr)' },
+  { value: 'daily360', bg: 'Дневно (360/год.)', en: 'Daily (360/yr)' },
+  { value: 'semiweekly', bg: 'Два пъти седмично (104/год.)', en: 'Semi-weekly (104/yr)' },
+  { value: 'weekly', bg: 'Седмично (52/год.)', en: 'Weekly (52/yr)' },
+  { value: 'biweekly', bg: 'На 2 седмици (26/год.)', en: 'Bi-weekly (26/yr)' },
+  { value: 'halfmonthly', bg: 'Два пъти месечно (24/год.)', en: 'Semi-monthly (24/yr)' },
+  { value: 'monthly', bg: 'Месечно (12/год.)', en: 'Monthly (12/yr)' },
+  { value: 'bimonthly', bg: 'На 2 месеца (6/год.)', en: 'Bi-monthly (6/yr)' },
+  { value: 'quarterly', bg: 'Тримесечно (4/год.)', en: 'Quarterly (4/yr)' },
+  { value: 'halfyearly', bg: 'Шестмесечно (2/год.)', en: 'Semi-annually (2/yr)' },
+  { value: 'yearly', bg: 'Годишно (1/год.)', en: 'Annually (1/yr)' },
+  { value: 'custom', bg: '-- Персонализирано --', en: '-- Custom --' },
 ];
 
-const DEPOSIT_FREQ_OPTIONS: Array<{ value: DepositFrequency; label: string }> = [
-  { value: 'weekly', label: 'седмично' },
-  { value: 'biweekly', label: 'на 2 седмици' },
-  { value: 'monthly', label: 'месечно' },
-  { value: 'quarterly', label: 'тримесечно' },
-  { value: 'halfyearly', label: 'шестмесечно' },
-  { value: 'yearly', label: 'годишно' },
+const DEPOSIT_FREQ_OPTIONS: Array<{ value: DepositFrequency; bg: string; en: string }> = [
+  { value: 'weekly', bg: 'седмично', en: 'weekly' },
+  { value: 'biweekly', bg: 'на 2 седмици', en: 'bi-weekly' },
+  { value: 'monthly', bg: 'месечно', en: 'monthly' },
+  { value: 'quarterly', bg: 'тримесечно', en: 'quarterly' },
+  { value: 'halfyearly', bg: 'шестмесечно', en: 'semi-annually' },
+  { value: 'yearly', bg: 'годишно', en: 'yearly' },
 ];
 
-const WITHDRAWAL_LABEL_MAP: Record<WithdrawalFrequency, string> = {
-  '1m': 'месечно',
-  '1q': 'тримесечно',
-  '1h': 'шестмесечно',
-  '1y': 'годишно',
-  '2m': '% от баланса месечно',
-  '2q': '% от баланса тримесечно',
-  '2y': '% от баланса годишно',
-  '3m': '% от доходността месечно',
-  '3y': '% от доходността годишно',
+const WITHDRAWAL_LABEL_MAP: Record<WithdrawalFrequency, { bg: string; en: string }> = {
+  '1m': { bg: 'месечно', en: 'monthly' },
+  '1q': { bg: 'тримесечно', en: 'quarterly' },
+  '1h': { bg: 'шестмесечно', en: 'semi-annually' },
+  '1y': { bg: 'годишно', en: 'yearly' },
+  '2m': { bg: '% от баланса месечно', en: '% of balance monthly' },
+  '2q': { bg: '% от баланса тримесечно', en: '% of balance quarterly' },
+  '2y': { bg: '% от баланса годишно', en: '% of balance yearly' },
+  '3m': { bg: '% от доходността месечно', en: '% of earnings monthly' },
+  '3y': { bg: '% от доходността годишно', en: '% of earnings yearly' },
 };
 
 const CURRENCY_PARAM_MAP: Record<string, CurrencyCode> = {
@@ -132,6 +133,7 @@ function fmtRate(pct: number): string {
 }
 
 function InfoTooltip({ text }: { text: string }) {
+  const { tx } = useLanguage();
   const [open, setOpen] = useState(false);
   return (
     <span
@@ -147,7 +149,7 @@ function InfoTooltip({ text }: { text: string }) {
           setOpen(v => !v);
         }}
         className="inline-flex items-center justify-center w-4 h-4 rounded-full text-ink-faint hover:text-indigo-400 transition-colors cursor-pointer"
-        aria-label="Повече информация"
+        aria-label={tx('Повече информация', 'More information')}
       >
         <HelpCircle className="w-3.5 h-3.5" />
       </button>
@@ -177,13 +179,17 @@ function CompoundBreakdownChart({
   hasWithdrawals,
   granularity,
 }: ChartProps) {
+  const { tx } = useLanguage();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const data = useMemo(() => rows.filter(r => r.period > 0), [rows]);
 
   if (data.length === 0) {
     return (
       <div className="py-10 text-center text-xs text-ink-muted">
-        Въведете период (години или месеци &gt; 0), за да се визуализира графиката.
+        {tx(
+          'Въведете период (години или месеци > 0), за да се визуализира графиката.',
+          'Enter a time period (years or months > 0) to visualize the chart.'
+        )}
       </div>
     );
   }
@@ -383,14 +389,16 @@ function CompoundBreakdownChart({
             fontSize="10"
             fontWeight="700"
           >
-            {granularity === 'yearly' ? 'Години' : 'Месеци'}
+            {granularity === 'yearly' ? tx('Години', 'Years') : tx('Месеци', 'Months')}
           </text>
 
           {/* Apple Stocks style crosshair + top pill on hover/touch */}
           {activePoint && hoverIdx !== null && (() => {
             const cx = xCenter(hoverIdx);
             const cy = yOf(activePoint.row.balance);
-            const periodLabel = granularity === 'yearly' ? `Год. ${activePoint.row.label}` : `Мес. ${activePoint.row.label}`;
+            const periodLabel = granularity === 'yearly'
+              ? `${tx('Год.', 'Yr')} ${activePoint.row.label}`
+              : `${tx('Мес.', 'Mo')} ${activePoint.row.label}`;
             const label = `${periodLabel} · ${fmtMoney(activePoint.row.balance, currency)}`;
             const pillW = Math.max(120, label.length * 6.2 + 16);
             const pillX = Math.max(padL, Math.min(width - padR - pillW, cx - pillW / 2));
@@ -441,22 +449,24 @@ function CompoundBreakdownChart({
       {activePoint && (
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 rounded-xl bg-bg/80 border border-border/60 text-[11px] font-mono">
           <span className="font-bold text-ink">
-            {granularity === 'yearly' ? `Година ${activePoint.row.label}` : `Месец ${activePoint.row.label}`}:
+            {granularity === 'yearly'
+              ? `${tx('Година', 'Year')} ${activePoint.row.label}`
+              : `${tx('Месец', 'Month')} ${activePoint.row.label}`}:
           </span>
           <span className="text-emerald-400 font-bold">
-            Баланс: {fmtMoney(activePoint.row.balance, currency)}
+            {tx('Баланс', 'Balance')}: {fmtMoney(activePoint.row.balance, currency)}
           </span>
           <span className="text-amber-400">
-            Натрупана лихва: {fmtMoney(activePoint.row.accruedInterest, currency)}
+            {tx('Натрупана лихва', 'Accrued Interest')}: {fmtMoney(activePoint.row.accruedInterest, currency)}
           </span>
           {hasDeposits && (
             <span className="text-sky-400">
-              Доп. депозити: {fmtMoney(activePoint.row.additionalDeposits, currency)}
+              {tx('Доп. депозити', 'Additional Deposits')}: {fmtMoney(activePoint.row.additionalDeposits, currency)}
             </span>
           )}
           {hasWithdrawals && (
             <span className="text-rose-400">
-              Общо тегления: {fmtMoney(activePoint.row.totalWithdrawals, currency)}
+              {tx('Общо тегления', 'Total Withdrawals')}: {fmtMoney(activePoint.row.totalWithdrawals, currency)}
             </span>
           )}
         </div>
@@ -466,23 +476,23 @@ function CompoundBreakdownChart({
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11px] font-bold text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm bg-blue-600" />
-          Начален баланс
+          {tx('Начален баланс', 'Initial Balance')}
         </span>
         {hasDeposits && (
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-sm bg-sky-400" />
-            Депозити
+            {tx('Депозити', 'Deposits')}
           </span>
         )}
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm bg-amber-500" />
-          Натрупана лихва
+          {tx('Натрупана лихва', 'Accrued Interest')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3.5 h-0.5 bg-emerald-500 relative">
             <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white border-2 border-emerald-500" />
           </span>
-          Баланс
+          {tx('Баланс', 'Balance')}
         </span>
       </div>
     </div>
@@ -490,6 +500,7 @@ function CompoundBreakdownChart({
 }
 
 export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrency = 'USD', standalone = false }: Props) {
+  const { tx } = useLanguage();
   const defaultCcy: CurrencyCode = baseCurrency === 'EUR' ? '€' : '$';
 
   const [currency, setCurrency] = useState<CurrencyCode>(defaultCcy);
@@ -610,21 +621,36 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
   const durationHeading = (() => {
     const parts: string[] = [];
     if (result.effectiveYears > 0) {
-      parts.push(`${result.effectiveYears} ${result.effectiveYears === 1 ? 'година' : 'години'}`);
+      parts.push(
+        `${result.effectiveYears} ${result.effectiveYears === 1 ? tx('година', 'year') : tx('години', 'years')}`
+      );
     }
     if (result.effectiveMonthsRemainder > 0) {
-      parts.push(`${result.effectiveMonthsRemainder} ${result.effectiveMonthsRemainder === 1 ? 'месец' : 'месеца'}`);
+      parts.push(
+        `${result.effectiveMonthsRemainder} ${result.effectiveMonthsRemainder === 1 ? tx('месец', 'month') : tx('месеца', 'months')}`
+      );
     }
-    return parts.length > 0 ? parts.join(' и ') : '0 месеца';
+    return parts.length > 0 ? parts.join(tx(' и ', ' and ')) : tx('0 месеца', '0 months');
   })();
 
+  const compoundOpt = COMPOUND_OPTIONS.find(o => o.value === compoundFrequency);
   const compoundLabel =
     compoundFrequency === 'custom'
-      ? `Персонализирано (${result.compoundsPerYear}/год.)`
-      : COMPOUND_OPTIONS.find(o => o.value === compoundFrequency)?.label || compoundFrequency;
+      ? `${tx('Персонализирано', 'Custom')} (${result.compoundsPerYear}${tx('/год.', '/yr')})`
+      : compoundOpt
+        ? tx(compoundOpt.bg, compoundOpt.en)
+        : compoundFrequency;
 
-  const ratePeriodLabel = RATE_PERIOD_OPTIONS.find(o => o.value === ratePeriod)?.label || ratePeriod;
-  const depositFreqLabel = DEPOSIT_FREQ_OPTIONS.find(o => o.value === depositFrequency)?.label || depositFrequency;
+  const ratePeriodOpt = RATE_PERIOD_OPTIONS.find(o => o.value === ratePeriod);
+  const ratePeriodLabel = ratePeriodOpt ? tx(ratePeriodOpt.bg, ratePeriodOpt.en) : ratePeriod;
+
+  const depositFreqOpt = DEPOSIT_FREQ_OPTIONS.find(o => o.value === depositFrequency);
+  const depositFreqLabel = depositFreqOpt ? tx(depositFreqOpt.bg, depositFreqOpt.en) : depositFrequency;
+
+  const withdrawalFreqLabel = tx(
+    WITHDRAWAL_LABEL_MAP[withdrawalFrequency].bg,
+    WITHDRAWAL_LABEL_MAP[withdrawalFrequency].en
+  );
 
   const shareUrl = (() => {
     const qs = new URLSearchParams({
@@ -750,10 +776,13 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-black uppercase tracking-wide text-ink truncate">
-                Инвестиционен Калкулатор — Сложна лихва
+                {tx('Инвестиционен Калкулатор — Сложна лихва', 'Investment Calculator — Compound Interest')}
               </h2>
               <p className="text-[11px] text-ink-faint truncate">
-                Прецизно изчисляване на сложна лихва, вноски, тегления, инфлация на вноските и годишна/месечна разбивка
+                {tx(
+                  'Прецизно изчисляване на сложна лихва, вноски, тегления, инфлация на вноските и годишна/месечна разбивка',
+                  'Precise calculation of compound interest, deposits, withdrawals, contribution escalations, and yearly/monthly breakdown'
+                )}
               </p>
             </div>
           </div>
@@ -763,10 +792,10 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               type="button"
               onClick={handleReset}
               className="px-2.5 py-1.5 text-[11px] font-bold text-ink-muted hover:text-ink bg-bg hover:bg-card-hover border border-border rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1"
-              title="Нулирай полетата"
+              title={tx('Нулирай полетата', 'Reset fields')}
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Нулирай</span>
+              <span className="hidden sm:inline">{tx('Нулирай', 'Reset')}</span>
             </button>
 
             {!isStandaloneWindow && (
@@ -775,18 +804,18 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                   type="button"
                   onClick={() => window.open(shareUrl, '_blank')}
                   className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-400 hover:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-                  title="Отвори в нов прозорец"
+                  title={tx('Отвори в нов прозорец', 'Open in new window')}
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Нов прозорец</span>
+                  <span className="hidden sm:inline">{tx('Нов прозорец', 'New Window')}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onClose}
                   className="p-1.5 rounded-xl border border-border bg-bg text-ink-faint hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
-                  title="Затвори"
-                  aria-label="Затвори"
+                  title={tx('Затвори', 'Close')}
+                  aria-label={tx('Затвори', 'Close')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -806,24 +835,24 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               {/* 1. Currency Selector */}
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                  Валута
+                  {tx('Валута', 'Currency')}
                 </label>
                 <div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-card border border-border">
                   {CURRENCY_OPTIONS.map(opt => {
                     const active = currency === opt.code;
                     return (
                       <button
-                        key={opt.title}
+                        key={opt.titleEn}
                         type="button"
                         onClick={() => setCurrency(opt.code)}
-                        title={opt.title}
+                        title={tx(opt.titleBg, opt.titleEn)}
                         className={`py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
                           active
                             ? 'bg-indigo-600 text-white shadow-sm'
                             : 'text-ink-muted hover:text-ink hover:bg-card-hover'
                         }`}
                       >
-                        {opt.label}
+                        {tx(opt.labelBg, opt.labelEn)}
                       </button>
                     );
                   })}
@@ -833,7 +862,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               {/* 2. Initial investment */}
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                  Начална инвестиция
+                  {tx('Начална инвестиция', 'Initial Investment')}
                 </label>
                 <div className="relative">
                   {currency && (
@@ -859,7 +888,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               {/* 3. Interest rate + period */}
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                  Лихвен процент
+                  {tx('Лихвен процент', 'Interest Rate')}
                 </label>
                 <div className="grid grid-cols-12 gap-2">
                   <div className="col-span-6 relative">
@@ -883,7 +912,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                   >
                     {RATE_PERIOD_OPTIONS.map(o => (
                       <option key={o.value} value={o.value}>
-                        {o.label}
+                        {tx(o.bg, o.en)}
                       </option>
                     ))}
                   </select>
@@ -894,9 +923,14 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-extrabold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-                    <span>Честота на капитализиране</span>
+                    <span>{tx('Честота на капитализиране', 'Compound Frequency')}</span>
                     {compoundFrequency !== 'custom' && (
-                      <InfoTooltip text="Колко пъти годишно натрупаната лихва се добавя към главницата. По-честото капитализиране (напр. месечно или дневно) увеличава ефективната годишна доходност (APY)." />
+                      <InfoTooltip
+                        text={tx(
+                          'Колко пъти годишно натрупаната лихва се добавя към главницата. По-честото капитализиране (напр. месечно или дневно) увеличава ефективната годишна доходност (APY).',
+                          'How many times per year accrued interest is added to the principal. More frequent compounding (e.g., monthly or daily) increases the Effective Annual Yield (APY).'
+                        )}
+                      />
                     )}
                   </label>
                 </div>
@@ -907,7 +941,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 >
                   {COMPOUND_OPTIONS.map(o => (
                     <option key={o.value} value={o.value}>
-                      {o.label}
+                      {tx(o.bg, o.en)}
                     </option>
                   ))}
                 </select>
@@ -915,7 +949,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 {compoundFrequency === 'custom' && (
                   <div className="pt-1.5 space-y-1">
                     <label className="block text-[10px] font-extrabold uppercase tracking-wider text-indigo-400">
-                      Капитализации на година (1 – 365)
+                      {tx('Капитализации на година (1 – 365)', 'Compounds per year (1 – 365)')}
                     </label>
                     <input
                       type="number"
@@ -936,7 +970,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                    Години
+                    {tx('Години', 'Years')}
                   </label>
                   <input
                     type="number"
@@ -951,7 +985,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 </div>
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                    Месеци
+                    {tx('Месеци', 'Months')}
                   </label>
                   <input
                     type="number"
@@ -971,16 +1005,17 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               {/* 6. Regular contributions mode */}
               <div className="space-y-1.5 pt-1 border-t border-border/50">
                 <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                  Редовни вноски / тегления <span className="text-ink-faint font-semibold normal-case">(по избор)</span>
+                  {tx('Редовни вноски / тегления', 'Regular Contributions / Withdrawals')}{' '}
+                  <span className="text-ink-faint font-semibold normal-case">({tx('по избор', 'optional')})</span>
                 </label>
                 <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-card border border-border">
                   {(
                     [
-                      { id: 'none', label: 'Без' },
-                      { id: 'deposit', label: 'Депозити' },
-                      { id: 'withdrawal', label: 'Тегления' },
-                      { id: 'both', label: 'И двете' },
-                    ] as Array<{ id: RegularContributionMode; label: string }>
+                      { id: 'none', bg: 'Без', en: 'None' },
+                      { id: 'deposit', bg: 'Депозити', en: 'Deposits' },
+                      { id: 'withdrawal', bg: 'Тегления', en: 'Withdrawals' },
+                      { id: 'both', bg: 'И двете', en: 'Both' },
+                    ] as Array<{ id: RegularContributionMode; bg: string; en: string }>
                   ).map(opt => {
                     const active = regType === opt.id;
                     return (
@@ -994,7 +1029,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                             : 'text-ink-muted hover:text-ink hover:bg-card-hover'
                         }`}
                       >
-                        {opt.label}
+                        {tx(opt.bg, opt.en)}
                       </button>
                     );
                   })}
@@ -1006,7 +1041,8 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 <div className="space-y-3 pt-1">
                   <div className="space-y-1.5">
                     <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                      Сума на депозит <span className="text-ink-faint font-semibold normal-case">(по избор)</span>
+                      {tx('Сума на депозит', 'Deposit Amount')}{' '}
+                      <span className="text-ink-faint font-semibold normal-case">({tx('по избор', 'optional')})</span>
                     </label>
                     <div className="flex items-stretch gap-1.5">
                       <div className="relative flex-1 min-w-0">
@@ -1033,14 +1069,14 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                       >
                         {DEPOSIT_FREQ_OPTIONS.map(o => (
                           <option key={o.value} value={o.value}>
-                            {o.label}
+                            {tx(o.bg, o.en)}
                           </option>
                         ))}
                       </select>
                       <button
                         type="button"
                         onClick={() => setShowDepositTiming(v => !v)}
-                        title="Настройка: Начало или Край на периода"
+                        title={tx('Настройка: Начало или Край на периода', 'Setting: Beginning or End of period')}
                         className={`px-2 rounded-xl border transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
                           showDepositTiming
                             ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-400'
@@ -1055,14 +1091,14 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     {showDepositTiming && (
                       <div className="mt-2 p-3 rounded-xl bg-card border border-indigo-500/30 space-y-2">
                         <div className="text-[11px] font-bold text-ink-muted">
-                          В кой момент от периода се правят депозитите?
+                          {tx('В кой момент от периода се правят депозитите?', 'When during the period are deposits made?')}
                         </div>
                         <div className="grid grid-cols-2 gap-1.5">
                           {(
                             [
-                              { id: 'beginning', label: 'Начало на периода' },
-                              { id: 'end', label: 'Край на периода' },
-                            ] as Array<{ id: DepositTiming; label: string }>
+                              { id: 'beginning', bg: 'Начало на периода', en: 'Beginning of period' },
+                              { id: 'end', bg: 'Край на периода', en: 'End of period' },
+                            ] as Array<{ id: DepositTiming; bg: string; en: string }>
                           ).map(opt => (
                             <button
                               key={opt.id}
@@ -1074,7 +1110,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                                   : 'bg-bg text-ink-muted border-border hover:text-ink'
                               }`}
                             >
-                              {opt.label}
+                              {tx(opt.bg, opt.en)}
                             </button>
                           ))}
                         </div>
@@ -1085,8 +1121,8 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                   {/* 9. Annual deposit increase (% or fixed currency) */}
                   <div className="space-y-1.5">
                     <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                      Годишно увеличение на депозита?{' '}
-                      <span className="text-ink-faint font-semibold normal-case">(по избор)</span>
+                      {tx('Годишно увеличение на депозита?', 'Annual Deposit Increase?')}{' '}
+                      <span className="text-ink-faint font-semibold normal-case">({tx('по избор', 'optional')})</span>
                     </label>
                     <div className="flex items-stretch gap-2">
                       <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-xl bg-card border border-border shrink-0 w-20">
@@ -1145,7 +1181,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 <div className="space-y-3 pt-1">
                   <div className="space-y-1.5">
                     <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                      Сума на теглене
+                      {tx('Сума на теглене', 'Withdrawal Amount')}
                     </label>
                     <div className="flex items-stretch gap-1.5">
                       <div className="relative flex-1 min-w-0">
@@ -1175,20 +1211,20 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                         onChange={e => setWithdrawalFrequency(e.target.value as WithdrawalFrequency)}
                         className="w-40 sm:w-44 bg-card text-ink font-bold text-base sm:text-xs border border-border rounded-xl px-2 py-2.5 focus:outline-none focus:border-rose-500 cursor-pointer shrink-0"
                       >
-                        <optgroup label="Фиксирани тегления">
-                          <option value="1m">месечно</option>
-                          <option value="1q">тримесечно</option>
-                          <option value="1h">шестмесечно</option>
-                          <option value="1y">годишно</option>
+                        <optgroup label={tx('Фиксирани тегления', 'Fixed withdrawals')}>
+                          <option value="1m">{tx('месечно', 'monthly')}</option>
+                          <option value="1q">{tx('тримесечно', 'quarterly')}</option>
+                          <option value="1h">{tx('шестмесечно', 'semi-annually')}</option>
+                          <option value="1y">{tx('годишно', 'yearly')}</option>
                         </optgroup>
-                        <optgroup label="Процент от баланса">
-                          <option value="2m">% всеки месец</option>
-                          <option value="2q">% всяко тримесечие</option>
-                          <option value="2y">% всяка година</option>
+                        <optgroup label={tx('Процент от баланса', 'Percentage of balance')}>
+                          <option value="2m">{tx('% всеки месец', '% every month')}</option>
+                          <option value="2q">{tx('% всяко тримесечие', '% every quarter')}</option>
+                          <option value="2y">{tx('% всяка година', '% every year')}</option>
                         </optgroup>
-                        <optgroup label="Тегления от доходността">
-                          <option value="3m">% от печалбата месечно</option>
-                          <option value="3y">% от печалбата годишно</option>
+                        <optgroup label={tx('Тегления от доходността', 'Withdrawals from earnings')}>
+                          <option value="3m">{tx('% от печалбата месечно', '% of earnings monthly')}</option>
+                          <option value="3y">{tx('% от печалбата годишно', '% of earnings yearly')}</option>
                         </optgroup>
                       </select>
                     </div>
@@ -1197,7 +1233,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                   {withdrawalFrequency.startsWith('1') && (
                     <div className="space-y-1.5">
                       <label className="block text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
-                        Годишно % увеличение на тегленето?
+                        {tx('Годишно % увеличение на тегленето?', 'Annual % Withdrawal Increase?')}
                       </label>
                       <div className="relative">
                         <input
@@ -1223,7 +1259,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/20 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <Calculator className="w-4 h-4" />
-                <span>Изчисли</span>
+                <span>{tx('Изчисли', 'Calculate')}</span>
               </button>
             </form>
 
@@ -1233,7 +1269,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               <div className="rounded-2xl border border-border bg-bg/50 p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
                   <h3 className="text-sm sm:text-base font-black text-ink">
-                    Изчисление за <span className="text-indigo-400">{durationHeading}</span>
+                    {tx('Изчисление за', 'Projection for')} <span className="text-indigo-400">{durationHeading}</span>
                   </h3>
                   <span className="text-[11px] font-mono font-bold text-ink-muted px-2.5 py-1 rounded-lg bg-card border border-border">
                     {fmtRate(result.annualNominalRatePct)} → APY {fmtRate(result.effectiveAnnualRatePct)}
@@ -1246,7 +1282,9 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                   <div className="space-y-3">
                     <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-ink-muted">Прогнозна крайна сума</div>
+                        <div className="text-[11px] font-bold text-ink-muted">
+                          {tx('Прогнозна крайна сума', 'Future Investment Value')}
+                        </div>
                         <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-400 tracking-tight mt-0.5 break-all">
                           {fmtMoney(result.futureValue, currency)}
                         </div>
@@ -1255,7 +1293,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                         type="button"
                         onClick={() => handleCopy(fmtMoney(result.futureValue, currency), 'fv')}
                         className="p-1.5 rounded-lg bg-card/80 border border-border text-ink-muted hover:text-emerald-400 transition-colors cursor-pointer shrink-0"
-                        title="Копирай сумата"
+                        title={tx('Копирай сумата', 'Copy amount')}
                       >
                         {copiedField === 'fv' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       </button>
@@ -1263,7 +1301,9 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
 
                     <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-ink-muted">Общо натрупана лихва</div>
+                        <div className="text-[11px] font-bold text-ink-muted">
+                          {tx('Общо натрупана лихва', 'Total Interest Earned')}
+                        </div>
                         <div className="text-xl sm:text-2xl font-black font-mono text-amber-400 tracking-tight mt-0.5 break-all">
                           {fmtMoney(result.totalInterest, currency)}
                         </div>
@@ -1272,14 +1312,16 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                         type="button"
                         onClick={() => handleCopy(fmtMoney(result.totalInterest, currency), 'int')}
                         className="p-1.5 rounded-lg bg-card/80 border border-border text-ink-muted hover:text-amber-400 transition-colors cursor-pointer shrink-0"
-                        title="Копирай лихвата"
+                        title={tx('Копирай лихвата', 'Copy interest')}
                       >
                         {copiedField === 'int' ? <Check className="w-3.5 h-3.5 text-amber-400" /> : <Copy className="w-3.5 h-3.5" />}
                       </button>
                     </div>
 
                     <div className="rounded-xl border border-blue-500/25 bg-blue-500/10 p-3">
-                      <div className="text-[11px] font-bold text-ink-muted">Начален баланс</div>
+                      <div className="text-[11px] font-bold text-ink-muted">
+                        {tx('Начален баланс', 'Initial Balance')}
+                      </div>
                       <div className="text-lg font-black font-mono text-blue-400 mt-0.5">
                         {fmtMoney(result.initialBalance, currency)}
                       </div>
@@ -1290,7 +1332,9 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                   <div className="space-y-3">
                     {result.hasDeposits && (
                       <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3">
-                        <div className="text-[11px] font-bold text-ink-muted">Допълнителни депозити</div>
+                        <div className="text-[11px] font-bold text-ink-muted">
+                          {tx('Допълнителни депозити', 'Additional Deposits')}
+                        </div>
                         <div className="text-lg sm:text-xl font-black font-mono text-sky-400 mt-0.5">
                           {fmtMoney(result.additionalDeposits, currency)}
                         </div>
@@ -1299,7 +1343,9 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
 
                     {result.hasWithdrawals && (
                       <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3">
-                        <div className="text-[11px] font-bold text-ink-muted">Общо тегления</div>
+                        <div className="text-[11px] font-bold text-ink-muted">
+                          {tx('Общо тегления', 'Total Withdrawals')}
+                        </div>
                         <div className="text-lg sm:text-xl font-black font-mono text-rose-400 mt-0.5">
                           {fmtMoney(result.totalWithdrawals, currency)}
                         </div>
@@ -1308,8 +1354,13 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
 
                     <div className="rounded-xl border border-border bg-card/80 p-3">
                       <div className="text-[11px] font-bold text-ink-muted flex items-center gap-1.5">
-                        <span>Годишна лихва → Ефективна (APY)</span>
-                        <InfoTooltip text="Ефективният годишен процент (APY) отчита ефекта от сложната лихва в рамките на една година спрямо избраната честота на капитализиране." />
+                        <span>{tx('Годишна лихва → Ефективна (APY)', 'Annual Rate → Effective (APY)')}</span>
+                        <InfoTooltip
+                          text={tx(
+                            'Ефективният годишен процент (APY) отчита ефекта от сложната лихва в рамките на една година спрямо избраната честота на капитализиране.',
+                            'Annual Percentage Yield (APY) accounts for the effect of compounding within a year based on your selected compounding frequency.'
+                          )}
+                        />
                       </div>
                       <div className="text-base sm:text-lg font-black font-mono text-ink mt-1 flex items-center gap-2">
                         <span>{fmtRate(result.annualNominalRatePct)}</span>
@@ -1321,8 +1372,13 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     {result.allTimeRoRPct !== null && (
                       <div className="rounded-xl border border-border bg-card/80 p-3">
                         <div className="text-[11px] font-bold text-ink-muted flex items-center gap-1.5">
-                          <span>Обща възвръщаемост (RoR)</span>
-                          <InfoTooltip text="Процентното увеличение на началната инвестиция за целия избран период (Натрупана лихва / Начален баланс × 100)." />
+                          <span>{tx('Обща възвръщаемост (RoR)', 'All-Time Rate of Return (RoR)')}</span>
+                          <InfoTooltip
+                            text={tx(
+                              'Процентното увеличение на началната инвестиция за целия избран период (Натрупана лихва / Начален баланс × 100).',
+                              'Percentage increase on the initial investment over the selected period (Total Interest / Initial Balance × 100).'
+                            )}
+                          />
                         </div>
                         <div className="text-lg font-black font-mono text-emerald-400 mt-0.5 inline-flex items-center gap-1.5">
                           <TrendingUp className="w-4 h-4" />
@@ -1334,21 +1390,25 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     {result.doubleTimeYears !== null && result.doubleTimeMonths !== null && (
                       <div className="rounded-xl border border-border bg-card/80 p-3">
                         <div className="text-[11px] font-bold text-ink-muted">
-                          Време за удвояване на инвестицията
+                          {tx('Време за удвояване на инвестицията', 'Time to Double Investment')}
                         </div>
                         <div className="text-base sm:text-lg font-black font-mono text-ink mt-0.5">
                           {result.doubleTimeYears > 0 && (
                             <span>
-                              {result.doubleTimeYears} {result.doubleTimeYears === 1 ? 'година' : 'години'}
+                              {result.doubleTimeYears}{' '}
+                              {result.doubleTimeYears === 1 ? tx('година', 'year') : tx('години', 'years')}
                             </span>
                           )}
                           {result.doubleTimeYears > 0 && result.doubleTimeMonths > 0 && <span>, </span>}
                           {result.doubleTimeMonths > 0 && (
                             <span>
-                              {result.doubleTimeMonths} {result.doubleTimeMonths === 1 ? 'месец' : 'месеца'}
+                              {result.doubleTimeMonths}{' '}
+                              {result.doubleTimeMonths === 1 ? tx('месец', 'month') : tx('месеца', 'months')}
                             </span>
                           )}
-                          {result.doubleTimeYears === 0 && result.doubleTimeMonths === 0 && <span>&lt; 1 месец</span>}
+                          {result.doubleTimeYears === 0 && result.doubleTimeMonths === 0 && (
+                            <span>{tx('< 1 месец', '< 1 month')}</span>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1360,7 +1420,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border bg-bg/50 px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint">
-                    Разбивка:
+                    {tx('Разбивка:', 'Breakdown:')}
                   </span>
                   <div className="inline-flex p-0.5 rounded-xl bg-card border border-border">
                     <button
@@ -1372,7 +1432,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
-                      Месечна
+                      {tx('Месечна', 'Monthly')}
                     </button>
                     <button
                       type="button"
@@ -1383,7 +1443,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
-                      Годишна
+                      {tx('Годишна', 'Yearly')}
                     </button>
                   </div>
                 </div>
@@ -1399,7 +1459,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     }`}
                   >
                     <Table2 className="w-3.5 h-3.5" />
-                    <span>Таблица</span>
+                    <span>{tx('Таблица', 'Table')}</span>
                   </button>
                   <button
                     type="button"
@@ -1411,7 +1471,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     }`}
                   >
                     <BarChart3 className="w-3.5 h-3.5" />
-                    <span>Графика</span>
+                    <span>{tx('Графика', 'Chart')}</span>
                   </button>
                   <button
                     type="button"
@@ -1423,7 +1483,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>Обобщение</span>
+                    <span>{tx('Обобщение', 'Summary')}</span>
                   </button>
                 </div>
               </div>
@@ -1432,68 +1492,86 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
               {showSummary && (
                 <div className="rounded-2xl border border-border bg-bg/50 p-4 space-y-2.5">
                   <div className="text-[11px] font-black uppercase tracking-wider text-ink-muted">
-                    Обобщение на параметрите
+                    {tx('Обобщение на параметрите', 'Parameters Summary')}
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
                     <div>
-                      <span className="text-ink-faint block text-[10px] font-bold uppercase">Начален депозит</span>
+                      <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                        {tx('Начален депозит', 'Initial Deposit')}
+                      </span>
                       <span className="font-mono font-bold text-ink">{fmtMoney(result.initialBalance, currency)}</span>
                     </div>
                     <div>
-                      <span className="text-ink-faint block text-[10px] font-bold uppercase">Лихвен процент</span>
+                      <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                        {tx('Лихвен процент', 'Interest Rate')}
+                      </span>
                       <span className="font-mono font-bold text-ink">
                         {fmtRate(parsedInput.interestRate)} {ratePeriodLabel}
                       </span>
                     </div>
                     <div>
-                      <span className="text-ink-faint block text-[10px] font-bold uppercase">Ефективна лихва (APY)</span>
+                      <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                        {tx('Ефективна лихва (APY)', 'Effective Rate (APY)')}
+                      </span>
                       <span className="font-mono font-bold text-amber-400">
                         {fmtRate(result.effectiveAnnualRatePct)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-ink-faint block text-[10px] font-bold uppercase">Период</span>
+                      <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                        {tx('Период', 'Duration')}
+                      </span>
                       <span className="font-bold text-ink">{durationHeading}</span>
                     </div>
                     <div>
-                      <span className="text-ink-faint block text-[10px] font-bold uppercase">Капитализиране</span>
+                      <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                        {tx('Капитализиране', 'Compounding')}
+                      </span>
                       <span className="font-bold text-ink">{compoundLabel}</span>
                     </div>
                     {result.hasDeposits && (
                       <div>
-                        <span className="text-ink-faint block text-[10px] font-bold uppercase">Депозити</span>
+                        <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                          {tx('Депозити', 'Deposits')}
+                        </span>
                         <span className="font-mono font-bold text-sky-400">
                           {fmtMoney(parsedInput.depositAmount, currency)} {depositFreqLabel} (
-                          {depositTiming === 'beginning' ? 'в началото' : 'в края'})
+                          {depositTiming === 'beginning' ? tx('в началото', 'at start') : tx('в края', 'at end')})
                         </span>
                       </div>
                     )}
                     {result.hasDeposits && parsedInput.depositIncrease > 0 && (
                       <div>
-                        <span className="text-ink-faint block text-[10px] font-bold uppercase">Увеличение на депозита</span>
+                        <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                          {tx('Увеличение на депозита', 'Deposit Escalation')}
+                        </span>
                         <span className="font-mono font-bold text-ink">
                           {depositIncreaseType === 'percent'
-                            ? `${parsedInput.depositIncrease}% годишно`
-                            : `${fmtMoney(parsedInput.depositIncrease, currency)} годишно`}
+                            ? `${parsedInput.depositIncrease}% ${tx('годишно', 'yearly')}`
+                            : `${fmtMoney(parsedInput.depositIncrease, currency)} ${tx('годишно', 'yearly')}`}
                         </span>
                       </div>
                     )}
                     {result.hasWithdrawals && (
                       <div>
-                        <span className="text-ink-faint block text-[10px] font-bold uppercase">Тегления</span>
+                        <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                          {tx('Тегления', 'Withdrawals')}
+                        </span>
                         <span className="font-mono font-bold text-rose-400">
                           {withdrawalFrequency.startsWith('1')
                             ? fmtMoney(parsedInput.withdrawalAmount, currency)
                             : `${parsedInput.withdrawalAmount}%`}{' '}
-                          {WITHDRAWAL_LABEL_MAP[withdrawalFrequency]}
+                          {withdrawalFreqLabel}
                         </span>
                       </div>
                     )}
                     {result.hasWithdrawals && withdrawalFrequency.startsWith('1') && parsedInput.withdrawalIncreasePct > 0 && (
                       <div>
-                        <span className="text-ink-faint block text-[10px] font-bold uppercase">Увеличение на тегленето</span>
+                        <span className="text-ink-faint block text-[10px] font-bold uppercase">
+                          {tx('Увеличение на тегленето', 'Withdrawal Escalation')}
+                        </span>
                         <span className="font-mono font-bold text-ink">
-                          {parsedInput.withdrawalIncreasePct}% годишно
+                          {parsedInput.withdrawalIncreasePct}% {tx('годишно', 'yearly')}
                         </span>
                       </div>
                     )}
@@ -1506,10 +1584,10 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 <div className="rounded-2xl border border-border bg-bg/50 p-4 space-y-2">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-black uppercase tracking-wider text-ink">
-                      {breakdownMode === 'yearly' ? 'Годишна графика' : 'Месечна графика'}
+                      {breakdownMode === 'yearly' ? tx('Годишна графика', 'Yearly Chart') : tx('Месечна графика', 'Monthly Chart')}
                     </h4>
                     <span className="text-[10px] text-ink-faint">
-                      Задръжте / плъзнете върху графиката за точни стойности
+                      {tx('Задръжте / плъзнете върху графиката за точни стойности', 'Hover / drag over the chart for exact values')}
                     </span>
                   </div>
                   <CompoundBreakdownChart
@@ -1528,24 +1606,24 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                 <div className="rounded-2xl border border-border bg-bg/50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
                     <h4 className="text-xs font-black uppercase tracking-wider text-ink">
-                      {breakdownMode === 'yearly' ? 'Годишна разбивка' : 'Месечна разбивка'}
+                      {breakdownMode === 'yearly' ? tx('Годишна разбивка', 'Yearly Breakdown') : tx('Месечна разбивка', 'Monthly Breakdown')}
                     </h4>
                     <span className="text-[11px] font-mono text-ink-faint">
-                      {activeRows.length - 1} {breakdownMode === 'yearly' ? 'периода' : 'месеца'}
+                      {activeRows.length - 1} {breakdownMode === 'yearly' ? tx('периода', 'periods') : tx('месеца', 'months')}
                     </span>
                   </div>
                   <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead className="sticky top-0 z-10 bg-card border-b border-border text-[10px] font-black uppercase tracking-wider text-ink-muted">
                         <tr>
-                          <th className="py-2.5 px-3">{breakdownMode === 'yearly' ? 'Година' : 'Месец'}</th>
-                          {result.hasDeposits && <th className="py-2.5 px-3 text-right">Депозити</th>}
-                          {result.hasWithdrawals && <th className="py-2.5 px-3 text-right">Тегления</th>}
-                          <th className="py-2.5 px-3 text-right">Лихва</th>
-                          {result.hasDeposits && <th className="py-2.5 px-3 text-right">Общо депозити</th>}
-                          {result.hasWithdrawals && <th className="py-2.5 px-3 text-right">Общо тегления</th>}
-                          <th className="py-2.5 px-3 text-right">Натрупана лихва</th>
-                          <th className="py-2.5 px-3 text-right">Баланс</th>
+                          <th className="py-2.5 px-3">{breakdownMode === 'yearly' ? tx('Година', 'Year') : tx('Месец', 'Month')}</th>
+                          {result.hasDeposits && <th className="py-2.5 px-3 text-right">{tx('Депозити', 'Deposits')}</th>}
+                          {result.hasWithdrawals && <th className="py-2.5 px-3 text-right">{tx('Тегления', 'Withdrawals')}</th>}
+                          <th className="py-2.5 px-3 text-right">{tx('Лихва', 'Interest')}</th>
+                          {result.hasDeposits && <th className="py-2.5 px-3 text-right">{tx('Общо депозити', 'Total Deposits')}</th>}
+                          {result.hasWithdrawals && <th className="py-2.5 px-3 text-right">{tx('Общо тегления', 'Total Withdrawals')}</th>}
+                          <th className="py-2.5 px-3 text-right">{tx('Натрупана лихва', 'Accrued Interest')}</th>
+                          <th className="py-2.5 px-3 text-right">{tx('Баланс', 'Balance')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/40 font-mono">
@@ -1624,15 +1702,16 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                   <p className="text-[11px] text-ink-muted leading-relaxed">
                     {result.hasDeposits && (
                       <>
-                        Допълнителните вноски се прилагат в{' '}
-                        <strong>{depositTiming === 'beginning' ? 'началото' : 'края'}</strong> на всеки период (
+                        {tx('Допълнителните вноски се прилагат в ', 'Additional deposits are applied at the ')}
+                        <strong>{depositTiming === 'beginning' ? tx('началото', 'beginning') : tx('края', 'end')}</strong>
+                        {tx(' на всеки период (', ' of each period (')}
                         {depositTiming === 'beginning'
-                          ? 'преди начисляване на лихвата'
-                          : 'след начисляване на лихвата'}
+                          ? tx('преди начисляване на лихвата', 'before interest is calculated')
+                          : tx('след начисляване на лихвата', 'after interest is calculated')}
                         ).{' '}
                         {parsedInput.depositIncrease > 0 && (
                           <>
-                            Включено е годишно увеличение на депозита от{' '}
+                            {tx('Включено е годишно увеличение на депозита от ', 'Includes an annual deposit increase of ')}
                             <strong>
                               {depositIncreaseType === 'percent'
                                 ? `${parsedInput.depositIncrease}%`
@@ -1645,11 +1724,12 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     )}
                     {result.hasWithdrawals && (
                       <>
-                        Тегленията се прилагат след начисляване на лихвата ({WITHDRAWAL_LABEL_MAP[withdrawalFrequency]}).
+                        {tx('Тегленията се прилагат след начисляване на лихвата (', 'Withdrawals are applied after interest is calculated (')}
+                        {withdrawalFreqLabel}).
                         {withdrawalFrequency.startsWith('1') && parsedInput.withdrawalIncreasePct > 0 && (
                           <>
                             {' '}
-                            Включено е годишно увеличение на тегленията от{' '}
+                            {tx('Включено е годишно увеличение на тегленията от ', 'Includes an annual withdrawal increase of ')}
                             <strong>{parsedInput.withdrawalIncreasePct}%</strong>.
                           </>
                         )}
@@ -1665,7 +1745,7 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     className="px-3 py-2 rounded-xl border border-border bg-card hover:bg-card-hover text-xs font-bold text-ink transition-colors cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <Share2 className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>Сподели изчисление</span>
+                    <span>{tx('Сподели изчисление', 'Share Calculation')}</span>
                   </button>
 
                   <button
@@ -1674,14 +1754,14 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                     className="px-3 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-bold text-emerald-400 transition-colors cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>CSV Експорт</span>
+                    <span>{tx('CSV Експорт', 'Export CSV')}</span>
                   </button>
                 </div>
 
                 {showShareBox && (
                   <div className="space-y-1.5 pt-1">
                     <div className="text-[11px] font-bold text-ink-muted">
-                      Копирайте линка, за да споделите или запазите точните параметри:
+                      {tx('Копирайте линка, за да споделите или запазите точните параметри:', 'Copy the link to share or save these exact parameters:')}
                     </div>
                     <div className="flex items-stretch gap-2">
                       <input
@@ -1699,12 +1779,12 @@ export default function InvestmentCalculatorModal({ isOpen, onClose, baseCurrenc
                         {copiedField === 'share' ? (
                           <>
                             <Check className="w-3.5 h-3.5" />
-                            <span>Копирано</span>
+                            <span>{tx('Копирано', 'Copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>Копирай</span>
+                            <span>{tx('Копирай', 'Copy')}</span>
                           </>
                         )}
                       </button>

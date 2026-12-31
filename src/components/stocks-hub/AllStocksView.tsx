@@ -10,6 +10,7 @@ import {
   fmtRatio,
   exportCsv,
 } from './types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 type ViewTab = 'overview' | 'performance' | 'dividends' | 'price' | 'profile';
 
@@ -32,6 +33,7 @@ export default function AllStocksView({
   initialIndustry = '',
   headingOverride,
 }: AllStocksViewProps) {
+  const { tx } = useLanguage();
   const [market, setMarket] = useState(initialMarket);
   const [exchange, setExchange] = useState(initialExchange);
   const [sector, setSector] = useState(initialSector);
@@ -88,7 +90,7 @@ export default function AllStocksView({
       setRows(json.rows || []);
       setTotalCount(json.totalCount || 0);
     } catch (e: any) {
-      setError(e?.message || 'Грешка при зареждане на акциите');
+      setError(e?.message || tx('Грешка при зареждане на акциите', 'Error loading stocks'));
     } finally {
       setLoading(false);
     }
@@ -138,13 +140,13 @@ export default function AllStocksView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-black text-ink tracking-tight">
-            {headingOverride || 'Всички акции (All Stock Symbols)'}
+            {headingOverride || tx('Всички акции (All Stock Symbols)', 'All Stock Symbols')}
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            {totalCount.toLocaleString('en-US')} активни акции на живо
-            {exchange ? ` · Борса: ${exchange}` : ''}
-            {sector ? ` · Сектор: ${sector}` : ''}
-            {industry ? ` · Индустрия: ${industry}` : ''}
+            {totalCount.toLocaleString('en-US')} {tx('активни акции на живо', 'live active stocks')}
+            {exchange ? ` · ${tx('Борса:', 'Exchange:')} ${exchange}` : ''}
+            {sector ? ` · ${tx('Сектор:', 'Sector:')} ${sector}` : ''}
+            {industry ? ` · ${tx('Индустрия:', 'Industry:')} ${industry}` : ''}
           </p>
         </div>
 
@@ -216,7 +218,7 @@ export default function AllStocksView({
               type="text"
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
-              placeholder="Търси тикер или компания..."
+              placeholder={tx('Търси тикер или компания...', 'Search ticker or company...')}
               className="pl-8 pr-3 py-1.5 rounded-lg border border-border bg-bg text-xs text-ink placeholder:text-ink-faint outline-none focus:border-indigo-500 w-52 sm:w-64"
             />
           </div>
@@ -224,7 +226,7 @@ export default function AllStocksView({
             type="button"
             onClick={loadData}
             className="p-1.5 rounded-lg border border-border bg-bg text-ink-muted hover:text-ink cursor-pointer"
-            title="Опресни"
+            title={tx('Опресни', 'Refresh')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
           </button>
@@ -306,7 +308,7 @@ export default function AllStocksView({
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-ink-muted">Няма намерени акции по тези критерии.</td>
+                  <td colSpan={9} className="px-4 py-8 text-center text-ink-muted">{tx('Няма намерени акции по тези критерии.', 'No stocks found matching your criteria.')}</td>
                 </tr>
               ) : (
                 rows.map(r => (
@@ -379,13 +381,13 @@ export default function AllStocksView({
         {/* Pagination */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-border bg-bg/40 text-xs">
           <div className="flex items-center gap-2 text-ink-muted">
-            <span>Страница <strong className="text-ink">{page}</strong> от <strong className="text-ink">{totalPages}</strong></span>
+            <span>{tx('Страница', 'Page')} <strong className="text-ink">{page}</strong> {tx('от', 'of')} <strong className="text-ink">{totalPages}</strong></span>
             <select
               value={pageSize}
               onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
               className="px-2 py-1 rounded border border-border bg-card text-ink text-xs font-bold cursor-pointer"
             >
-              {[25, 50, 100, 200].map(n => <option key={n} value={n} className="bg-bg">{n} реда</option>)}
+              {[25, 50, 100, 200].map(n => <option key={n} value={n} className="bg-bg">{n} {tx('реда', 'rows')}</option>)}
             </select>
           </div>
           <div className="flex items-center gap-1.5">
@@ -395,7 +397,7 @@ export default function AllStocksView({
               onClick={() => setPage(p => Math.max(1, p - 1))}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-card-hover text-ink disabled:opacity-40 cursor-pointer font-bold"
             >
-              <ChevronLeft className="w-3.5 h-3.5" /> Предишна
+              <ChevronLeft className="w-3.5 h-3.5" /> {tx('Предишна', 'Previous')}
             </button>
             <button
               type="button"
@@ -403,7 +405,7 @@ export default function AllStocksView({
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-card-hover text-ink disabled:opacity-40 cursor-pointer font-bold"
             >
-              Следваща <ChevronRight className="w-3.5 h-3.5" />
+              {tx('Следваща', 'Next')} <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

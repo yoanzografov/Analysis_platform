@@ -238,7 +238,7 @@ export default function StockAnalysisExplorer({
   currentUser = null,
   onLiveQuoteSynced
 }: Props) {
-  const { lang, tx } = useLanguage();
+  const { lang, isEn, tx } = useLanguage();
   const [activeTab, setActiveTab] = useState<StockAnalysisTabId>('overview');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'income' | 'balance' | 'cashflow' | 'ratios' | 'kpis' | 'valuation'>('overview');
   const [financialScale, setFinancialScale] = useState<FinancialScale>('millions');
@@ -452,7 +452,7 @@ export default function StockAnalysisExplorer({
       .catch(err => {
         if (!isMounted) return;
         console.warn(`Could not load full analysis for ${tickerToFetch}:`, err);
-        setError('Неуспешно зареждане на актуалните данни от сървъра. Показват се само наличните реални данни без приближения.');
+        setError(tx('Неуспешно зареждане на актуалните данни от сървъра. Показват се само наличните реални данни без приближения.', 'Failed to load live data from server. Showing available real data only.'));
 
         // Strictly factual fallback: ZERO fabricated estimates, ratings, or multiples
         const fallback: StockAnalysisData = {
@@ -1460,7 +1460,7 @@ export default function StockAnalysisExplorer({
                 )
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white transition-all cursor-pointer shadow-xs"
-              title="Отвори Fair Value platform (10 калкулатора) в нов прозорец с тази акция"
+              title={tx("Отвори Fair Value platform (10 калкулатора) в нов прозорец с тази акция", "Open Fair Value platform (10 calculators) in a new window with this stock")}
             >
               <Scale className="w-3.5 h-3.5" />
               <span>Fair Value platform</span>
@@ -1470,7 +1470,7 @@ export default function StockAnalysisExplorer({
               type="button"
               onClick={() => window.open(`${window.location.origin}/#alerts`, '_blank', 'noopener,noreferrer')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#18558b] hover:bg-[#144775] text-white transition-colors cursor-pointer shadow-xs"
-              title="Отвори PRICE ALERTS в нов прозорец"
+              title={tx("Отвори PRICE ALERTS в нов прозорец", "Open PRICE ALERTS in a new window")}
             >
               <Bell className="w-3.5 h-3.5" />
               <span>PRICE ALERTS</span>
@@ -1484,7 +1484,7 @@ export default function StockAnalysisExplorer({
                   ? 'bg-amber-500/20 border border-amber-400/50 text-amber-300'
                   : 'bg-[#18558b] hover:bg-[#144775] text-white'
               }`}
-              title={isWatchlisted ? 'Премахни от Watchlist' : 'Добави в Watchlist'}
+              title={isWatchlisted ? tx('Премахни от Watchlist', 'Remove from Watchlist') : tx('Добави в Watchlist', 'Add to Watchlist')}
             >
               <Star className={`w-3.5 h-3.5 ${isWatchlisted ? 'fill-amber-400 text-amber-400' : ''}`} />
               <span>Watchlist</span>
@@ -1617,7 +1617,7 @@ export default function StockAnalysisExplorer({
                       ? 'px-3 py-1 rounded bg-neutral-200 dark:bg-neutral-700 font-bold text-neutral-900 dark:text-neutral-100 shadow-2xs'
                       : 'px-2 py-1 text-[#0072b1] dark:text-sky-400 hover:underline'
                   }`}
-                  title="Rolling Trailing Twelve Months (TTM) по тримесечия"
+                  title={tx("Rolling Trailing Twelve Months (TTM) по тримесечия", "Rolling Trailing Twelve Months (TTM) by quarter")}
                 >
                   TTM
                 </button>
@@ -1651,7 +1651,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openValuationModalFromOverview('market_cap')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за интерактивна графика Market Cap (Valuation Charts)"
+                            title={tx("Кликни за интерактивна графика Market Cap (Valuation Charts)", "Click for interactive Market Cap chart (Valuation Charts)")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Market Cap" tooltip={lookupStatisticTooltip('Market Cap')} allowClickBubble />
@@ -1670,7 +1670,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openStatementMetricFromOverview('income', 'revenue')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за историческа графика на приходите (Revenue)"
+                            title={tx("Кликни за историческа графика на приходите (Revenue)", "Click for historical Revenue chart")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Revenue (ttm)" tooltip={lookupStatisticTooltip('Revenue (ttm)')} allowClickBubble />
@@ -1689,7 +1689,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openStatementMetricFromOverview('income', 'net_income')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за историческа графика на нетната печалба (Net Income)"
+                            title={tx("Кликни за историческа графика на нетната печалба (Net Income)", "Click for historical Net Income chart")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Net Income" tooltip={lookupStatisticTooltip('Net Income')} allowClickBubble />
@@ -1708,7 +1708,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openStatementMetricFromOverview('income', 'eps_diluted')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за историческа графика на EPS (Diluted)"
+                            title={tx("Кликни за историческа графика на EPS (Diluted)", "Click for historical EPS (Diluted) chart")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="EPS" tooltip={lookupStatisticTooltip('EPS')} allowClickBubble />
@@ -1727,7 +1727,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openStatementMetricFromOverview('income', 'shares_diluted')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за историческа графика на броя акции (Shares Out)"
+                            title={tx("Кликни за историческа графика на броя акции (Shares Out)", "Click for historical Shares Out chart")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Shares Out" tooltip={lookupStatisticTooltip('Shares Out')} allowClickBubble />
@@ -1741,7 +1741,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openValuationModalFromOverview('pe')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за интерактивна графика P/E Ratio (Valuation Charts)"
+                            title={tx("Кликни за интерактивна графика P/E Ratio (Valuation Charts)", "Click for interactive P/E Ratio chart (Valuation Charts)")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="PE Ratio" tooltip={lookupStatisticTooltip('PE Ratio')} allowClickBubble />
@@ -1755,7 +1755,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openValuationModalFromOverview('pe_forward')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за интерактивна графика Forward P/E (Valuation Charts)"
+                            title={tx("Кликни за интерактивна графика Forward P/E (Valuation Charts)", "Click for interactive Forward P/E chart (Valuation Charts)")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Forward PE" tooltip={lookupStatisticTooltip('Forward PE')} allowClickBubble />
@@ -1769,7 +1769,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => openValuationModalFromOverview('dividend_yield')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за интерактивна графика Dividend Yield (Valuation Charts)"
+                            title={tx("Кликни за интерактивна графика Dividend Yield (Valuation Charts)", "Click for interactive Dividend Yield chart (Valuation Charts)")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
                               <MetricTooltipLabel label="Dividend" tooltip={lookupStatisticTooltip('Dividend')} allowClickBubble />
@@ -1785,7 +1785,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => setActiveTab('dividends')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за пълна история на дивидентите"
+                            title={tx("Кликни за пълна история на дивидентите", "Click for full dividend history")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
                               <MetricTooltipLabel label="Ex-Dividend Date" tooltip={lookupStatisticTooltip('Ex-Dividend Date')} allowClickBubble />
@@ -1877,7 +1877,7 @@ export default function StockAnalysisExplorer({
                           <div
                             onClick={() => setActiveTab('forecast')}
                             className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
-                            title="Кликни за прогнозите на анализаторите (Forecast)"
+                            title={tx("Кликни за прогнозите на анализаторите (Forecast)", "Click for analyst forecasts")}
                           >
                             <span className="text-ink-faint group-hover:text-indigo-400 transition-colors">
                               <MetricTooltipLabel label="Price Target" tooltip={lookupStatisticTooltip('Price Target')} allowClickBubble />
@@ -1940,14 +1940,14 @@ export default function StockAnalysisExplorer({
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <h4 className="text-xs font-black uppercase text-ink tracking-wider flex items-center gap-1.5">
                           <Building2 className="w-3.5 h-3.5 text-indigo-400" />
-                          <span>За компанията ({cleanTicker})</span>
+                          <span>{tx(`За компанията (${cleanTicker})`, `About ${cleanTicker}`)}</span>
                         </h4>
                         <button
                           type="button"
                           onClick={() => setActiveTab('profile')}
                           className="text-[11px] font-bold text-indigo-400 hover:text-indigo-300 transition-colors cursor-pointer"
                         >
-                          Пълен профил →
+                          {tx("Пълен профил →", "Full Profile →")}
                         </button>
                       </div>
                       <p className="text-xs text-ink-muted leading-relaxed">
@@ -1984,7 +1984,7 @@ export default function StockAnalysisExplorer({
                             value={displayCurrency}
                             onChange={(e) => onChangeDisplayCurrency?.(e.target.value as DisplayCurrency)}
                             className="bg-transparent text-[11px] font-mono font-black text-indigo-400 hover:text-indigo-300 px-2 py-1 pr-1 border-r border-border/60 outline-none cursor-pointer"
-                            title="Изберете валута на отчетите и цените"
+                            title={tx("Изберете валута на отчетите и цените", "Select reporting and price currency")}
                           >
                             <option value="AUTO" className="bg-bg text-ink">🌐 {reportedCurrency} ({tx('Борсова', 'Native')})</option>
                             <option value="EUR" className="bg-bg text-ink">€ EUR</option>
@@ -2005,7 +2005,7 @@ export default function StockAnalysisExplorer({
                               ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30'
                               : 'border-border bg-card hover:bg-card-hover text-ink-muted hover:text-ink'
                           }`}
-                          title={isReversedOrder ? "Обърни реда на периодите: Най-нови отляво (TTM -> 2017)" : "Обърни реда на периодите: Най-стари отляво (2017 -> TTM)"}
+                          title={isReversedOrder ? tx("Обърни реда на периодите: Най-нови отляво (TTM -> 2017)", "Reverse period order: Newest on left (TTM -> 2017)") : tx("Обърни реда на периодите: Най-стари отляво (2017 -> TTM)", "Reverse period order: Oldest on left (2017 -> TTM)")}
                           aria-label="Reverse column order"
                         >
                           <svg 
@@ -2029,7 +2029,7 @@ export default function StockAnalysisExplorer({
                           type="button"
                           onClick={handleExportFinancialsCsv}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-card hover:bg-card-hover text-ink-muted hover:text-ink transition-colors cursor-pointer shadow-xs shrink-0"
-                          title="Свали текущия отчет в CSV"
+                          title={tx("Свали текущия отчет в CSV", "Download current statement as CSV")}
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">Download</span>
@@ -2252,7 +2252,7 @@ export default function StockAnalysisExplorer({
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
                                                 className="p-1 rounded text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/15 transition-all cursor-pointer"
-                                                title={`Графика за ${row.name}`}
+                                                title={tx(`Графика за ${row.name}`, `Chart for ${row.name}`)}
                                               >
                                                 <BarChart3 className="w-3 h-3" />
                                               </button>
@@ -2273,7 +2273,7 @@ export default function StockAnalysisExplorer({
                                   onClick={() => setFinancialSubTab('income')}
                                   className="mt-3 pt-2 border-t border-border/60 text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-colors text-left flex items-center gap-1 cursor-pointer"
                                 >
-                                  <span>Виж целия Income Statement</span>
+                                  <span>{tx("Виж целия Income Statement", "View Full Income Statement")}</span>
                                   <span>→</span>
                                 </button>
                               </div>
@@ -2319,7 +2319,7 @@ export default function StockAnalysisExplorer({
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
                                                 className="p-1 rounded text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/15 transition-all cursor-pointer"
-                                                title={`Графика за ${row.name}`}
+                                                title={tx(`Графика за ${row.name}`, `Chart for ${row.name}`)}
                                               >
                                                 <BarChart3 className="w-3 h-3" />
                                               </button>
@@ -2340,7 +2340,7 @@ export default function StockAnalysisExplorer({
                                   onClick={() => setFinancialSubTab('balance')}
                                   className="mt-3 pt-2 border-t border-border/60 text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-colors text-left flex items-center gap-1 cursor-pointer"
                                 >
-                                  <span>Виж целия Balance Sheet</span>
+                                  <span>{tx("Виж целия Balance Sheet", "View Full Balance Sheet")}</span>
                                   <span>→</span>
                                 </button>
                               </div>
@@ -2386,7 +2386,7 @@ export default function StockAnalysisExplorer({
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
                                                 className="p-1 rounded text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/15 transition-all cursor-pointer"
-                                                title={`Графика за ${row.name}`}
+                                                title={tx(`Графика за ${row.name}`, `Chart for ${row.name}`)}
                                               >
                                                 <BarChart3 className="w-3 h-3" />
                                               </button>
@@ -2407,7 +2407,7 @@ export default function StockAnalysisExplorer({
                                   onClick={() => setFinancialSubTab('cashflow')}
                                   className="mt-3 pt-2 border-t border-border/60 text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-colors text-left flex items-center gap-1 cursor-pointer"
                                 >
-                                  <span>Виж целия Cash Flow Statement</span>
+                                  <span>{tx("Виж целия Cash Flow Statement", "View Full Cash Flow Statement")}</span>
                                   <span>→</span>
                                 </button>
                               </div>
@@ -2453,7 +2453,7 @@ export default function StockAnalysisExplorer({
                                                 type="button"
                                                 onClick={(e) => handleIconClick(e, row)}
                                                 className="p-1 rounded text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/15 transition-all cursor-pointer"
-                                                title={`Графика за ${row.name}`}
+                                                title={tx(`Графика за ${row.name}`, `Chart for ${row.name}`)}
                                               >
                                                 <BarChart3 className="w-3 h-3" />
                                               </button>
@@ -2474,7 +2474,7 @@ export default function StockAnalysisExplorer({
                                   onClick={() => setFinancialSubTab('ratios')}
                                   className="mt-3 pt-2 border-t border-border/60 text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-colors text-left flex items-center gap-1 cursor-pointer"
                                 >
-                                  <span>Виж всички финансови коефициенти</span>
+                                  <span>{tx("Виж всички финансови коефициенти", "View All Financial Ratios")}</span>
                                   <span>→</span>
                                 </button>
                               </div>
@@ -2575,8 +2575,8 @@ export default function StockAnalysisExplorer({
                                                 type="button"
                                                 onClick={() => toggleRowCollapse(row.key)}
                                                 className="w-5 h-5 rounded-full border border-border/80 hover:border-indigo-400 bg-card hover:bg-card-hover text-ink-muted hover:text-indigo-400 flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs"
-                                                title={isCollapsed ? `Разгъни ${row.name}` : `Свий ${row.name}`}
-                                                aria-label={isCollapsed ? `Разгъни ${row.name}` : `Свий ${row.name}`}
+                                                title={isCollapsed ? tx(`Разгъни ${row.name}`, `Expand ${row.name}`) : tx(`Свий ${row.name}`, `Collapse ${row.name}`)}
+                                                aria-label={isCollapsed ? tx(`Разгъни ${row.name}`, `Expand ${row.name}`) : tx(`Свий ${row.name}`, `Collapse ${row.name}`)}
                                               >
                                                 {isCollapsed ? (
                                                   <ChevronRight className="w-3 h-3 text-ink-muted" />
@@ -2600,8 +2600,8 @@ export default function StockAnalysisExplorer({
                                                 ? 'text-indigo-400 bg-indigo-500/25 ring-1 ring-indigo-500/50 shadow-xs opacity-100 scale-105'
                                                 : 'text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/15 opacity-60 group-hover:opacity-100'
                                             }`}
-                                            title={isActive ? 'Затвори графиката' : `Покажи графика за ${row.name}`}
-                                            aria-label={`Графика за ${row.name}`}
+                                            title={isActive ? tx('Затвори графиката', 'Close chart') : tx(`Покажи графика за ${row.name}`, `Show chart for ${row.name}`)}
+                                            aria-label={tx(`Графика за ${row.name}`, `Chart for ${row.name}`)}
                                           >
                                             <BarChart3 className="w-3.5 h-3.5" />
                                           </button>
@@ -2650,16 +2650,16 @@ export default function StockAnalysisExplorer({
                       <div>
                         <h3 className="text-sm font-black uppercase text-ink tracking-tight flex items-center gap-2">
                           <Target className="w-4 h-4 text-emerald-400" />
-                          <span>{stock.companyName} ({cleanTicker}) Прогноза & Ценови таргети</span>
+                          <span>{stock.companyName} ({cleanTicker}) {tx("Прогноза & Ценови таргети", "Forecast & Price Targets")}</span>
                         </h3>
                         <p className="text-[11px] text-ink-faint">
-                          Официален консенсус и 12-месечни ценови цели от институционални анализатори на Уолстрийт
+                          {tx("Официален консенсус и 12-месечни ценови цели от институционални анализатори на Уолстрийт", "Official consensus and 12-month price targets from institutional Wall Street analysts")}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 self-start sm:self-auto">
-                        <span className="text-[11px] font-medium text-ink-muted">Базирано на:</span>
+                        <span className="text-[11px] font-medium text-ink-muted">{tx("Базирано на:", "Based on:")}</span>
                         <span className="px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/30 text-blue-400 font-mono text-[11px] font-black">
-                          {data.forecast.numberOfAnalysts || 39} аналитици
+                          {data.forecast.numberOfAnalysts || 39} {tx("аналитици", "analysts")}
                         </span>
                       </div>
                     </div>
@@ -2670,7 +2670,7 @@ export default function StockAnalysisExplorer({
                       <div className="lg:col-span-5 p-4 rounded-2xl bg-card border border-border/80 flex flex-col justify-between space-y-4 shadow-xs">
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">Консенсусен рейтинг</span>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">{tx("Консенсусен рейтинг", "Consensus Rating")}</span>
                             <span className="text-[10px] font-mono font-bold text-ink-faint">1 = Strong Buy • 5 = Sell</span>
                           </div>
 
@@ -2684,12 +2684,12 @@ export default function StockAnalysisExplorer({
                                 {data.forecast.recommendationMean ? data.forecast.recommendationMean.toFixed(2) : '2.18'}
                                 <span className="text-xs font-normal text-ink-faint"> / 5.0</span>
                               </div>
-                              <div className="text-[10px] text-ink-muted font-medium">Консенсусен скор</div>
+                              <div className="text-[10px] text-ink-muted font-medium">{tx("Консенсусен скор", "Consensus Score")}</div>
                             </div>
                           </div>
 
                           <p className="text-xs text-ink-muted leading-relaxed">
-                            Според <strong className="text-ink">{data.forecast.numberOfAnalysts || 39} финансови институции</strong> от Уолстрийт, средната 12-месечна цел за {cleanTicker} е <strong className="text-ink">{currencySymbol}{data.forecast.targetMean?.toFixed(2) || '—'}</strong>.
+                            {isEn ? (<>According to <strong className="text-ink">{data.forecast.numberOfAnalysts || 39} Wall Street analysts</strong>, the average 12-month price target for {cleanTicker} is <strong className="text-ink">{currencySymbol}{data.forecast.targetMean?.toFixed(2) || '—'}</strong>.</>) : (<>Според <strong className="text-ink">{data.forecast.numberOfAnalysts || 39} финансови институции</strong> от Уолстрийт, средната 12-месечна цел за {cleanTicker} е <strong className="text-ink">{currencySymbol}{data.forecast.targetMean?.toFixed(2) || '—'}</strong>.</>)}
                           </p>
                         </div>
 
@@ -2802,9 +2802,9 @@ export default function StockAnalysisExplorer({
 
                           {/* Top Tag: High */}
                           <div className="relative z-10 flex justify-between items-center text-[10px]">
-                            <span className="font-bold text-ink-muted">Днес: <strong className="text-ink">{currencySymbol}{activeStockPrice.toFixed(2)}</strong></span>
+                            <span className="font-bold text-ink-muted">{tx("Днес:", "Today:")} <strong className="text-ink">{currencySymbol}{activeStockPrice.toFixed(2)}</strong></span>
                             <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono font-black">
-                              <span>Макс: {currencySymbol}{data.forecast.targetHigh ? (data.forecast.targetHigh * fxMultiplier).toFixed(2) : (activeStockPrice * 1.25).toFixed(2)}</span>
+                              <span>{tx("Макс:", "High:")} {currencySymbol}{data.forecast.targetHigh ? (data.forecast.targetHigh * fxMultiplier).toFixed(2) : (activeStockPrice * 1.25).toFixed(2)}</span>
                               <span>(+{data.forecast.targetHigh ? ((((data.forecast.targetHigh * fxMultiplier) - activeStockPrice) / activeStockPrice) * 100).toFixed(1) : '19.3'}%)</span>
                             </div>
                           </div>
@@ -2812,16 +2812,16 @@ export default function StockAnalysisExplorer({
                           {/* Middle Tag: Consensus Mean */}
                           <div className="relative z-10 flex justify-end">
                             <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 font-mono font-black text-[10px]">
-                              <span>Консенсус: {currencySymbol}{data.forecast.targetMean ? (data.forecast.targetMean * fxMultiplier).toFixed(2) : activeStockPrice.toFixed(2)}</span>
+                              <span>{tx("Консенсус:", "Consensus:")} {currencySymbol}{data.forecast.targetMean ? (data.forecast.targetMean * fxMultiplier).toFixed(2) : activeStockPrice.toFixed(2)}</span>
                               <span>({(data.forecast.upsidePercent ?? 0) >= 0 ? '+' : ''}{data.forecast.upsidePercent}%)</span>
                             </div>
                           </div>
 
                           {/* Bottom Tag: Low */}
                           <div className="relative z-10 flex justify-between items-center text-[10px]">
-                            <span className="text-[10px] text-ink-faint font-medium">12-месечна прогноза</span>
+                            <span className="text-[10px] text-ink-faint font-medium">{tx("12-месечна прогноза", "12-Month Forecast")}</span>
                             <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-400 font-mono font-black">
-                              <span>Мин: {currencySymbol}{data.forecast.targetLow ? (data.forecast.targetLow * fxMultiplier).toFixed(2) : (activeStockPrice * 0.85).toFixed(2)}</span>
+                              <span>{tx("Мин:", "Low:")} {currencySymbol}{data.forecast.targetLow ? (data.forecast.targetLow * fxMultiplier).toFixed(2) : (activeStockPrice * 0.85).toFixed(2)}</span>
                               <span>({data.forecast.targetLow ? ((((data.forecast.targetLow * fxMultiplier) - activeStockPrice) / activeStockPrice) * 100).toFixed(1) : '-29.8'}%)</span>
                             </div>
                           </div>
@@ -2830,9 +2830,9 @@ export default function StockAnalysisExplorer({
                         {/* Corridor Spectrum Position Track */}
                         <div className="space-y-1.5 pt-1">
                           <div className="flex justify-between text-[10px] text-ink-faint font-bold uppercase">
-                            <span>{currencySymbol}{data.forecast.targetLow ? (data.forecast.targetLow * fxMultiplier).toFixed(2) : (activeStockPrice * 0.85).toFixed(2)} (Мин)</span>
-                            <span className="text-indigo-400">{currencySymbol}{data.forecast.targetMean ? (data.forecast.targetMean * fxMultiplier).toFixed(2) : activeStockPrice.toFixed(2)} (Средно)</span>
-                            <span>{currencySymbol}{data.forecast.targetHigh ? (data.forecast.targetHigh * fxMultiplier).toFixed(2) : (activeStockPrice * 1.25).toFixed(2)} (Макс)</span>
+                            <span>{currencySymbol}{data.forecast.targetLow ? (data.forecast.targetLow * fxMultiplier).toFixed(2) : (activeStockPrice * 0.85).toFixed(2)} ({tx("Мин", "Low")})</span>
+                            <span className="text-indigo-400">{currencySymbol}{data.forecast.targetMean ? (data.forecast.targetMean * fxMultiplier).toFixed(2) : activeStockPrice.toFixed(2)} ({tx("Средно", "Avg")})</span>
+                            <span>{currencySymbol}{data.forecast.targetHigh ? (data.forecast.targetHigh * fxMultiplier).toFixed(2) : (activeStockPrice * 1.25).toFixed(2)} ({tx("Макс", "High")})</span>
                           </div>
                           <div className="relative w-full h-2 rounded-full bg-bg border border-border/80 overflow-hidden">
                             <div className="absolute inset-y-0 left-0 right-0 bg-gradient-to-r from-rose-500/40 via-indigo-500/50 to-emerald-500/50" />
@@ -2842,7 +2842,7 @@ export default function StockAnalysisExplorer({
                               style={{ 
                                 left: `${Math.min(100, Math.max(0, (((activeStockPrice - ((data.forecast.targetLow ? data.forecast.targetLow * fxMultiplier : null) || (activeStockPrice * 0.85))) / ((((data.forecast.targetHigh ? data.forecast.targetHigh * fxMultiplier : null) || (activeStockPrice * 1.25)) - ((data.forecast.targetLow ? data.forecast.targetLow * fxMultiplier : null) || (activeStockPrice * 0.85))) || 1)) * 100)))}%` 
                               }}
-                              title={`Текуща цена: ${currencySymbol}${activeStockPrice.toFixed(2)}`}
+                              title={tx(`Текуща цена: ${currencySymbol}${activeStockPrice.toFixed(2)}`, `Current Price: ${currencySymbol}${activeStockPrice.toFixed(2)}`)}
                             />
                           </div>
                         </div>
@@ -3037,11 +3037,11 @@ export default function StockAnalysisExplorer({
                           </thead>
                           <tbody className="divide-y divide-border/40 font-mono">
                             {(data.forecast.recentRatings || [
-                              { date: '11 ноем. 2026', firm: 'China Renaissance', toGrade: 'Buy', fromGrade: 'Hold', action: 'Повишава (Upgrade)', currentPriceTarget: 425, priorPriceTarget: 375 },
-                              { date: '4 ноем. 2026', firm: 'Bernstein', toGrade: 'Buy', fromGrade: 'Buy', action: 'Потвърждава (Maintains)', currentPriceTarget: 380, priorPriceTarget: 370 },
-                              { date: '3 ноем. 2026', firm: 'JP Morgan', toGrade: 'Overweight', fromGrade: 'Overweight', action: 'Потвърждава (Maintains)', currentPriceTarget: 355, priorPriceTarget: 360 },
-                              { date: '28 окт. 2026', firm: 'Morgan Stanley', toGrade: 'Overweight', fromGrade: 'Overweight', action: 'Потвърждава (Maintains)', currentPriceTarget: 375, priorPriceTarget: 365 },
-                              { date: '15 окт. 2026', firm: 'Wedbush', toGrade: 'Outperform', fromGrade: 'Outperform', action: 'Потвърждава (Maintains)', currentPriceTarget: 400, priorPriceTarget: 375 }
+                              { date: tx('11 ноем. 2026', 'Nov 11, 2026'), firm: 'China Renaissance', toGrade: 'Buy', fromGrade: 'Hold', action: tx('Повишава (Upgrade)', 'Upgrade'), currentPriceTarget: 425, priorPriceTarget: 375 },
+                              { date: tx('4 ноем. 2026', 'Nov 4, 2026'), firm: 'Bernstein', toGrade: 'Buy', fromGrade: 'Buy', action: tx('Потвърждава (Maintains)', 'Maintains'), currentPriceTarget: 380, priorPriceTarget: 370 },
+                              { date: tx('3 ноем. 2026', 'Nov 3, 2026'), firm: 'JP Morgan', toGrade: 'Overweight', fromGrade: 'Overweight', action: tx('Потвърждава (Maintains)', 'Maintains'), currentPriceTarget: 355, priorPriceTarget: 360 },
+                              { date: tx('28 окт. 2026', 'Oct 28, 2026'), firm: 'Morgan Stanley', toGrade: 'Overweight', fromGrade: 'Overweight', action: tx('Потвърждава (Maintains)', 'Maintains'), currentPriceTarget: 375, priorPriceTarget: 365 },
+                              { date: tx('15 окт. 2026', 'Oct 15, 2026'), firm: 'Wedbush', toGrade: 'Outperform', fromGrade: 'Outperform', action: tx('Потвърждава (Maintains)', 'Maintains'), currentPriceTarget: 400, priorPriceTarget: 375 }
                             ]).map((rtg, i) => {
                               const targetUpside = rtg.currentPriceTarget 
                                 ? (((rtg.currentPriceTarget - activeStockPrice) / activeStockPrice) * 100).toFixed(1)
@@ -3063,9 +3063,9 @@ export default function StockAnalysisExplorer({
                                   </td>
                                   <td className="py-2.5 px-2 font-sans">
                                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                                      rtg.action.includes('Повишава') 
-                                        ? 'bg-emerald-500/15 text-emerald-400' 
-                                        : rtg.action.includes('Понижава')
+                                      (rtg.action.includes('Повишава') || rtg.action.toLowerCase().includes('upgrade'))
+                                        ? 'bg-emerald-500/15 text-emerald-400'
+                                        : (rtg.action.includes('Понижава') || rtg.action.toLowerCase().includes('downgrade'))
                                           ? 'bg-rose-500/15 text-rose-400'
                                           : 'bg-blue-500/10 text-blue-400'
                                     }`}>
@@ -3076,7 +3076,7 @@ export default function StockAnalysisExplorer({
                                     {rtg.currentPriceTarget ? `${currencySymbol}${rtg.currentPriceTarget.toFixed(2)}` : '—'}
                                     {rtg.priorPriceTarget && rtg.priorPriceTarget !== rtg.currentPriceTarget && (
                                       <span className="text-[10px] text-ink-faint block font-normal">
-                                        от {currencySymbol}{rtg.priorPriceTarget.toFixed(2)}
+                                        {tx("от", "from")} {currencySymbol}{rtg.priorPriceTarget.toFixed(2)}
                                       </span>
                                     )}
                                   </td>
@@ -3178,8 +3178,8 @@ export default function StockAnalysisExplorer({
                           <p className="text-xs text-ink-muted leading-relaxed">
                             {data.dividends.narrative || (
                               data.dividends.dividendYield && data.dividends.dividendYield > 0
-                                ? `${stock.companyName} (${cleanTicker}) има годишен дивидент от ${currencySymbol}${(data.dividends.dividendRate || 0).toFixed(2)} на акция, с текуща дивидентна доходност от ${data.dividends.dividendYield.toFixed(2)}%. Дивидентът се изплаща ${(data.dividends.payoutFrequency || data.dividends.frequency || 'тримесечно').toLowerCase()} и последната дата без право на дивидент (екс-дивидент дата) беше на ${data.dividends.exDividendDate || '—'}.`
-                                : `${stock.companyName} (${cleanTicker}) към момента не изплаща редовен дивидент на акция. Компанията насочва свободния си паричен поток към реинвестиции в бизнеса или възнаграждава акционерите чрез обратно изкупуване на акции (Buyback Yield: ${(data.dividends.buybackYield || 0).toFixed(2)}%).`
+                                ? tx(`${stock.companyName} (${cleanTicker}) има годишен дивидент от ${currencySymbol}${(data.dividends.dividendRate || 0).toFixed(2)} на акция, с текуща дивидентна доходност от ${data.dividends.dividendYield.toFixed(2)}%. Дивидентът се изплаща ${(data.dividends.payoutFrequency || data.dividends.frequency || 'тримесечно').toLowerCase()} и последната дата без право на дивидент (екс-дивидент дата) беше на ${data.dividends.exDividendDate || '—'}.`, `${stock.companyName} (${cleanTicker}) pays an annual dividend of ${currencySymbol}${(data.dividends.dividendRate || 0).toFixed(2)} per share, with a current Dividend Yield of ${data.dividends.dividendYield.toFixed(2)}%. The dividend is paid ${(data.dividends.payoutFrequency || data.dividends.frequency || 'quarterly').toLowerCase()} and the last ex-dividend date was ${data.dividends.exDividendDate || '—'}.`)
+                                : tx(`${stock.companyName} (${cleanTicker}) към момента не изплаща редовен дивидент на акция. Компанията насочва свободния си паричен поток към реинвестиции в бизнеса или възнаграждава акционерите чрез обратно изкупуване на акции (Buyback Yield: ${(data.dividends.buybackYield || 0).toFixed(2)}%).`, `${stock.companyName} (${cleanTicker}) does not currently pay a regular dividend. The company directs its free cash flow into business reinvestment or returns capital to shareholders via share repurchases (Buyback Yield: ${(data.dividends.buybackYield || 0).toFixed(2)}%).`)
                             )}
                           </p>
                         </div>
@@ -3192,7 +3192,7 @@ export default function StockAnalysisExplorer({
                       <div className="p-3.5 rounded-xl bg-card border border-border/80 flex flex-col justify-between hover:border-border transition-colors">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-ink-faint">Дивидентна доходност</span>
+                            <span className="text-[11px] font-bold text-ink-faint">{tx("Дивидентна доходност", "Dividend Yield")}</span>
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-500 font-semibold">Yield</span>
                           </div>
                           <span className="text-lg font-black text-emerald-500 block mt-1">
@@ -3200,7 +3200,7 @@ export default function StockAnalysisExplorer({
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
-                          5-год. средна: {data.dividends.fiveYearAvgYield ? `${data.dividends.fiveYearAvgYield.toFixed(2)}%` : '—'}
+                          {tx("5-год. средна:", "5Y Avg:")} {data.dividends.fiveYearAvgYield ? `${data.dividends.fiveYearAvgYield.toFixed(2)}%` : '—'}
                         </span>
                       </div>
 
@@ -3208,7 +3208,7 @@ export default function StockAnalysisExplorer({
                       <div className="p-3.5 rounded-xl bg-card border border-border/80 flex flex-col justify-between hover:border-border transition-colors">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-ink-faint">Годишен дивидент</span>
+                            <span className="text-[11px] font-bold text-ink-faint">{tx("Годишен дивидент", "Annual Dividend")}</span>
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-accent text-ink-faint font-semibold">DPS</span>
                           </div>
                           <span className="text-lg font-black text-ink block mt-1">
@@ -3218,7 +3218,7 @@ export default function StockAnalysisExplorer({
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
-                          На акция за последните 12м
+                          {tx("На акция за последните 12м", "Per share (trailing 12M)")}
                         </span>
                       </div>
 
@@ -3226,7 +3226,7 @@ export default function StockAnalysisExplorer({
                       <div className="p-3.5 rounded-xl bg-card border border-border/80 flex flex-col justify-between hover:border-border transition-colors">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-ink-faint">Екс-дивидент дата</span>
+                            <span className="text-[11px] font-bold text-ink-faint">{tx("Екс-дивидент дата", "Ex-Dividend Date")}</span>
                             <Calendar className="w-3.5 h-3.5 text-amber-400" />
                           </div>
                           <span className="text-base font-black text-amber-400 block mt-1">
@@ -3234,7 +3234,7 @@ export default function StockAnalysisExplorer({
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
-                          Последен ден за покупка
+                          {tx("Последен ден за покупка", "Last day to qualify")}
                         </span>
                       </div>
 
@@ -3242,15 +3242,15 @@ export default function StockAnalysisExplorer({
                       <div className="p-3.5 rounded-xl bg-card border border-border/80 flex flex-col justify-between hover:border-border transition-colors">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-ink-faint">Честота</span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-accent text-ink-faint font-semibold">График</span>
+                            <span className="text-[11px] font-bold text-ink-faint">{tx("Честота", "Frequency")}</span>
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-accent text-ink-faint font-semibold">{tx("График", "Schedule")}</span>
                           </div>
                           <span className="text-base font-black text-ink block mt-1">
                             {data.dividends.payoutFrequency || data.dividends.frequency || '—'}
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1 truncate">
-                          {data.dividends.dividendDate && data.dividends.dividendDate !== '—' ? `Плащане: ${data.dividends.dividendDate}` : '—'}
+                          {data.dividends.dividendDate && data.dividends.dividendDate !== '—' ? tx(`Плащане: ${data.dividends.dividendDate}`, `Pay Date: ${data.dividends.dividendDate}`) : '—'}
                         </span>
                       </div>
 
@@ -3259,14 +3259,14 @@ export default function StockAnalysisExplorer({
                         <div>
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold text-ink-faint">Payout Ratio</span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-400 font-semibold">Покритие</span>
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-400 font-semibold">{tx("Покритие", "Coverage")}</span>
                           </div>
                           <span className="text-lg font-black text-indigo-400 block mt-1">
                             {data.dividends.payoutRatio != null ? `${data.dividends.payoutRatio.toFixed(1)}%` : '—'}
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
-                          {data.dividends.payoutRatio == null ? 'Няма данни' : (data.dividends.payoutRatio < 60 ? 'Устойчив (<60%)' : 'Висок дял от печалбата')}
+                          {data.dividends.payoutRatio == null ? tx('Няма данни', 'No data') : (data.dividends.payoutRatio < 60 ? tx('Устойчив (<60%)', 'Sustainable (<60%)') : tx('Висок дял от печалбата', 'High payout share'))}
                         </span>
                       </div>
 
@@ -3274,7 +3274,7 @@ export default function StockAnalysisExplorer({
                       <div className="p-3.5 rounded-xl bg-card border border-border/80 flex flex-col justify-between hover:border-border transition-colors">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-ink-faint">Ръст на дивидента (1Г)</span>
+                            <span className="text-[11px] font-bold text-ink-faint">{tx("Ръст на дивидента (1Г)", "Dividend Growth (1Y)")}</span>
                             <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
                           </div>
                           <span className="text-lg font-black text-emerald-500 block mt-1">
@@ -3282,7 +3282,7 @@ export default function StockAnalysisExplorer({
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
-                          Годишна промяна
+                          {tx("Годишна промяна", "Year-over-year change")}
                         </span>
                       </div>
 
@@ -3290,15 +3290,15 @@ export default function StockAnalysisExplorer({
                       <div className="p-3.5 rounded-xl bg-card border border-border/80 flex flex-col justify-between hover:border-border transition-colors">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-ink-faint">Години пореден ръст</span>
+                            <span className="text-[11px] font-bold text-ink-faint">{tx("Години пореден ръст", "Consecutive Growth Years")}</span>
                             <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
                           </div>
                           <span className="text-lg font-black text-ink block mt-1">
-                            {data.dividends.growthYears ? `${data.dividends.growthYears} г.` : '0 г.'}
+                            {data.dividends.growthYears ? tx(`${data.dividends.growthYears} г.`, `${data.dividends.growthYears} yrs`) : tx('0 г.', '0 yrs')}
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1">
-                          {(data.dividends.growthYears || 0) >= 10 ? 'Дивидентен шампион' : 'Години без намаление'}
+                          {(data.dividends.growthYears || 0) >= 10 ? tx('Дивидентен шампион', 'Dividend Champion') : tx('Години без намаление', 'Years without cut')}
                         </span>
                       </div>
 
@@ -3314,7 +3314,7 @@ export default function StockAnalysisExplorer({
                           </span>
                         </div>
                         <span className="text-[10px] text-ink-faint mt-2 block border-t border-border/40 pt-1 truncate">
-                          Общо: {data.dividends.shareholderYield != null ? `${data.dividends.shareholderYield.toFixed(2)}%` : '—'}
+                          {tx("Общо:", "Total:")} {data.dividends.shareholderYield != null ? `${data.dividends.shareholderYield.toFixed(2)}%` : '—'}
                         </span>
                       </div>
                     </div>
@@ -3340,7 +3340,7 @@ export default function StockAnalysisExplorer({
                                 : 'text-ink-muted hover:text-ink'
                             }`}
                           >
-                            Годишни (Annual)
+                            {tx("Годишни (Annual)", "Annual")}
                           </button>
                           <button
                             type="button"
@@ -3351,7 +3351,7 @@ export default function StockAnalysisExplorer({
                                 : 'text-ink-muted hover:text-ink'
                             }`}
                           >
-                            Тримесечни (Quarterly)
+                            {tx("Тримесечни (Quarterly)", "Quarterly")}
                           </button>
                         </div>
                       </div>
@@ -3387,12 +3387,12 @@ export default function StockAnalysisExplorer({
                                         {entry?.payload?.displayPeriod || label}
                                       </span>
                                       <div className="flex items-center justify-between gap-3 text-xs">
-                                        <span className="text-ink-muted">Дивидент на акция:</span>
+                                        <span className="text-ink-muted">{tx("Дивидент на акция:", "Dividend per share:")}</span>
                                         <span className="font-bold text-emerald-500 font-mono">{currencySymbol}{amt.toFixed(4)}</span>
                                       </div>
                                       {growth != null && (
                                         <div className="flex items-center justify-between gap-3 text-xs">
-                                          <span className="text-ink-muted">Годишен ръст (YoY):</span>
+                                          <span className="text-ink-muted">{tx("Годишен ръст (YoY):", "YoY Growth:")}</span>
                                           <span className={`font-bold font-mono ${growth >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                                             {growth > 0 ? `+${growth.toFixed(1)}%` : `${growth.toFixed(1)}%`}
                                           </span>
@@ -3413,8 +3413,8 @@ export default function StockAnalysisExplorer({
                         </div>
                       ) : (
                         <div className="py-12 text-center text-xs text-ink-muted space-y-1">
-                          <p className="font-semibold text-ink">Няма регистрирана история на дивидентни плащания</p>
-                          <p className="text-ink-faint">Компанията не е разпределяла дивиденти в изследвания период.</p>
+                          <p className="font-semibold text-ink">{tx("Няма регистрирана история на дивидентни плащания", "No dividend payment history recorded")}</p>
+                          <p className="text-ink-faint">{tx("Компанията не е разпределяла дивиденти в изследвания период.", "The company has not distributed dividends during this period.")}</p>
                         </div>
                       )}
                     </div>
@@ -3506,7 +3506,7 @@ export default function StockAnalysisExplorer({
                                   </td>
                                   <td className="py-2.5 px-3 text-center whitespace-nowrap">
                                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-accent text-ink-faint border border-border/50">
-                                      {p.type || 'Редовен'}
+                                      {p.type || tx('Редовен', 'Regular')}
                                     </span>
                                   </td>
                                 </tr>
@@ -3514,7 +3514,7 @@ export default function StockAnalysisExplorer({
                             ) : (
                               <tr>
                                 <td colSpan={5} className="py-8 text-center text-ink-muted">
-                                  {dividendSearchQuery ? 'Няма намерени записи, отговарящи на филтъра.' : 'Няма данни за изплатени дивиденти.'}
+                                  {dividendSearchQuery ? tx('Няма намерени записи, отговарящи на филтъра.', 'No records matching the filter.') : tx('Няма данни за изплатени дивиденти.', 'No dividend payment data available.')}
                                 </td>
                               </tr>
                             )}
@@ -3526,7 +3526,7 @@ export default function StockAnalysisExplorer({
                       {totalDividendPages > 1 && (
                         <div className="flex items-center justify-between pt-3 border-t border-border/50 text-xs">
                           <span className="text-ink-faint">
-                            Страница {dividendCurrentPage} от {totalDividendPages} ({filteredDividendPayouts.length} записа)
+                            {tx(`Страница ${dividendCurrentPage} от ${totalDividendPages} (${filteredDividendPayouts.length} записа)`, `Page ${dividendCurrentPage} of ${totalDividendPages} (${filteredDividendPayouts.length} records)`)}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
@@ -3536,7 +3536,7 @@ export default function StockAnalysisExplorer({
                               className="px-2.5 py-1 rounded-md bg-accent hover:bg-accent/80 border border-border/70 text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 font-semibold"
                             >
                               <ChevronLeft className="w-3.5 h-3.5" />
-                              <span>Предишна</span>
+                              <span>{tx("Предишна", "Previous")}</span>
                             </button>
                             <button
                               type="button"
@@ -3544,7 +3544,7 @@ export default function StockAnalysisExplorer({
                               disabled={dividendCurrentPage === totalDividendPages}
                               className="px-2.5 py-1 rounded-md bg-accent hover:bg-accent/80 border border-border/70 text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 font-semibold"
                             >
-                              <span>Следваща</span>
+                              <span>{tx("Следваща", "Next")}</span>
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>
                           </div>
@@ -3677,7 +3677,7 @@ export default function StockAnalysisExplorer({
                               </table>
                             </div>
                           ) : (
-                            <p className="text-xs text-ink-faint">Няма налични данни за изпълнителното ръководство.</p>
+                            <p className="text-xs text-ink-faint">{tx("Няма налични данни за изпълнителното ръководство.", "No executive leadership data available.")}</p>
                           )}
                         </div>
                       </div>
@@ -3955,13 +3955,13 @@ export default function StockAnalysisExplorer({
                             const pt = payload[0].payload;
                             return (
                               <div className="bg-stone-950/95 border border-indigo-500/40 rounded-xl px-3 py-2 shadow-xl text-xs space-y-1">
-                                <div className="text-stone-400 font-medium">{pt.period} (Край: {currentStatementTable.periodEndDates?.[pt.period] || getPeriodEndDate(pt.period)})</div>
+                                <div className="text-stone-400 font-medium">{pt.period} ({tx("Край:", "Ended:")} {currentStatementTable.periodEndDates?.[pt.period] || getPeriodEndDate(pt.period)})</div>
                                 <div className="font-mono font-black text-sm text-indigo-400">
                                   {pt.formatted}
                                 </div>
                                 {pt.yoyGrowth != null && (
                                   <div className={`text-[11px] font-bold ${pt.yoyGrowth >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pt.yoyGrowth >= 0 ? '+' : ''}{pt.yoyGrowth}% спрямо предходен
+                                    {pt.yoyGrowth >= 0 ? '+' : ''}{pt.yoyGrowth}% {tx("спрямо предходен", "vs prior period")}
                                   </div>
                                 )}
                               </div>
@@ -4072,7 +4072,7 @@ export default function StockAnalysisExplorer({
                   type="button"
                   onClick={() => setOverviewValuationModalKey(null)}
                   className="p-1.5 rounded-lg border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink transition-colors cursor-pointer"
-                  aria-label="Затвори"
+                  aria-label={tx("Затвори", "Close")}
                 >
                   <X className="w-4 h-4" />
                 </button>

@@ -5,6 +5,7 @@ import { X, ExternalLink, HelpCircle, Sparkles, Moon, Sun, ChevronDown, ChevronU
 import { FundamentalData } from 'react-ts-tradingview-widgets';
 import { getTradingViewSymbol } from '../utils/tvSymbolMap';
 import { getStockEarningsData, StockEarningsData } from '../utils/stockFinancials';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Props { 
   stock: Stock; 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function EarningsModal({ stock, onClose }: Props) {
+  const { tx } = useLanguage();
   const [showFullWidget, setShowFullWidget] = useState(false);
   const [data, setData] = useState<StockEarningsData>(() => getStockEarningsData(stock));
 
@@ -87,7 +89,7 @@ export default function EarningsModal({ stock, onClose }: Props) {
               </h2>
               <button 
                 className="text-stone-400 hover:text-stone-200 transition-colors"
-                title="Отчети за приходи и печалба (TradingView Data)"
+                title={tx('Отчети за приходи и печалба (TradingView Data)', 'Earnings & Revenue reports (TradingView Data)')}
               >
                 <HelpCircle size={16} />
               </button>
@@ -97,7 +99,7 @@ export default function EarningsModal({ stock, onClose }: Props) {
           <button 
             onClick={onClose}
             className="p-1.5 hover:bg-[#2a2e39] rounded-full transition-colors text-stone-400 hover:text-white cursor-pointer"
-            title="Затвори"
+            title={tx('Затвори', 'Close')}
           >
             <X size={20} />
           </button>
@@ -220,7 +222,7 @@ export default function EarningsModal({ stock, onClose }: Props) {
             className="inline-flex items-center gap-1.5 text-xs text-[#14b8a6] hover:text-[#2dd4bf] transition-colors font-bold no-underline"
           >
             <ExternalLink size={13} />
-            Пълен отчет в TradingView
+            {tx('Пълен отчет в TradingView', 'Full report on TradingView')}
           </a>
           <span className="text-[11px] text-stone-400 font-medium">
             {stock.companyName} ({stock.ticker})

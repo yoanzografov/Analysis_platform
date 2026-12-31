@@ -219,7 +219,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
       })
       .catch((err: any) => {
         if (cancelled) return;
-        setError(err?.message || 'Грешка при зареждане на оперативните метрики');
+        setError(err?.message || tx('Грешка при зареждане на оперативните метрики', 'Error loading operational metrics'));
         setLoading(false);
       });
 
@@ -789,7 +789,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-2.5 py-1.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-[11px] font-bold text-ink-muted hover:text-indigo-400 inline-flex items-center gap-1 transition-colors"
-                  title="Отвори в StockAnalysis.com"
+                  title={tx('Отвори в StockAnalysis.com', 'Open on StockAnalysis.com')}
                 >
                   <span>StockAnalysis</span>
                   <ExternalLink className="w-3 h-3" />
@@ -800,7 +800,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                 type="button"
                 onClick={() => setReloadNonce((n) => n + 1)}
                 className="p-1.5 rounded-xl border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink transition-colors cursor-pointer"
-                title="Опресни данните"
+                title={tx('Опресни данните', 'Refresh data')}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -915,7 +915,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                                     type="button"
                                     onClick={() => setModalSeries({ series: row, group })}
                                     className="p-1 rounded-md text-ink-faint hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors shrink-0 cursor-pointer"
-                                    title={`Виж графика за ${row.name}`}
+                                    title={tx(`Виж графика за ${row.name}`, `View chart for ${row.name}`)}
                                   >
                                     <BarChart2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1069,7 +1069,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
               </div>
 
               <span className="text-[11px] font-mono text-ink-faint">
-                {breakdownState.chartData.length} периода
+                {breakdownState.chartData.length} {tx('периода', 'periods')}
               </span>
             </div>
 
@@ -1347,7 +1347,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                   type="button"
                   onClick={() => setActiveView('overview')}
                   className="p-1.5 rounded-lg border border-border bg-bg hover:bg-card-hover text-ink-muted hover:text-ink transition-colors cursor-pointer shrink-0"
-                  title="Обратно към Metrics"
+                  title={tx('Обратно към Metrics', 'Back to Metrics')}
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
@@ -1448,7 +1448,7 @@ export default function StockMetricsView({ ticker, companyName, exchange }: Prop
                   {data.companyName} {activeSinglePage.name} {chartMode === 'growth' ? 'Growth (YoY)' : ''}
                 </div>
                 <span className="text-[11px] font-mono text-ink-faint">
-                  {singleMetricState.chartAsc.length} периода
+                  {singleMetricState.chartAsc.length} {tx('периода', 'periods')}
                 </span>
               </div>
 

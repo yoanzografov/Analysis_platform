@@ -90,9 +90,9 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
   }).length;
 
   const signalData = [
-    { name: tx('КУПУВАЙ (BUY)', 'BUY'), value: signalBuyCount, color: 'var(--color-chart-buy)' },
-    { name: tx('ПРОДАВАЙ (SELL)', 'SELL'), value: signalSellCount, color: 'var(--color-chart-sell)' },
-    { name: tx('ИЗЧАКАЙ (HOLD)', 'HOLD'), value: signalHoldCount, color: 'var(--color-chart-hold)' },
+    { name: 'BUY', value: signalBuyCount, color: 'var(--color-chart-buy)' },
+    { name: 'SELL', value: signalSellCount, color: 'var(--color-chart-sell)' },
+    { name: 'HOLD', value: signalHoldCount, color: 'var(--color-chart-hold)' },
   ].filter(d => d.value > 0);
 
   // 3. Count Over/Under column values strictly
@@ -385,7 +385,7 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
  </span>
  <div className="flex items-center gap-1.5">
  <h3 className="text-xs sm:text-xs uppercase font-extrabold text-ink font-sans tabular-nums tracking-tight mb-2">
- {tx('Съотношение Купувай / Продавай / Изчакай', 'Buy / Sell / Hold Breakdown')}
+ {tx('Съотношение BUY / SELL / HOLD', 'BUY / SELL / HOLD Breakdown')}
  </h3>
   <div className="group/info relative flex items-center -mt-2">
     <Info className="w-3.5 h-3.5 text-ink-faint hover:text-ink cursor-pointer transition-colors" />
@@ -401,9 +401,9 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
       ) : (
         <>Сигналът се изчислява автоматично спрямо <strong>52-Week Low</strong> и <strong>52-Week High</strong>:<br/><br/>
         <span className="text-yellow-300 font-sans tabular-nums text-xs block mb-2">IF(Цена ≤ 52W-Low × {1 + signalThreshold/100} → Buy<br/>IF(Цена ≥ 52W-High × {1 - signalThreshold/100} → Sell<br/>иначе → Hold)</span>
-        <span className="text-emerald-400 font-bold">КУПУВАЙ</span> = Цената е до {signalThreshold}% над 52-Week Low (евтина!)<br/>
-        <span className="text-amber-400 font-bold">ИЗЧАКАЙ</span> = Цената е между двата прага<br/>
-        <span className="text-rose-400 font-bold">ПРОДАВАЙ</span> = Цената е до {signalThreshold}% под 52-Week High (скъпа!)<br/><br/>
+        <span className="text-emerald-400 font-bold">BUY</span> = Цената е до {signalThreshold}% над 52-Week Low (евтина!)<br/>
+        <span className="text-amber-400 font-bold">HOLD</span> = Цената е между двата прага<br/>
+        <span className="text-rose-400 font-bold">SELL</span> = Цената е до {signalThreshold}% под 52-Week High (скъпа!)<br/><br/>
         Сигналът се изчислява <strong>винаги автоматично</strong> — ръчна промяна не се запазва.<br/><br/>
         Натисни всеки сегмент за да филтрираш таблицата по сигнал.</>
       )}
@@ -490,9 +490,9 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
               ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/50'
               : 'bg-bg border-border/30 hover:bg-emerald-500/10 hover:border-emerald-500/50'
           }`}
- title={tx('Филтрирай компании по Сигнал КУПУВАЙ', 'Filter by BUY signal')}
+ title={tx('Филтрирай компании по Сигнал BUY', 'Filter by BUY signal')}
  >
- <div className="text-xs text-ink-faint uppercase font-bold tracking-tight">{tx('КУПУВАЙ', 'BUY')}</div>
+ <div className="text-xs text-ink-faint uppercase font-bold tracking-tight">BUY</div>
  <div className="text-xs font-extrabold text-[#10b981]">{signalBuyCount}</div>
  </button>
         <button
@@ -502,9 +502,9 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
               ? 'bg-rose-500/20 border-rose-500 ring-2 ring-rose-500/50'
               : 'bg-bg border-border/30 hover:bg-rose-500/10 hover:border-rose-500/50'
           }`}
- title={tx('Филтрирай компании по Сигнал ПРОДАВАЙ', 'Filter by SELL signal')}
+ title={tx('Филтрирай компании по Сигнал SELL', 'Filter by SELL signal')}
  >
- <div className="text-xs text-ink-faint uppercase font-bold tracking-tight">{tx('ПРОДАВАЙ', 'SELL')}</div>
+ <div className="text-xs text-ink-faint uppercase font-bold tracking-tight">SELL</div>
  <div className="text-xs font-extrabold text-[#f43f5e]">{signalSellCount}</div>
  </button>
         <button
@@ -514,9 +514,9 @@ export default function BentoCharts({ stocks, activeFilter, onSetActiveFilter, b
               ? 'bg-amber-500/20 border-amber-500 ring-2 ring-amber-500/50'
               : 'bg-bg border-border/30 hover:bg-amber-500/10 hover:border-amber-500/50'
           }`}
- title={tx('Филтрирай компании по Сигнал ИЗЧАКАЙ', 'Filter by HOLD signal')}
+ title={tx('Филтрирай компании по Сигнал HOLD', 'Filter by HOLD signal')}
  >
- <div className="text-xs text-ink-faint uppercase font-bold tracking-tight">{tx('ИЗЧАКАЙ', 'HOLD')}</div>
+ <div className="text-xs text-ink-faint uppercase font-bold tracking-tight">HOLD</div>
  <div className="text-xs font-extrabold text-amber-800">{signalHoldCount}</div>
  </button>
  </div>

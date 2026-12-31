@@ -475,27 +475,27 @@ export default function StockTable({
  const parsedCurrentPrice = editCurrentPrice === '' ? original.currentPrice : parseFloat(editCurrentPrice.replace(',', '.'));
 
  if (parsedFair !== null && isNaN(parsedFair)) {
- alert('Моля, въведете валидна справедлива цена.');
+ alert(tx('Моля, въведете валидна справедлива цена.', 'Please enter a valid Fair Value price.'));
  return;
  }
 
  if (parsedPriceOfCalc !== null && isNaN(parsedPriceOfCalc)) {
- alert('Моля, въведете валидна цена на изчисление (Calculated Price).');
+ alert(tx('Моля, въведете валидна цена на изчисление (Calculated Price).', 'Please enter a valid Calculated Price.'));
  return;
  }
 
  if (parsedLow52 !== null && isNaN(parsedLow52)) {
- alert('Моля, въведете валидна 52 Low стойност.');
+ alert(tx('Моля, въведете валидна 52 Low стойност.', 'Please enter a valid 52-Week Low value.'));
  return;
  }
 
  if (parsedHigh52 !== null && isNaN(parsedHigh52)) {
- alert('Моля, въведете валидна 52 High стойност.');
+ alert(tx('Моля, въведете валидна 52 High стойност.', 'Please enter a valid 52-Week High value.'));
  return;
  }
 
  if (isNaN(parsedCurrentPrice) || parsedCurrentPrice <= 0) {
- alert('Моля, въведете валидна текуща цена (по-голяма от 0).');
+ alert(tx('Моля, въведете валидна текуща цена (по-голяма от 0).', 'Please enter a valid current price (greater than 0).'));
  return;
  }
 
@@ -546,12 +546,12 @@ export default function StockTable({
  const resolvedCompanyName = parsedTicker.companyName || parsedFromName?.companyName || newCompanyName.trim();
 
  if (!tickerUpper) {
- alert('Моля, въведете валиден тикер.');
+ alert(tx('Моля, въведете валиден тикер.', 'Please enter a valid ticker.'));
  return;
  }
 
  if (stocks.some(s => s.ticker.toUpperCase() === tickerUpper)) {
- alert(`Акция с тикер ${tickerUpper} вече съществува в списъка!`);
+ alert(tx(`Акция с тикер ${tickerUpper} вече съществува в списъка!`, `A stock with ticker ${tickerUpper} already exists in the list!`));
  return;
  }
 
@@ -577,11 +577,11 @@ export default function StockTable({
  const fairPriceNum = newFairPrice.trim() === '' ? null : parseFloat(newFairPrice);
 
  if (priceOfCalcNum !== null && isNaN(priceOfCalcNum)) {
- alert('Моля, въведете валидна цена на изчисление.');
+ alert(tx('Моля, въведете валидна цена на изчисление.', 'Please enter a valid Calculated Price.'));
  return;
  }
  if (fairPriceNum !== null && isNaN(fairPriceNum)) {
- alert('Моля, въведете валидна справедлива цена.');
+ alert(tx('Моля, въведете валидна справедлива цена.', 'Please enter a valid Fair Value price.'));
  return;
  }
 
@@ -878,7 +878,7 @@ export default function StockTable({
       setIsChecklistOpen(true);
     }}
     className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase transition-all rounded-md border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500 text-cyan-400 hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
-    title={currentUser ? "Отвори Check List за анализ на акции" : "Check List (Изисква регистрация)"}
+    title={currentUser ? tx('Отвори Check List за анализ на акции', 'Open Stock Analysis Checklist') : tx('Check List (Изисква регистрация)', 'Check List (Sign in required)')}
   >
     <CheckSquare className="w-3.5 h-3.5" />
     <span>Check List</span>
@@ -897,7 +897,7 @@ export default function StockTable({
       setIsDcfModalOpen(true);
     }}
     className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase transition-all rounded-md border border-blue-500/40 bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
-    title={currentUser ? "Отвори DCF Calculator (Discounted Cash Flow)" : "DCF Calculator (Изисква регистрация)"}
+    title={currentUser ? tx('Отвори DCF Calculator (Discounted Cash Flow)', 'Open DCF Calculator (Discounted Cash Flow)') : tx('DCF Calculator (Изисква регистрация)', 'DCF Calculator (Sign in required)')}
   >
     <Calculator className="w-3.5 h-3.5" />
     <span>DCF Calculator</span>
@@ -916,7 +916,7 @@ export default function StockTable({
       setIsFairValueModalOpen(true);
     }}
     className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase transition-all rounded-md border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500 text-indigo-400 hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
-    title={currentUser ? "Отвори Fair Value Calculator" : "Fair Value Calculator (Изисква регистрация)"}
+    title={currentUser ? tx('Отвори Fair Value Calculator', 'Open Fair Value Calculator') : tx('Fair Value Calculator (Изисква регистрация)', 'Fair Value Calculator (Sign in required)')}
   >
     <Calculator className="w-3.5 h-3.5" />
     <span>Fair Value</span>
@@ -926,19 +926,19 @@ export default function StockTable({
  {/* Special badges when filtering by signals or buy/sell from the charts */}
  {activeFilter.type === 'signal' && activeFilter.value === 'buy' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-[#10b981] text-black border-[#10b981]/50 flex items-center gap-1 shrink-0 shadow-sm">
- {tx('Активен Сигнал: КУПУВАЙ', 'Signal: BUY')} ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'buy').length})
+ {tx('Активен Сигнал: BUY', 'Signal: BUY')} ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'buy').length})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-900 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
  {activeFilter.type === 'signal' && activeFilter.value === 'sell' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-[#f43f5e] text-white border-[#f43f5e]/50 flex items-center gap-1 shrink-0 shadow-sm">
- {tx('Активен Сигнал: ПРОДАВАЙ', 'Signal: SELL')} ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'sell').length})
+ {tx('Активен Сигнал: SELL', 'Signal: SELL')} ({stocks.filter(s => s.signal?.trim().toLowerCase() === 'sell').length})
  <button onClick={() => { onSetActiveFilter({ type: 'all', value: 'all' }); setCurrentPage(1); }} className="hover:text-red-200 ml-1 font-bold cursor-pointer">×</button>
  </span>
  )}
  {activeFilter.type === 'signal' && activeFilter.value === 'hold' && (
  <span className="px-2.5 py-1 text-xs font-sans tabular-nums font-extrabold uppercase rounded-md border bg-amber-500/20 text-amber-400 border-amber-500/40 flex items-center gap-1 shrink-0 shadow-sm">
- {tx('Активен Сигнал: ИЗЧАКАЙ', 'Signal: HOLD')} ({stocks.filter(s => {
+ {tx('Активен Сигнал: HOLD', 'Signal: HOLD')} ({stocks.filter(s => {
    const val = s.signal?.trim().toLowerCase();
    return val === 'hold' || val === 'изчакай' || !val || val === '-';
  }).length})
@@ -1355,9 +1355,9 @@ export default function StockTable({
                 title={
                   currentUser
                     ? (hasSaved
-                        ? `Checklist (C) - Отвори попълнен Checklist за ${stock.ticker}`
-                        : `Checklist (C) - Отвори Stock Valuation Checklist за ${stock.ticker}`)
-                    : `Checklist (C) (Изисква регистрация)`
+                        ? tx(`Checklist (C) - Отвори попълнен Checklist за ${stock.ticker}`, `Checklist (C) - Open completed Checklist for ${stock.ticker}`)
+                        : tx(`Checklist (C) - Отвори Stock Valuation Checklist за ${stock.ticker}`, `Checklist (C) - Open Stock Valuation Checklist for ${stock.ticker}`))
+                    : tx('Checklist (C) (Изисква регистрация)', 'Checklist (C) (Sign in required)')
                 }
               >
                 C
@@ -1370,7 +1370,7 @@ export default function StockTable({
           <button
             onClick={() => {
               if (!currentUser) {
-                onRequireAuth?.('Ценови известия');
+                onRequireAuth?.(tx('Ценови известия', 'Price Alerts'));
                 return;
               }
               setAlertModalTicker(stock.ticker);
@@ -1380,7 +1380,7 @@ export default function StockTable({
               setIsQuickAlertOpen(true);
             }}
             className="w-5 h-5 rounded-full bg-indigo-500/10 hover:bg-indigo-500 text-indigo-400 hover:text-white border border-indigo-500/30 font-black text-[10px] leading-none transition-all flex items-center justify-center shadow-2xs cursor-pointer"
-            title={currentUser ? "Заложи персонализирано известие за цена за тази акция" : "Известие (Изисква регистрация)"}
+            title={currentUser ? tx('Заложи персонализирано известие за цена за тази акция', 'Set a custom price alert for this stock') : tx('Известие (Изисква регистрация)', 'Price Alert (Sign in required)')}
           >
             🔔
           </button>
@@ -1495,7 +1495,7 @@ export default function StockTable({
   </span>
  ) : (
  <span className="bg-[#D9D8D5] text-ink border border-border/30 px-2.5 py-0.5 text-xs font-bold uppercase rounded-full">
- {stock.buySell}
+ {stock.buySell === 'ДРУГИ' ? tx('ДРУГИ', 'OTHER') : stock.buySell}
  </span>
  )}
  </td>
@@ -1523,7 +1523,7 @@ export default function StockTable({
  value={editProfileLink}
  onChange={e => setEditProfileLink(e.target.value)}
  className="w-full bg-bg rounded-2xl text-left font-sans text-xs text-ink border border-border px-1 py-0.5 rounded-md focus:outline-none"
- placeholder="Сектор"
+ placeholder={tx('Сектор', 'Sector')}
  />
  ) : (
  <span className="inline-block px-1.5 py-0.5 text-xs font-sans font-medium text-ink bg-border rounded-sm whitespace-nowrap">
@@ -1548,21 +1548,21 @@ export default function StockTable({
      if (sig === 'buy') {
        return (
          <span className="inline-block w-24 text-center bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/30 py-0.5 text-xs font-extrabold uppercase tracking-wide rounded-full shadow-2xs">
-           {tx('КУПУВАЙ', 'BUY')}
+           BUY
          </span>
        );
      }
      if (sig === 'sell') {
        return (
          <span className="inline-block w-24 text-center bg-[#f43f5e]/15 text-[#f43f5e] border border-[#f43f5e]/30 py-0.5 text-xs font-extrabold uppercase tracking-wide rounded-full shadow-2xs">
-           {tx('ПРОДАВАЙ', 'SELL')}
+           SELL
          </span>
        );
      }
      if (sig === 'hold' || sig === 'изчакай') {
        return (
          <span className="inline-block w-24 text-center bg-amber-500/15 text-amber-400 border border-amber-500/30 py-0.5 text-xs font-extrabold uppercase tracking-wide rounded-full shadow-2xs">
-           {tx('ИЗЧАКАЙ', 'HOLD')}
+           HOLD
          </span>
        );
      }
@@ -1622,7 +1622,7 @@ export default function StockTable({
  <button
  onClick={() => startInlineEdit(stock)}
  className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-hover/cell:opacity-100 text-ink-faint hover:text-ink transition-opacity p-0.5 shrink-0"
- title="Редактирай 52W High"
+ title={tx('Редактирай 52W High', 'Edit 52W High')}
  >
   <span />
  </button>
@@ -1641,7 +1641,7 @@ export default function StockTable({
  {isEditing ? (
  <input
  type="text"
- placeholder="AI Линк..."
+ placeholder={tx('AI Линк...', 'AI Link...')}
  value={editAiAnalysis}
  onChange={e => setEditAiAnalysis(e.target.value)}
  className="w-full bg-bg rounded-2xl text-xs text-ink border border-border p-1 focus:outline-none focus:border-indigo-500 font-sans tabular-nums"
@@ -1652,7 +1652,7 @@ export default function StockTable({
  target="_blank"
  rel="noopener noreferrer"
  className="inline-flex items-center justify-center p-1.5 rounded-full bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 transition-colors"
- title="Отвори AI Анализа"
+ title={tx('Отвори AI Анализа', 'Open AI Analysis')}
  >
  <Sparkles className="w-3.5 h-3.5" />
  </a>
@@ -1664,7 +1664,7 @@ export default function StockTable({
    onSelectStockForAi(stock);
  }}
  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-400 text-[10.5px] font-bold transition-colors cursor-pointer"
- title={`Стартирай AI Анализ за ${stock.ticker}`}
+ title={tx(`Стартирай AI Анализ за ${stock.ticker}`, `Run AI Analysis for ${stock.ticker}`)}
  >
  <Sparkles className="w-3 h-3" />
  <span>AI</span>
@@ -1679,14 +1679,14 @@ export default function StockTable({
  <button
  onClick={() => handleSaveClick(stock.ticker)}
  className="p-1 rounded-md bg-emerald-700 text-ink hover:bg-[#10b981] duration-100 border border-emerald-800 cursor-pointer"
- title="Запази"
+ title={tx('Запази', 'Save')}
  >
  <Check className="w-3 h-3" />
  </button>
  <button
  onClick={cancelInlineEdit}
  className="p-1 rounded-md bg-red-700 text-ink hover:bg-red-800 duration-100 border border-red-850 cursor-pointer"
- title="Отказ"
+ title={tx('Отказ', 'Cancel')}
  >
  <X className="w-3 h-3" />
  </button>

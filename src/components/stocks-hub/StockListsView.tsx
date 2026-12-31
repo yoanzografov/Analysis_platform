@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ListFilter, ArrowLeft, Download, ChevronRight } from 'lucide-react';
 import { HubStockRow, fmtCompactMoney, fmtPrice, fmtPct, fmtRatio, exportCsv } from './types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ListMeta {
   id: string;
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export default function StockListsView({ onSelectSymbol }: Props) {
+  const { tx } = useLanguage();
   const [catalog, setCatalog] = useState<ListMeta[]>([]);
   const [activeList, setActiveList] = useState<(ListMeta & { rows: HubStockRow[]; totalCount: number }) | null>(null);
   const [loadingList, setLoadingList] = useState(false);
@@ -50,9 +52,9 @@ export default function StockListsView({ onSelectSymbol }: Props) {
               onClick={() => setActiveList(null)}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 cursor-pointer mb-1.5"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Всички списъци
+              <ArrowLeft className="w-3.5 h-3.5" /> {tx('Всички списъци', 'All Lists')}
             </button>
-            <h2 className="text-xl font-black text-ink tracking-tight">{activeList.titleBg}</h2>
+            <h2 className="text-xl font-black text-ink tracking-tight">{tx(activeList.titleBg, activeList.title)}</h2>
             <p className="text-xs text-ink-muted mt-0.5">{activeList.description}</p>
           </div>
           <button
@@ -121,15 +123,18 @@ export default function StockListsView({ onSelectSymbol }: Props) {
       <div>
         <h2 className="text-xl font-black text-ink tracking-tight flex items-center gap-2">
           <ListFilter className="w-5 h-5 text-indigo-400" />
-          <span>Списъци с акции (Stock Lists)</span>
+          <span>{tx('Списъци с акции (Stock Lists)', 'Stock Lists')}</span>
         </h2>
         <p className="text-xs text-ink-muted mt-0.5">
-          Тематични, индексни, дивидентни и фундаментални класации с живи котировки.
+          {tx(
+            'Тематични, индексни, дивидентни и фундаментални класации с живи котировки.',
+            'Thematic, index, dividend, and fundamental rankings with live quotes.'
+          )}
         </p>
       </div>
 
       {loadingList && (
-        <div className="text-xs text-indigo-400 font-bold animate-pulse">Зареждане на списъка на живо...</div>
+        <div className="text-xs text-indigo-400 font-bold animate-pulse">{tx('Зареждане на списъка на живо...', 'Loading live list...')}</div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -147,7 +152,7 @@ export default function StockListsView({ onSelectSymbol }: Props) {
                   className="w-full text-left p-2.5 rounded-lg border border-transparent hover:border-indigo-500/35 hover:bg-indigo-500/8 transition-all cursor-pointer flex items-center justify-between gap-2 group"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-ink group-hover:text-indigo-400 transition-colors">{item.titleBg}</div>
+                    <div className="text-xs font-bold text-ink group-hover:text-indigo-400 transition-colors">{tx(item.titleBg, item.title)}</div>
                     <div className="text-[11px] text-ink-faint truncate">{item.description}</div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-ink-faint group-hover:text-indigo-400 shrink-0" />
