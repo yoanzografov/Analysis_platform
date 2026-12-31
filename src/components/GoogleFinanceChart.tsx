@@ -413,11 +413,11 @@ export default function GoogleFinanceChart({
                 ✕
               </button>
             </span>
-          ) : (
+          ) : chartPoints.length > 0 ? (
             <span className={`text-[11px] font-mono font-bold ${overallReturn.isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
               {overallReturn.isPositive ? '+' : ''}{overallReturn.pct.toFixed(2)}%
             </span>
-          )}
+          ) : null}
 
           <button
             type="button"
@@ -436,6 +436,14 @@ export default function GoogleFinanceChart({
           <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 text-xs font-semibold text-ink-faint bg-card/60 backdrop-blur-2xs rounded-lg">
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-400" />
             <span>{tx('Зареждане на графика...', 'Loading chart...')}</span>
+          </div>
+        )}
+
+        {!isLoading && !cleanTicker && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+            <span className="text-xs font-medium text-ink-faint">
+              {tx('Въведете тикър, за да се зареди графиката', 'Enter a ticker to load the price chart')}
+            </span>
           </div>
         )}
 
@@ -474,17 +482,19 @@ export default function GoogleFinanceChart({
                   strokeDasharray="2 2"
                 />
                 {/* Y-axis label on RIGHT (StockAnalysis Style) */}
-                <text
-                  x={margin.left + plotWidth + 6}
-                  y={y + 3.5}
-                  fill="currentColor"
-                  className="text-ink-faint"
-                  fontSize={10.5}
-                  fontWeight={500}
-                  fontFamily="monospace"
-                >
-                  {tickVal.toFixed(2)}
-                </text>
+                {chartPoints.length > 0 && (
+                  <text
+                    x={margin.left + plotWidth + 6}
+                    y={y + 3.5}
+                    fill="currentColor"
+                    className="text-ink-faint"
+                    fontSize={10.5}
+                    fontWeight={500}
+                    fontFamily="monospace"
+                  >
+                    {tickVal.toFixed(2)}
+                  </text>
+                )}
               </g>
             );
           })}

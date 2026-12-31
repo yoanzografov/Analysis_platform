@@ -501,7 +501,7 @@ export default function App() {
           setActiveMainTab('ai');
           activeMainTabRef.current = 'ai';
         } else if (hash === 'fair-value-suite' || hash === 'fair-value-platform') {
-          if (tickerParam) setFairValueSuiteTicker(tickerParam);
+          setFairValueSuiteTicker(tickerParam || '');
           setActiveMainTab('fair-value-suite');
           activeMainTabRef.current = 'fair-value-suite';
         } else if (hash === 'other') {

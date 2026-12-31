@@ -324,7 +324,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const [quickEps, setQuickEps] = useState<number | null>(state.pe.baseValue);
   const [quickFcf, setQuickFcf] = useState<number | null>(state.fcfMultiple.baseValue);
   const [quickEbitda, setQuickEbitda] = useState<number | null>(
-    state.evEbitda.scenarios.optimistic.baseMetric ?? 6082000
+    state.evEbitda.scenarios.optimistic.baseMetric ?? null
   );
   const [quickDividend, setQuickDividend] = useState<number | null>(state.dividends.baseValue);
   const [quickCash, setQuickCash] = useState<number | null>(state.dcf10.cash ?? 0);
@@ -361,7 +361,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
         setQuickShares(state.dcf10.sharesOutstanding);
         setQuickEps(state.pe.baseValue);
         setQuickFcf(state.fcfMultiple.baseValue);
-        setQuickEbitda(state.evEbitda.scenarios.optimistic.baseMetric ?? 6082000);
+        setQuickEbitda(state.evEbitda.scenarios.optimistic.baseMetric ?? null);
         setQuickDividend(state.dividends.baseValue);
         setQuickCash(state.dcf10.cash ?? 0);
         setQuickDebt(state.dcf10.totalDebt ?? 0);
@@ -575,9 +575,19 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   };
 
   // Auto-load live data when selectedTicker prop is passed (e.g. from Interactive Table "Calc" or Stocks header)
+  // Or cleanly reset when startEmpty is true and no ticker is specified
   useEffect(() => {
     const clean = (selectedTicker || '').trim().toUpperCase();
-    if (!clean || lastAutoLoadedTickerRef.current === clean) return;
+    if (!clean) {
+      if (startEmpty) {
+        lastAutoLoadedTickerRef.current = '';
+        setLastLiveTickerData(null);
+        setState(createEmptySuiteState());
+        setChecklistClearSignal((n) => n + 1);
+      }
+      return;
+    }
+    if (lastAutoLoadedTickerRef.current === clean) return;
     lastAutoLoadedTickerRef.current = clean;
     let active = true;
     const controller = new AbortController();
@@ -597,7 +607,7 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
       active = false;
       controller.abort();
     };
-  }, [selectedTicker]);
+  }, [selectedTicker, startEmpty]);
 
   // Continuously notify parent (e.g. StockCalcWindow) of current composite Fair Value & Market Price
   useEffect(() => {
