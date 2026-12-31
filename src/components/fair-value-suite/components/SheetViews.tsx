@@ -1885,8 +1885,14 @@ export const PeterLynchView: React.FC<{
           {/* Growth Rate Input */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-ink dark:text-white">
-                {tx('1. Очакван Ръст (Growth Rate C14, като число за %)', '1. Expected Growth Rate (C14, as % number)')}
+              <span className="font-bold text-ink dark:text-white inline-flex items-center gap-1.5">
+                {tx('1. Очакван Ръст (Growth Rate)', '1. Expected Growth Rate')}
+                <InfoBadge
+                  title={tx('Очакван годишен ръст (Growth Rate)', 'Expected Annual Growth Rate')}
+                  textBg="Средногодишният темп на растеж на печалбата (в %), въведен като число (напр. 17.4 за 17.4%). По подразбиране се попълва автоматично от 5-годишния среден YoY ръст на Net Income, ограничен по класическото правило на Питър Линч между 5% и 25%."
+                  textEn="Expected annual earnings growth rate entered as a percentage number (e.g., 17.4 for 17.4%). Auto-populated from the 5-year average YoY Net Income growth, capped between 5% and 25% per Peter Lynch's classic guideline."
+                  formula="5Y Avg YoY Net Income Growth (capped 5% – 25%)"
+                />
               </span>
               <YellowNumberInput
                 value={state.growthRateInput}
@@ -1916,8 +1922,14 @@ export const PeterLynchView: React.FC<{
           {/* EPS TTM */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-ink dark:text-white">
-                {tx('2. Печалба на Акция — EPS (TTM) (D14)', '2. Earnings Per Share — EPS (TTM) (D14)')}
+              <span className="font-bold text-ink dark:text-white inline-flex items-center gap-1.5">
+                {tx('2. Печалба на Акция', '2. Earnings Per Share')}
+                <InfoBadge
+                  title={tx('Печалба на акция — EPS (TTM)', 'Earnings Per Share — EPS (TTM)')}
+                  textBg="Разводнената нетна печалба на една акция за последните 12 месеца (Trailing Twelve Months — TTM). Попълва се автоматично от официалните отчети (SEC EDGAR / Yahoo Finance). Можете да въведете и прогнозен Forward EPS."
+                  textEn="Diluted net earnings per share over the trailing twelve months (TTM). Automatically synced from official filings (SEC EDGAR / Yahoo Finance). You may also override it with Forward EPS."
+                  formula="EPS (TTM) = Net Income (TTM) / Diluted Shares"
+                />
               </span>
               <YellowNumberInput
                 value={state.epsTtm}
@@ -1931,8 +1943,14 @@ export const PeterLynchView: React.FC<{
           {/* PEG Ratio */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-ink dark:text-white">
-                {tx('3. Целеви PEG Коефициент (E14, еталон = 1.0)', '3. Target PEG Ratio (E14, benchmark = 1.0)')}
+              <span className="font-bold text-ink dark:text-white inline-flex items-center gap-1.5">
+                {tx('3. Целеви PEG Коефициент', '3. Target PEG Ratio')}
+                <InfoBadge
+                  title={tx('Целеви PEG коефициент (Еталон = 1.0)', 'Target PEG Ratio (Benchmark = 1.0)')}
+                  textBg="Според Питър Линч справедливо оценената растяща компания има P/E, равно на нейния темп на растеж — т.е. PEG = 1.0.\n• PEG = 1.0 — класически еталон за справедлива цена (Fair Value).\n• PEG < 1.0 (напр. 0.8) — по-консервативна оценка с допълнителен буфер.\n• PEG > 1.0 (напр. 1.2–1.5) — премия за компании с изключително силен Moat."
+                  textEn="According to Peter Lynch, a fairly valued growth company trades at a P/E equal to its growth rate — i.e., PEG = 1.0.\n• PEG = 1.0 — classic Fair Value benchmark.\n• PEG < 1.0 (e.g., 0.8) — more conservative valuation with extra safety buffer.\n• PEG > 1.0 (e.g., 1.2–1.5) — quality premium for wide-moat businesses."
+                  formula="PEG = (P / E) / Annual Earnings Growth (%)"
+                />
               </span>
               <YellowNumberInput
                 value={state.peg}
@@ -1957,8 +1975,14 @@ export const PeterLynchView: React.FC<{
           {/* Current Stock Price */}
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-ink dark:text-white">
-                {tx('4. Текуща Пазарна Цена (Stock Price G14)', '4. Current Stock Price (G14)')}
+              <span className="font-bold text-ink dark:text-white inline-flex items-center gap-1.5">
+                {tx('4. Текуща Пазарна Цена', '4. Current Stock Price')}
+                <InfoBadge
+                  title={tx('Текуща пазарна цена', 'Current Stock Price')}
+                  textBg="Актуалната борсова цена на акцията, спрямо която се изчисляват процентната разлика (Upside / Downside) и сигналът BUY / SELL."
+                  textEn="Live market price of the stock used to calculate Upside / Downside percentage and the BUY / SELL signal."
+                  formula="Upside % = (Fair Price / Current Stock Price) − 1"
+                />
               </span>
               <YellowNumberInput
                 value={state.stockPrice}
