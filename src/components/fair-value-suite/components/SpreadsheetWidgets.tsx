@@ -889,12 +889,13 @@ export const RoiCalculatorCard: React.FC<{
   input: RoiInput;
   result: RoiResult;
   onChange: (next: RoiInput) => void;
-}> = ({ title, input, result, onChange }) => {
+  className?: string;
+}> = ({ title, input, result, onChange, className = '' }) => {
   const { tx } = useLanguage();
   const resolvedTitle = title ?? tx('ROI Калкулатор (CAGR)', 'ROI Calculator (CAGR)');
   return (
-  <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-    <div className="bg-bg/70 border-b border-border px-3.5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-ink flex items-center justify-between">
+  <div className={`bg-card border border-border rounded-2xl overflow-hidden shadow-xs flex flex-col ${className}`}>
+    <div className="bg-bg/70 border-b border-border px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-ink flex items-center justify-between shrink-0">
       <span className="flex items-center gap-1.5">
         <Percent className="w-3.5 h-3.5 text-indigo-400" />
         {resolvedTitle}
@@ -907,67 +908,69 @@ export const RoiCalculatorCard: React.FC<{
         align="right"
       />
     </div>
-    <div className="p-3.5 space-y-2 text-xs">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-ink dark:text-white font-bold">
-          {tx('Начална сума (Invested)', 'Initial Amount (Invested)')}
-        </span>
-        <YellowNumberInput
-          value={input.invested}
-          onChange={(invested) => onChange({ ...input, invested })}
-          className="w-32"
-        />
+    <div className="p-4 flex-1 flex flex-col justify-between gap-3 text-xs">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-ink dark:text-white font-bold">
+            {tx('Начална сума (Invested)', 'Initial Amount (Invested)')}
+          </span>
+          <YellowNumberInput
+            value={input.invested}
+            onChange={(invested) => onChange({ ...input, invested })}
+            className="w-32"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-ink dark:text-white font-bold">
+            {tx('Крайна сума (Returned)', 'Final Amount (Returned)')}
+          </span>
+          <YellowNumberInput
+            value={input.returned}
+            onChange={(returned) => onChange({ ...input, returned })}
+            className="w-32"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-ink dark:text-white font-bold">
+            {tx('Период (Years)', 'Period (Years)')}
+          </span>
+          <YellowNumberInput
+            value={input.years}
+            onChange={(years) => onChange({ ...input, years })}
+            className="w-32"
+          />
+        </div>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-ink dark:text-white font-bold">
-          {tx('Крайна сума (Returned)', 'Final Amount (Returned)')}
-        </span>
-        <YellowNumberInput
-          value={input.returned}
-          onChange={(returned) => onChange({ ...input, returned })}
-          className="w-32"
-        />
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-ink dark:text-white font-bold">
-          {tx('Период (Years)', 'Period (Years)')}
-        </span>
-        <YellowNumberInput
-          value={input.years}
-          onChange={(years) => onChange({ ...input, years })}
-          className="w-32"
-        />
-      </div>
-      <div className="border-t border-border/70 my-2 pt-2.5 grid grid-cols-3 gap-2 text-center tabular-nums">
-        <div className="bg-bg/80 border border-border/70 rounded-xl p-2">
+      <div className="border-t border-border/70 pt-3 grid grid-cols-3 gap-2 text-center tabular-nums">
+        <div className="bg-bg/80 border border-border/70 rounded-xl p-2.5 flex flex-col justify-center">
           <div className="text-[10px] text-ink dark:text-white uppercase font-bold">
             {tx('Общ ROI', 'Total ROI')}
           </div>
           <div
-            className={`text-xs font-extrabold mt-0.5 ${
+            className={`text-sm font-mono font-extrabold mt-1 ${
               (result.roi ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
             }`}
           >
             {fmtPct(result.roi, 2)}
           </div>
         </div>
-        <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-2">
+        <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-2.5 flex flex-col justify-center">
           <div className="text-[10px] text-indigo-400 uppercase font-extrabold">
             {tx('Годишен (CAGR)', 'Annualized (CAGR)')}
           </div>
           <div
-            className={`text-xs font-extrabold mt-0.5 ${
+            className={`text-sm font-mono font-extrabold mt-1 ${
               (result.annualized ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
             }`}
           >
             {fmtPct(result.annualized, 2)}
           </div>
         </div>
-        <div className="bg-bg/80 border border-border/70 rounded-xl p-2">
+        <div className="bg-bg/80 border border-border/70 rounded-xl p-2.5 flex flex-col justify-center">
           <div className="text-[10px] text-ink dark:text-white uppercase font-bold">
             {tx('Печалба', 'Gain')}
           </div>
-          <div className="text-xs font-extrabold text-ink mt-0.5">
+          <div className="text-sm font-mono font-extrabold text-ink mt-1">
             {fmtCompact(result.gain)}
           </div>
         </div>
