@@ -474,10 +474,6 @@ export const SheetTopBanner: React.FC<{
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-50/80 dark:bg-indigo-500/[0.12] border border-indigo-300/80 dark:border-indigo-400/35 text-indigo-950 dark:text-indigo-100 shadow-[0_1px_2px_rgba(79,70,229,0.06)] dark:shadow-none">
-            <span className="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-400 inline-block" />
-            {tx('Полета за попълване', 'Editable fields')}
-          </span>
           {onResetSheet && (
             <button
               type="button"
