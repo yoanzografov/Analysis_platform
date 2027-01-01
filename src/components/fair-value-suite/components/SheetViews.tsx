@@ -4151,9 +4151,6 @@ export const StockValuationView: React.FC<{
                 <th className="py-2.5 pl-4 pr-2 text-left font-extrabold w-14">{tx('Статус', 'Status')}</th>
                 <th className="py-2.5 px-2 text-left font-extrabold">{tx('Модел', 'Model')}</th>
                 <th className="py-2.5 px-2 text-right font-extrabold">{tx('Справедлива цена', 'Fair Value')}</th>
-                <th className="py-2.5 px-3 text-left font-extrabold hidden xl:table-cell w-44">
-                  {tx('Спрямо пазара', 'vs. Market')}
-                </th>
                 <th className="py-2.5 px-2 text-center font-extrabold min-w-[215px]">
                   {tx('Тегло (%)', 'Weight (%)')}
                 </th>
@@ -4261,26 +4258,6 @@ export const StockValuationView: React.FC<{
                       </div>
                     </td>
 
-                    {/* Comparison Bar vs Market Price */}
-                    <td className="py-2.5 px-3 hidden xl:table-cell">
-                      <div className="relative h-2.5 bg-card-hover rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${val > 0 ? wPct : 0}%`,
-                            backgroundColor: isActive ? m.color : '#64748b',
-                          }}
-                        />
-                        {curPrice > 0 && (
-                          <div
-                            className="absolute top-0 bottom-0 w-0.5 bg-rose-500 z-10"
-                            style={{ left: `${mpPct}%` }}
-                            title={`${tx('Пазарна цена:', 'Market Price:')} $${fmtNum(curPrice, 2)}`}
-                          />
-                        )}
-                      </div>
-                    </td>
-
                     {/* Weight Slider + Yellow % Input */}
                     <td className="py-2 px-2">
                       <div className="flex items-center gap-2.5">
@@ -4321,7 +4298,6 @@ export const StockValuationView: React.FC<{
                 <td colSpan={3} className="py-3 pl-4 pr-2 text-ink uppercase text-[11px] tracking-wider">
                   {tx('Комбинирана Справедлива Цена', 'Composite Fair Value')} ({activeModels.length} {tx('модела', 'models')})
                 </td>
-                <td className="hidden xl:table-cell" />
                 <td className="py-3 px-2 text-right">
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs border ${
