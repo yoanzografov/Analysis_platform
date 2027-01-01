@@ -291,7 +291,8 @@ export const OverviewView: React.FC<{
     const sym = state.symbol.trim().toUpperCase();
     if (sym) {
       fetchAnalysisDetails(sym, false);
-      if (state.priceHistory.length === 0) {
+      // Only auto-fetch fresh ticker lookup if no saved valuation price is hydrated yet
+      if (state.priceHistory.length === 0 && !isNum(state.currentPrice)) {
         triggerTickerLookup(sym);
       }
     }

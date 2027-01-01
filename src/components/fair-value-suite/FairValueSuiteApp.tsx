@@ -60,6 +60,130 @@ import { DEFAULT_SYK_PRICE_HISTORY } from './engine/priceHistoryData';
 import StockChecklistModal from '../StockChecklistModal';
 import type { Stock } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import {
+  SavedStockCalculation,
+  broadcastStockCalcSaved,
+  formatCalcDateBg,
+  loadSavedStockCalc,
+  loadStockCalcCloud,
+  normalizeCalcTicker,
+  saveStockCalcCloud,
+  saveStockCalcLocal,
+} from '../../utils/stockCalcStorage';
+
+export function stripSuiteForStorage(s: SuiteState): SuiteState {
+  return {
+    ...s,
+    overview: {
+      ...s.overview,
+      priceHistory: [],
+    },
+  };
+}
+
+export function hydrateSavedSuiteState(raw: any): SuiteState {
+  const def = createDefaultSuiteState();
+  if (!raw || typeof raw !== 'object') return def;
+  return {
+    ...def,
+    ...raw,
+    overview: {
+      ...def.overview,
+      ...(raw.overview || {}),
+      priceHistory: Array.isArray(raw.overview?.priceHistory)
+        ? raw.overview.priceHistory
+        : [],
+    },
+    dcf10: {
+      ...def.dcf10,
+      ...(raw.dcf10 || {}),
+      scenarios: {
+        optimistic: { ...def.dcf10.scenarios.optimistic, ...(raw.dcf10?.scenarios?.optimistic || {}) },
+        average: { ...def.dcf10.scenarios.average, ...(raw.dcf10?.scenarios?.average || {}) },
+        worst: { ...def.dcf10.scenarios.worst, ...(raw.dcf10?.scenarios?.worst || {}) },
+      },
+      weights: { ...def.dcf10.weights, ...(raw.dcf10?.weights || {}) },
+      mcWeights: { ...def.dcf10.mcWeights, ...(raw.dcf10?.mcWeights || {}) },
+    },
+    fcfMultiple: {
+      ...def.fcfMultiple,
+      ...(raw.fcfMultiple || {}),
+      scenarios: {
+        optimistic: { ...def.fcfMultiple.scenarios.optimistic, ...(raw.fcfMultiple?.scenarios?.optimistic || {}) },
+        average: { ...def.fcfMultiple.scenarios.average, ...(raw.fcfMultiple?.scenarios?.average || {}) },
+        worst: { ...def.fcfMultiple.scenarios.worst, ...(raw.fcfMultiple?.scenarios?.worst || {}) },
+      },
+      weights: { ...def.fcfMultiple.weights, ...(raw.fcfMultiple?.weights || {}) },
+      perShareWeights: { ...def.fcfMultiple.perShareWeights, ...(raw.fcfMultiple?.perShareWeights || {}) },
+    },
+    evEbitda: {
+      ...def.evEbitda,
+      ...(raw.evEbitda || {}),
+      scenarios: {
+        optimistic: { ...def.evEbitda.scenarios.optimistic, ...(raw.evEbitda?.scenarios?.optimistic || {}) },
+        average: { ...def.evEbitda.scenarios.average, ...(raw.evEbitda?.scenarios?.average || {}) },
+        worst: { ...def.evEbitda.scenarios.worst, ...(raw.evEbitda?.scenarios?.worst || {}) },
+      },
+      weights: { ...def.evEbitda.weights, ...(raw.evEbitda?.weights || {}) },
+    },
+    pe: {
+      ...def.pe,
+      ...(raw.pe || {}),
+      scenarios: {
+        optimistic: { ...def.pe.scenarios.optimistic, ...(raw.pe?.scenarios?.optimistic || {}) },
+        average: { ...def.pe.scenarios.average, ...(raw.pe?.scenarios?.average || {}) },
+        worst: { ...def.pe.scenarios.worst, ...(raw.pe?.scenarios?.worst || {}) },
+      },
+      weights: { ...def.pe.weights, ...(raw.pe?.weights || {}) },
+    },
+    dividends: {
+      ...def.dividends,
+      ...(raw.dividends || {}),
+      scenarios: {
+        optimistic: { ...def.dividends.scenarios.optimistic, ...(raw.dividends?.scenarios?.optimistic || {}) },
+        average: { ...def.dividends.scenarios.average, ...(raw.dividends?.scenarios?.average || {}) },
+        worst: { ...def.dividends.scenarios.worst, ...(raw.dividends?.scenarios?.worst || {}) },
+      },
+      weights: { ...def.dividends.weights, ...(raw.dividends?.weights || {}) },
+      perShareWeights: { ...def.dividends.perShareWeights, ...(raw.dividends?.perShareWeights || {}) },
+    },
+    peterLynch: {
+      ...def.peterLynch,
+      ...(raw.peterLynch || {}),
+    },
+    multipleModels: {
+      ...def.multipleModels,
+      ...(raw.multipleModels || {}),
+      enabledMultiples: {
+        ...def.multipleModels.enabledMultiples!,
+        ...(raw.multipleModels?.enabledMultiples || {}),
+      },
+    },
+    randomMultiple: {
+      ...def.randomMultiple,
+      ...(raw.randomMultiple || {}),
+      scenarios: {
+        optimistic: { ...def.randomMultiple.scenarios.optimistic, ...(raw.randomMultiple?.scenarios?.optimistic || {}) },
+        average: { ...def.randomMultiple.scenarios.average, ...(raw.randomMultiple?.scenarios?.average || {}) },
+        worst: { ...def.randomMultiple.scenarios.worst, ...(raw.randomMultiple?.scenarios?.worst || {}) },
+      },
+      weights: { ...def.randomMultiple.weights, ...(raw.randomMultiple?.weights || {}) },
+    },
+    stockValuation: {
+      ...def.stockValuation,
+      ...(raw.stockValuation || {}),
+      useLinkedModels: true,
+      manualModels: {
+        ...def.stockValuation.manualModels,
+        ...(raw.stockValuation?.manualModels || {}),
+      },
+      modelWeights: {
+        ...def.stockValuation.modelWeights,
+        ...(raw.stockValuation?.modelWeights || {}),
+      },
+    },
+  };
+}
 
 export type SheetTabId =
   | 'checklist'
@@ -81,10 +205,22 @@ export interface FairValueSuiteProps {
   embedded?: boolean;
   startEmpty?: boolean;
   selectedTicker?: string;
+  savedSuiteState?: Record<string, any> | null;
+  currentUser?: any;
   platformStocks?: Stock[];
   baseCurrency?: 'USD' | 'EUR';
-  onSaveFairValue?: (ticker: string, fairValue: number, priceOfCalc: number) => void;
-  onFairValueChange?: (summary: { ticker: string; fairValue: number | null; currentPrice: number | null }) => void;
+  onSaveFairValue?: (
+    ticker: string,
+    fairValue: number,
+    priceOfCalc: number,
+    suiteState?: SuiteState
+  ) => void;
+  onFairValueChange?: (summary: {
+    ticker: string;
+    fairValue: number | null;
+    currentPrice: number | null;
+    suiteState?: SuiteState;
+  }) => void;
   onSaveChecklistToTable?: (stockData: Partial<Stock>) => void;
   onClose?: () => void;
 }
@@ -216,6 +352,8 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   embedded = false,
   startEmpty = false,
   selectedTicker,
+  savedSuiteState,
+  currentUser,
   platformStocks = [],
   baseCurrency = 'USD',
   onSaveFairValue,
@@ -232,10 +370,15 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
   const [quickLoading, setQuickLoading] = useState<boolean>(false);
   const [lastLiveTickerData, setLastLiveTickerData] = useState<LiveTickerData | null>(null);
   const [checklistClearSignal, setChecklistClearSignal] = useState<number>(0);
+  const [savedRecordForActive, setSavedRecordForActive] = useState<SavedStockCalculation | null>(() => {
+    const sym = normalizeCalcTicker(selectedTicker || '');
+    return sym ? loadSavedStockCalc(sym) : null;
+  });
   const [checklistViewMode, setChecklistViewMode] = useState<'cards' | 'table'>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'table'
   );
   const lastAutoLoadedTickerRef = useRef<string>('');
+  const restoredSavedTickerRef = useRef<string>('');
   const tabsScrollRef = useRef<HTMLElement | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
@@ -260,9 +403,20 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     }
   }, [isDark, embedded]);
 
-  // Main Structured Investor State (1:1 verified with all 10 Excel sheets)
+  // Main Structured Investor State (prefers per-ticker saved calculation if available!)
   const [state, setState] = useState<SuiteState>(() => {
     if (startEmpty) {
+      return createEmptySuiteState();
+    }
+    const targetSym = normalizeCalcTicker(selectedTicker || '');
+    if (savedSuiteState && typeof savedSuiteState === 'object' && savedSuiteState.dcf10) {
+      return hydrateSavedSuiteState(savedSuiteState);
+    }
+    if (targetSym) {
+      const savedPerTicker = loadSavedStockCalc(targetSym);
+      if (savedPerTicker?.modelStates?.suite && savedPerTicker.modelStates.suite.dcf10) {
+        return hydrateSavedSuiteState(savedPerTicker.modelStates.suite);
+      }
       return createEmptySuiteState();
     }
     try {
@@ -270,44 +424,11 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.dcf10 && parsed.stockValuation) {
-          const targetSym = (selectedTicker || '').trim().toUpperCase();
-          const savedSym = (parsed.overview?.symbol || '').trim().toUpperCase();
-          if (targetSym && savedSym && targetSym !== savedSym) {
-            return createEmptySuiteState();
+          const hydrated = hydrateSavedSuiteState(parsed);
+          if ((parsed.overview?.symbol || '').toUpperCase() === 'SYK') {
+            hydrated.overview.priceHistory = DEFAULT_SYK_PRICE_HISTORY;
           }
-          const def = createDefaultSuiteState();
-          return {
-            ...def,
-            ...parsed,
-            overview: {
-              ...def.overview,
-              ...(parsed.overview || {}),
-              priceHistory:
-                (parsed.overview?.symbol || '').toUpperCase() === 'SYK'
-                  ? DEFAULT_SYK_PRICE_HISTORY
-                  : [],
-            },
-            multipleModels: {
-              ...def.multipleModels,
-              ...(parsed.multipleModels || {}),
-              enabledMultiples: {
-                ...def.multipleModels.enabledMultiples!,
-                ...(parsed.multipleModels?.enabledMultiples || {}),
-              },
-            },
-            stockValuation: {
-              ...def.stockValuation,
-              ...(parsed.stockValuation || {}),
-              manualModels: {
-                ...def.stockValuation.manualModels,
-                ...(parsed.stockValuation?.manualModels || {}),
-              },
-              modelWeights: {
-                ...def.stockValuation.modelWeights,
-                ...(parsed.stockValuation?.modelWeights || {}),
-              },
-            },
-          };
+          return hydrated;
         }
       }
     } catch {
@@ -637,42 +758,108 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
     if (data.totalDebtK !== null) setQuickDebt(data.totalDebtK);
   };
 
-  // Auto-load live data when selectedTicker prop is passed (e.g. from Interactive Table "Calc" or Stocks header)
-  // Or cleanly reset when startEmpty is true and no ticker is specified
+  // Keep saved-record indicator in sync whenever active ticker changes
   useEffect(() => {
-    const clean = (selectedTicker || '').trim().toUpperCase();
+    const sym = normalizeCalcTicker(state.overview.symbol || selectedTicker || '');
+    if (!sym) {
+      setSavedRecordForActive(null);
+      return;
+    }
+    const localRec = loadSavedStockCalc(sym);
+    setSavedRecordForActive(localRec);
+  }, [state.overview.symbol, selectedTicker]);
+
+  // Auto-restore saved calculation (local or Firestore cloud) when selectedTicker is passed;
+  // only fetch fresh live defaults from Yahoo/SEC if NO saved calculation exists for that ticker yet.
+  useEffect(() => {
+    const clean = normalizeCalcTicker(selectedTicker || '');
     if (!clean) {
       if (startEmpty) {
         lastAutoLoadedTickerRef.current = '';
+        restoredSavedTickerRef.current = '';
         setLastLiveTickerData(null);
+        setSavedRecordForActive(null);
         setState(createEmptySuiteState());
         setChecklistClearSignal((n) => n + 1);
       }
       return;
     }
+
+    // 1. If parent (StockCalcWindow) provided a newer savedSuiteState from cloud, hydrate it immediately
+    if (savedSuiteState && typeof savedSuiteState === 'object' && savedSuiteState.dcf10) {
+      const savedKey = `${clean}:${JSON.stringify(savedSuiteState.overview?.dataDate || '')}:${savedSuiteState.stockValuation?.currentPrice || ''}`;
+      if (restoredSavedTickerRef.current !== savedKey) {
+        restoredSavedTickerRef.current = savedKey;
+        lastAutoLoadedTickerRef.current = clean;
+        setState(hydrateSavedSuiteState(savedSuiteState));
+        const localRec = loadSavedStockCalc(clean);
+        if (localRec) setSavedRecordForActive(localRec);
+      }
+      return;
+    }
+
     if (lastAutoLoadedTickerRef.current === clean) return;
     lastAutoLoadedTickerRef.current = clean;
+
     let active = true;
     const controller = new AbortController();
-    setQuickLoading(true);
-    fetchLiveTickerData(clean, controller.signal)
-      .then((data) => {
+
+    const loadOrHydrate = async () => {
+      // 2. Check localStorage per-ticker saved calculation first
+      let bestSaved = loadSavedStockCalc(clean);
+
+      // 3. Check Firestore cloud for a newer saved calculation across devices
+      if (currentUser?.uid) {
+        const remote = await loadStockCalcCloud(currentUser.uid, currentUser.email, clean);
+        if (!active) return;
+        if (remote?.modelStates?.suite && remote.modelStates.suite.dcf10) {
+          const localTs = bestSaved?.updatedAt ? Date.parse(bestSaved.updatedAt) : 0;
+          const remoteTs = remote.updatedAt ? Date.parse(remote.updatedAt) : 0;
+          if (!bestSaved || remoteTs >= localTs) {
+            saveStockCalcLocal(remote);
+            bestSaved = remote;
+          }
+        }
+      }
+
+      if (!active) return;
+
+      if (bestSaved?.modelStates?.suite && bestSaved.modelStates.suite.dcf10) {
+        setSavedRecordForActive(bestSaved);
+        setState(hydrateSavedSuiteState(bestSaved.modelStates.suite));
+        const dtStr = bestSaved.updatedAt ? formatCalcDateBg(new Date(bestSaved.updatedAt)) : '';
+        setSyncToast(
+          tx(
+            `📂 Заредена запазена калкулация за ${clean}${dtStr ? ` (от ${dtStr})` : ''} — готова за редакция`,
+            `📂 Restored saved calculation for ${clean}${dtStr ? ` (${dtStr})` : ''} — ready to edit`
+          )
+        );
+        setTimeout(() => setSyncToast(null), 4000);
+        return;
+      }
+
+      // 4. No saved calculation yet — fetch live market data to populate fresh analysis
+      setQuickLoading(true);
+      try {
+        const data = await fetchLiveTickerData(clean, controller.signal);
         if (!active) return;
         handleApplyLiveTicker(data);
-      })
-      .catch(() => {
+      } catch {
         // Silently keep existing state if lookup fails or aborted
-      })
-      .finally(() => {
+      } finally {
         if (active) setQuickLoading(false);
-      });
+      }
+    };
+
+    void loadOrHydrate();
+
     return () => {
       active = false;
       controller.abort();
     };
-  }, [selectedTicker, startEmpty]);
+  }, [selectedTicker, startEmpty, savedSuiteState, currentUser?.uid, currentUser?.email]);
 
-  // Continuously notify parent (e.g. StockCalcWindow) of current composite Fair Value & Market Price
+  // Continuously notify parent (e.g. StockCalcWindow) of current composite Fair Value, Market Price & full SuiteState
   useEffect(() => {
     if (!onFairValueChange) return;
     const fv = liveSummary.master.averageFairValue;
@@ -682,13 +869,12 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
       ticker: sym,
       fairValue: typeof fv === 'number' && Number.isFinite(fv) && fv > 0 ? fv : null,
       currentPrice: typeof px === 'number' && Number.isFinite(px) && px > 0 ? px : null,
+      suiteState: stripSuiteForStorage(state),
     });
   }, [
     onFairValueChange,
     liveSummary.master.averageFairValue,
-    state.stockValuation.currentPrice,
-    state.overview.currentPrice,
-    state.overview.symbol,
+    state,
     selectedTicker,
   ]);
 
@@ -989,6 +1175,33 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
               ) : (
                 <span className="text-sm font-extrabold text-ink-faint">—</span>
               )}
+              {savedRecordForActive?.modelStates?.suite && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (savedRecordForActive?.modelStates?.suite) {
+                      setState(hydrateSavedSuiteState(savedRecordForActive.modelStates.suite));
+                      setSyncToast(
+                        tx(
+                          `📂 Заредена е запазената калкулация за ${savedRecordForActive.ticker}`,
+                          `📂 Restored saved calculation for ${savedRecordForActive.ticker}`
+                        )
+                      );
+                      setTimeout(() => setSyncToast(null), 3000);
+                    }
+                  }}
+                  title={tx(
+                    'Кликни, за да заредиш последно запазената калкулация за тази компания',
+                    'Click to restore the last saved calculation for this company'
+                  )}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[10px] font-bold text-emerald-500 dark:text-emerald-300 cursor-pointer transition-colors"
+                >
+                  <Save className="w-3 h-3" />
+                  <span>
+                    {tx('Запазена', 'Saved')} ({formatCalcDateBg(new Date(savedRecordForActive.updatedAt))})
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Action Controls */}
@@ -1001,11 +1214,12 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                     const fv = liveSummary.master.averageFairValue;
                     const px = state.stockValuation.currentPrice ?? state.overview.currentPrice ?? 0;
                     if (sym && typeof fv === 'number' && Number.isFinite(fv) && fv > 0) {
-                      onSaveFairValue(sym, Number(fv.toFixed(2)), Number((px || 0).toFixed(2)));
+                      const cleanSuite = stripSuiteForStorage(state);
+                      onSaveFairValue(sym, Number(fv.toFixed(2)), Number((px || 0).toFixed(2)), cleanSuite);
                       setSyncToast(
                         tx(
-                          `✓ Fair Value ($${fmtNum(fv, 2)}) за ${sym} е запазено в Interactive Table!`,
-                          `✓ Fair Value ($${fmtNum(fv, 2)}) for ${sym} saved to Interactive Table!`
+                          `✓ Fair Value ($${fmtNum(fv, 2)}) + всички 10 калкулатора за ${sym} са запазени!`,
+                          `✓ Fair Value ($${fmtNum(fv, 2)}) + all 10 calculators for ${sym} saved!`
                         )
                       );
                       setTimeout(() => setSyncToast(null), 3500);
@@ -1021,8 +1235,8 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                   }}
                   className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
                   title={tx(
-                    'Запази изчислената Fair Value директно в Interactive Table',
-                    'Save the calculated Fair Value directly to Interactive Table'
+                    'Запази изчислената Fair Value и всички 10 калкулатора директно в Interactive Table и облака',
+                    'Save the calculated Fair Value and all 10 calculators directly to Interactive Table and cloud'
                   )}
                 >
                   <Save className="w-3.5 h-3.5" />
@@ -1052,6 +1266,8 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                         : null;
                     const diffPct = fv !== null && px > 0 ? Number((((fv - px) / px) * 100).toFixed(2)) : null;
                     const divYieldNum = parseFloat(String(state.overview.dividendYield || '').replace('%', '').trim());
+
+                    // 1. Save/Update the summary row in Interactive Table
                     onSaveChecklistToTable({
                       ticker: sym,
                       companyName: state.overview.companyName || sym,
@@ -1079,13 +1295,34 @@ export const FairValueSuiteApp: React.FC<FairValueSuiteProps> = ({
                       sector: state.stockValuation.sector || undefined,
                       dividendYield: Number.isFinite(divYieldNum) ? divYieldNum : 0,
                     });
+
+                    // 2. Persist the complete 10-model calculation snapshot per ticker (local + Firestore cloud)
+                    const existingCalc = loadSavedStockCalc(sym);
+                    const fullCalcRecord: SavedStockCalculation = {
+                      ticker: sym,
+                      companyName: state.overview.companyName || sym,
+                      activeModelId: 'suite',
+                      fairPrice: fv,
+                      priceOfCalc: px > 0 ? Number(px.toFixed(2)) : null,
+                      notes: existingCalc?.notes || '',
+                      modelStates: {
+                        ...(existingCalc?.modelStates || {}),
+                        suite: stripSuiteForStorage(state),
+                      },
+                      updatedAt: new Date().toISOString(),
+                    };
+                    const savedLocal = saveStockCalcLocal(fullCalcRecord);
+                    setSavedRecordForActive(savedLocal);
+                    broadcastStockCalcSaved(savedLocal);
+                    void saveStockCalcCloud(currentUser?.uid, currentUser?.email, savedLocal);
+
                     setSyncToast(
                       tx(
-                        `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} е добавена в Interactive Table!`,
-                        `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} added to Interactive Table!`
+                        `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} + всички 10 калкулатора са запазени в Interactive Table!`,
+                        `✓ ${sym}${fv ? ` (Fair Value: $${fmtNum(fv, 2)})` : ''} + all 10 calculators saved to Interactive Table!`
                       )
                     );
-                    setTimeout(() => setSyncToast(null), 3500);
+                    setTimeout(() => setSyncToast(null), 4000);
                   }}
                   className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
                   title={tx(

@@ -48,7 +48,7 @@ const StockCalcWindow = lazy(() => import('./components/StockCalcWindow'));
 import type { StocksHubSubView } from './components/stocks-hub/types';
 import StockAnalysisSearchCombobox from './components/StockAnalysisSearchCombobox';
 import { calculateBuySellStatus, calculateSignalStatus, calculateDifference } from './utils/stockCalculations';
-import { subscribeStockCalcSync, normalizeCalcTicker } from './utils/stockCalcStorage';
+import { subscribeStockCalcSync, normalizeCalcTicker, loadAllStockCalcsCloud } from './utils/stockCalcStorage';
 import { 
   Home,
   Table,
@@ -1157,10 +1157,11 @@ export default function App() {
     };
   }, []);
 
-  // Real-time Firestore Cloud Sync for Stock Valuation Checklists across devices (mobile & desktop)
+  // Real-time Firestore Cloud Sync for Stock Valuation Checklists & Saved Calculations across devices (mobile & desktop)
   useEffect(() => {
     if (!currentUser) return;
     const unsubChecklists = syncChecklistsWithCloud(currentUser);
+    void loadAllStockCalcsCloud(currentUser.uid, currentUser.email);
     return () => {
       unsubChecklists();
     };
@@ -3742,6 +3743,7 @@ export default function App() {
             startEmpty={!fairValueSuiteTicker}
             initialTab="overview"
             selectedTicker={fairValueSuiteTicker || undefined}
+            currentUser={currentUser}
             platformStocks={stocks}
             baseCurrency={baseCurrency}
             onSaveChecklistToTable={(stockData) => {

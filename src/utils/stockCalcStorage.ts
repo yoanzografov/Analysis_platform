@@ -136,6 +136,11 @@ export function subscribeStockCalcSync(onSync: (msg: StockCalcSyncMessage) => vo
   };
 }
 
+function sanitizeForFirestore<T>(obj: T): T {
+  // Firestore rejects `undefined` values anywhere in nested objects/arrays
+  return JSON.parse(JSON.stringify(obj));
+}
+
 export async function saveStockCalcCloud(
   userUid: string | null | undefined,
   userEmail: string | null | undefined,
@@ -148,17 +153,22 @@ export async function saveStockCalcCloud(
   if (!key) return;
   try {
     const userDocRef = doc(db, 'portfolio', `user_${userUid}`);
+    const cleanCalc = sanitizeForFirestore({
+      ...calc,
+      ticker: key,
+      updatedAt: calc.updatedAt || new Date().toISOString(),
+    });
     await setDoc(
       userDocRef,
       {
         stockCalculations: {
-          [key]: calc,
+          [key]: cleanCalc,
         },
       },
       { merge: true }
     );
-  } catch {
-    // non-fatal; localStorage copy is already persisted
+  } catch (err) {
+    console.warn('saveStockCalcCloud warning:', err);
   }
 }
 
@@ -184,6 +194,52 @@ export async function loadStockCalcCloud(
     // ignore
   }
   return null;
+}
+
+/**
+ * Hydrates all per-ticker saved stock calculations from Firestore into localStorage
+ * so multi-device logins immediately see their saved analyses & Calc badges.
+ */
+export async function loadAllStockCalcsCloud(
+  userUid: string | null | undefined,
+  userEmail: string | null | undefined
+): Promise<Record<string, SavedStockCalculation>> {
+  if (!userUid) return {};
+  const email = (userEmail || '').toLowerCase();
+  if (email.startsWith('rayvestest@') || email === 'rayvestest') return {};
+  try {
+    const userDocRef = doc(db, 'portfolio', `user_${userUid}`);
+    const snap = await getDoc(userDocRef);
+    const remoteMap = snap.data()?.stockCalculations;
+    if (!remoteMap || typeof remoteMap !== 'object') return {};
+
+    const localMap = loadAllSavedStockCalcs();
+    let changed = false;
+    for (const [rawKey, remoteVal] of Object.entries(remoteMap)) {
+      if (!remoteVal || typeof remoteVal !== 'object') continue;
+      const key = normalizeCalcTicker(rawKey);
+      if (!key) continue;
+      const remoteCalc = remoteVal as SavedStockCalculation;
+      const localCalc = localMap[key];
+      const remoteTs = remoteCalc.updatedAt ? Date.parse(remoteCalc.updatedAt) : 0;
+      const localTs = localCalc?.updatedAt ? Date.parse(localCalc.updatedAt) : 0;
+      if (!localCalc || remoteTs > localTs) {
+        localMap[key] = { ...remoteCalc, ticker: key };
+        changed = true;
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(localMap));
+        window.dispatchEvent(new StorageEvent('storage', { key: `${STORAGE_KEY}_ping` }));
+      } catch {
+        // ignore quota errors
+      }
+    }
+    return localMap;
+  } catch {
+    return {};
+  }
 }
 
 export function openStockCalcWindow(ticker: string, mode?: 'view' | 'edit'): Window | null {

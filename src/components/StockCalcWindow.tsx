@@ -83,13 +83,23 @@ export default function StockCalcWindow({
     if (existing?.activeModelId === 'pe') return 'pe';
     return 'suite';
   });
-  const suiteSummaryRef = useRef<{ ticker: string; fairValue: number | null; currentPrice: number | null }>({
+  const suiteSummaryRef = useRef<{
+    ticker: string;
+    fairValue: number | null;
+    currentPrice: number | null;
+    suiteState?: Record<string, any>;
+  }>({
     ticker: cleanTicker,
     fairValue: null,
     currentPrice: null,
   });
   const handleSuiteFairValueChange = useCallback(
-    (summary: { ticker: string; fairValue: number | null; currentPrice: number | null }) => {
+    (summary: {
+      ticker: string;
+      fairValue: number | null;
+      currentPrice: number | null;
+      suiteState?: Record<string, any>;
+    }) => {
       suiteSummaryRef.current = summary;
     },
     []
@@ -299,7 +309,8 @@ export default function StockCalcWindow({
     void persistCalculation(
       parsedFair !== null ? parseFloat(parsedFair.toFixed(2)) : null,
       activeTab,
-      parsedPoc !== null ? parseFloat(parsedPoc.toFixed(2)) : undefined
+      parsedPoc !== null ? parseFloat(parsedPoc.toFixed(2)) : undefined,
+      activeTab === 'suite' ? suiteSummaryRef.current.suiteState : undefined
     );
   };
 
@@ -667,12 +678,19 @@ export default function StockCalcWindow({
               embedded={true}
               initialTab="overview"
               selectedTicker={cleanTicker}
+              savedSuiteState={savedCalc?.modelStates?.suite ?? null}
+              currentUser={currentUser}
               platformStocks={stocks}
               onFairValueChange={handleSuiteFairValueChange}
-              onSaveFairValue={(_t, fv, poc) => {
+              onSaveFairValue={(_t, fv, poc, suiteState) => {
                 setDraftFairPrice(fv.toFixed(2));
                 if (poc > 0) setDraftPriceOfCalc(poc.toFixed(2));
-                void persistCalculation(fv, 'suite', poc > 0 ? poc : undefined);
+                void persistCalculation(
+                  fv,
+                  'suite',
+                  poc > 0 ? poc : undefined,
+                  suiteState ?? suiteSummaryRef.current.suiteState
+                );
               }}
             />
           </Suspense>
