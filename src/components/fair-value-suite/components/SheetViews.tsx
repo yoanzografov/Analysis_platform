@@ -2811,7 +2811,7 @@ export const MultipleModelsView: React.FC<{
               onClick={() => setEditNumbers((p) => !p)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 cursor-pointer transition-all ${
                 editNumbers
-                  ? 'bg-amber-400/20 border-amber-400/60 text-amber-400 shadow-xs'
+                  ? 'bg-indigo-600 border-indigo-500 text-white shadow-sm shadow-indigo-600/25'
                   : 'bg-bg hover:bg-indigo-500/10 border-border text-ink-muted hover:text-indigo-400'
               }`}
               title={tx('Превключи между прегледен изглед ($B / $M) и ръчно редактиране на числата в хиляди (K)', 'Toggle between formatted view ($B / $M) and manual editing in thousands (K)')}
@@ -2865,79 +2865,79 @@ export const MultipleModelsView: React.FC<{
           {(() => {
             const leftSpan = tableMode === 'full' ? 10 : 3;
             return (
-              <table className="w-full text-[10.5px] 2xl:text-xs border-collapse tabular-nums">
+              <table className="w-full text-[11px] xl:text-xs border-collapse tabular-nums">
                 <thead>
-                  {/* Row 4: Section Group Headers (Exact Excel: Market Data | Financials | Valuation) */}
-                  <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[9px] 2xl:text-[10px] uppercase tracking-wider font-extrabold border-b border-slate-700/80">
-                    <th colSpan={2} className="py-1.5 px-1.5 text-left text-slate-300">
-                      Ticker & Company
+                  {/* Section Group Headers (RayVes Platform Theme-Aware Style) */}
+                  <tr className="bg-bg/85 text-[10px] uppercase tracking-wider font-extrabold border-b border-border/80">
+                    <th colSpan={2} className="py-2 px-2.5 text-left text-ink-faint">
+                      {tx('Тикър & Компания', 'Ticker & Company')}
                     </th>
                     <th
                       colSpan={tableMode === 'full' ? 5 : 1}
-                      className="py-1.5 px-1 text-center text-indigo-300 border-l border-slate-700/80"
+                      className="py-2 px-2 text-center text-indigo-500 dark:text-indigo-400 border-l border-border/70"
                     >
                       Market Data
                     </th>
                     {tableMode === 'full' && (
                       <th
                         colSpan={3}
-                        className="py-1.5 px-1 text-center text-sky-300 border-l border-slate-700/80"
+                        className="py-2 px-2 text-center text-sky-600 dark:text-sky-400 border-l border-border/70"
                       >
                         Financials
                       </th>
                     )}
                     <th
                       colSpan={3}
-                      className="py-1.5 px-1 text-center text-emerald-300 border-l border-slate-700/80"
+                      className="py-2 px-2 text-center text-emerald-600 dark:text-emerald-400 border-l border-border/70"
                     >
                       Valuation
                     </th>
-                    <th className="w-6" />
+                    <th className="w-7" />
                   </tr>
 
-                  {/* Row 5-6: Column Headers */}
-                  <tr className="bg-slate-800/95 dark:bg-slate-900 text-slate-200 border-b border-border text-[9px] 2xl:text-[10px] uppercase tracking-tight whitespace-nowrap">
-                    <th className="py-1.5 px-1.5 text-left font-bold">Ticker</th>
-                    <th className="py-1.5 px-1 text-left font-bold">Company</th>
-                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold border-l border-slate-700/70">
+                  {/* Column Headers */}
+                  <tr className="bg-bg/45 text-ink-faint border-b border-border text-[10px] uppercase tracking-wider whitespace-nowrap">
+                    <th className="py-2 px-2.5 text-left font-extrabold">Ticker</th>
+                    <th className="py-2 px-2 text-left font-extrabold">Company</th>
+                    <th className="py-2 px-2 text-right font-extrabold border-l border-border/70">
                       Price
                     </th>
                     {tableMode === 'full' && (
                       <>
-                        <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold">Shares</th>
-                        <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold">Equity</th>
-                        <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold">Net Debt</th>
-                        <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold">EV</th>
-                        <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold border-l border-slate-700/70">
+                        <th className="py-2 px-2 text-right font-extrabold">Shares</th>
+                        <th className="py-2 px-2 text-right font-extrabold">Equity</th>
+                        <th className="py-2 px-2 text-right font-extrabold">Net Debt</th>
+                        <th className="py-2 px-2 text-right font-extrabold">EV</th>
+                        <th className="py-2 px-2 text-right font-extrabold border-l border-border/70">
                           Rev
                         </th>
-                        <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold">EBITDA</th>
-                        <th className="py-1.5 px-1 2xl:px-1.5 text-right font-bold">Net Inc</th>
+                        <th className="py-2 px-2 text-right font-extrabold">EBITDA</th>
+                        <th className="py-2 px-2 text-right font-extrabold">Net Inc</th>
                       </>
                     )}
-                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-indigo-300 border-l border-slate-700/70">
+                    <th className="py-2 px-2 text-right font-extrabold text-indigo-500 dark:text-indigo-400 border-l border-border/70">
                       EV/Rev
                     </th>
-                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-sky-300">
+                    <th className="py-2 px-2 text-right font-extrabold text-sky-600 dark:text-sky-400">
                       EV/EBITDA
                     </th>
-                    <th className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-emerald-300">
+                    <th className="py-2 px-2 text-right font-extrabold text-emerald-600 dark:text-emerald-400">
                       P/E
                     </th>
-                    <th className="py-1.5 px-0.5 text-center w-6" />
+                    <th className="py-2 px-1 text-center w-7" />
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-border/60">
-                  {/* ROW 9: TARGET COMPANY (Excluded from Peer Statistics) */}
-                  <tr className="bg-indigo-500/[0.08] dark:bg-indigo-500/[0.14]">
-                    <td className="py-1.5 px-1.5 whitespace-nowrap border-l-2 border-l-indigo-500">
-                      <div className="flex items-center gap-1">
-                        <div className="inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 rounded-md px-1 py-0.5 w-[44px] transition-all">
+                <tbody className="divide-y divide-border/60 font-mono">
+                  {/* TARGET COMPANY (Excluded from Peer Statistics) */}
+                  <tr className="bg-indigo-500/[0.06] dark:bg-indigo-500/[0.12]">
+                    <td className="py-2 px-2.5 whitespace-nowrap border-l-[3px] border-l-indigo-500">
+                      <div className="flex items-center gap-1.5">
+                        <div className="inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 rounded-lg px-1.5 py-1 w-14 transition-all">
                           <input
                             type="text"
                             value={state.targetTicker}
-                            placeholder="JNJ"
+                            placeholder="MSFT"
                             onChange={(e) =>
                               onChange({
                                 ...state,
@@ -2950,7 +2950,7 @@ export const MultipleModelsView: React.FC<{
                                 fetchTargetLive();
                               }
                             }}
-                            className="w-full bg-transparent text-[10.5px] font-mono font-extrabold uppercase text-indigo-950 dark:text-indigo-100 focus:outline-none"
+                            className="w-full bg-transparent text-[11px] font-mono font-extrabold uppercase text-indigo-950 dark:text-indigo-100 focus:outline-none"
                           />
                         </div>
                         <button
@@ -2958,7 +2958,7 @@ export const MultipleModelsView: React.FC<{
                           disabled={loadingTarget || !state.targetTicker.trim()}
                           onClick={fetchTargetLive}
                           title={tx('Зареди целевата компания от Yahoo Finance', 'Load target company from Yahoo Finance')}
-                          className="h-5 w-5 rounded bg-gradient-to-r from-indigo-600 to-violet-600 hover:opacity-90 disabled:opacity-40 text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+                          className="h-6 w-6 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:opacity-90 disabled:opacity-40 text-white inline-flex items-center justify-center cursor-pointer shrink-0 shadow-xs"
                         >
                           {loadingTarget ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -2968,7 +2968,7 @@ export const MultipleModelsView: React.FC<{
                         </button>
                       </div>
                     </td>
-                    <td className="py-1.5 px-1 max-w-[90px] 2xl:max-w-[160px]">
+                    <td className="py-2 px-2 max-w-[115px] 2xl:max-w-[175px] font-sans">
                       {editNumbers ? (
                         <YellowTextInput
                           value={state.targetCompany}
@@ -2981,13 +2981,13 @@ export const MultipleModelsView: React.FC<{
                       ) : (
                         <span
                           title={`${state.targetCompany} (${tx('Целева компания', 'Target Company')})`}
-                          className="font-extrabold text-indigo-400 truncate block"
+                          className="font-extrabold text-indigo-600 dark:text-indigo-400 truncate block"
                         >
                           {state.targetCompany || '—'}
                         </span>
                       )}
                     </td>
-                    <td className="py-1.5 px-1 2xl:px-1.5 text-right border-l border-border/50 whitespace-nowrap">
+                    <td className="py-2 px-2 text-right border-l border-border/60 whitespace-nowrap">
                       {editNumbers ? (
                         <YellowNumberInput
                           value={state.targetCurrentPrice}
@@ -3006,7 +3006,7 @@ export const MultipleModelsView: React.FC<{
                     {tableMode === 'full' && (
                       <>
                         <td
-                          className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                          className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                           title={isNum(state.targetShares) ? `${fmtNum(state.targetShares, 2)} K` : ''}
                         >
                           {editNumbers ? (
@@ -3022,13 +3022,13 @@ export const MultipleModelsView: React.FC<{
                           )}
                         </td>
                         <td
-                          className="py-1.5 px-1 2xl:px-1.5 text-right font-semibold text-ink-muted whitespace-nowrap"
+                          className="py-2 px-2 text-right font-semibold text-ink-muted whitespace-nowrap"
                           title={isNum(res.targetComputed.equityValue) ? `$${fmtNum(res.targetComputed.equityValue, 2)} K` : ''}
                         >
                           {fmtFromK(res.targetComputed.equityValue, true)}
                         </td>
                         <td
-                          className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                          className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                           title={isNum(state.targetNetDebt) ? `$${fmtNum(state.targetNetDebt, 2)} K` : ''}
                         >
                           {editNumbers ? (
@@ -3044,13 +3044,13 @@ export const MultipleModelsView: React.FC<{
                           )}
                         </td>
                         <td
-                          className="py-1.5 px-1 2xl:px-1.5 text-right font-bold text-ink whitespace-nowrap"
+                          className="py-2 px-2 text-right font-bold text-ink whitespace-nowrap"
                           title={isNum(res.targetComputed.enterpriseValue) ? `$${fmtNum(res.targetComputed.enterpriseValue, 2)} K` : ''}
                         >
                           {fmtFromK(res.targetComputed.enterpriseValue, true)}
                         </td>
                         <td
-                          className="py-1.5 px-1 2xl:px-1.5 text-right border-l border-border/50 whitespace-nowrap text-ink-muted"
+                          className="py-2 px-2 text-right border-l border-border/60 whitespace-nowrap text-ink-muted"
                           title={isNum(state.targetRevenue) ? `$${fmtNum(state.targetRevenue, 2)} K` : ''}
                         >
                           {editNumbers ? (
@@ -3066,7 +3066,7 @@ export const MultipleModelsView: React.FC<{
                           )}
                         </td>
                         <td
-                          className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                          className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                           title={isNum(state.targetEbitda) ? `$${fmtNum(state.targetEbitda, 2)} K` : ''}
                         >
                           {editNumbers ? (
@@ -3082,7 +3082,7 @@ export const MultipleModelsView: React.FC<{
                           )}
                         </td>
                         <td
-                          className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                          className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                           title={isNum(state.targetNetIncome) ? `$${fmtNum(state.targetNetIncome, 2)} K` : ''}
                         >
                           {editNumbers ? (
@@ -3099,24 +3099,24 @@ export const MultipleModelsView: React.FC<{
                         </td>
                       </>
                     )}
-                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-indigo-400 border-l border-border/60 whitespace-nowrap">
+                    <td className="py-2 px-2 text-right font-extrabold text-indigo-500 dark:text-indigo-400 border-l border-border/60 whitespace-nowrap">
                       {fmtMult(res.targetComputed.evRevenue)}
                     </td>
-                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-sky-400 whitespace-nowrap">
+                    <td className="py-2 px-2 text-right font-extrabold text-sky-600 dark:text-sky-400 whitespace-nowrap">
                       {fmtMult(res.targetComputed.evEbitda)}
                     </td>
-                    <td className="py-1.5 px-1 2xl:px-1.5 text-right font-extrabold text-emerald-400 whitespace-nowrap">
+                    <td className="py-2 px-2 text-right font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                       {fmtMult(res.targetComputed.pe)}
                     </td>
                     <td
-                      className="py-1.5 px-0.5 text-center text-indigo-400 font-extrabold"
+                      className="py-2 px-1 text-center text-indigo-500 dark:text-indigo-400 font-extrabold"
                       title={tx('Целева компания (изключена от статистиката)', 'Target company (excluded from peer stats)')}
                     >
                       ★
                     </td>
                   </tr>
 
-                  {/* ROWS 10-14+: PEER COMPANIES */}
+                  {/* PEER COMPANIES */}
                   {state.peers.map((p, idx) => {
                     const pr = res.peerRows[idx];
                     const isRowLoading = Boolean(loadingPeerIdx[idx]);
@@ -3124,16 +3124,16 @@ export const MultipleModelsView: React.FC<{
                       <tr
                         key={idx}
                         className={`${
-                          idx % 2 === 1 ? 'bg-bg/35' : 'bg-card'
-                        } hover:bg-indigo-500/[0.06] transition-colors`}
+                          idx % 2 === 1 ? 'bg-bg/30' : 'bg-card'
+                        } hover:bg-indigo-500/[0.05] transition-colors`}
                       >
-                        <td className="py-1.5 px-1.5 whitespace-nowrap">
-                          <div className="flex items-center gap-1">
-                            <div className="inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 rounded-md px-1 py-0.5 w-[44px] transition-all">
+                        <td className="py-2 px-2.5 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <div className="inline-flex items-center bg-indigo-50/75 hover:bg-indigo-50 dark:bg-indigo-500/[0.12] dark:hover:bg-indigo-500/[0.18] border border-indigo-300/80 dark:border-indigo-400/35 focus-within:bg-white dark:focus-within:bg-indigo-500/[0.22] focus-within:border-indigo-600 dark:focus-within:border-indigo-300 rounded-lg px-1.5 py-1 w-14 transition-all">
                               <input
                                 type="text"
                                 value={p.ticker}
-                                placeholder="PFE"
+                                placeholder="ORCL"
                                 onChange={(e) =>
                                   updatePeer(idx, {
                                     ticker: e.target.value.toUpperCase(),
@@ -3145,7 +3145,7 @@ export const MultipleModelsView: React.FC<{
                                     fetchPeerLive(idx, p.ticker);
                                   }
                                 }}
-                                className="w-full bg-transparent text-[10.5px] font-mono font-bold uppercase text-indigo-950 dark:text-indigo-100 focus:outline-none"
+                                className="w-full bg-transparent text-[11px] font-mono font-bold uppercase text-indigo-950 dark:text-indigo-100 focus:outline-none"
                               />
                             </div>
                             <button
@@ -3153,7 +3153,7 @@ export const MultipleModelsView: React.FC<{
                               disabled={isRowLoading || !p.ticker.trim()}
                               onClick={() => fetchPeerLive(idx)}
                               title={tx('Зареди конкурента от Yahoo Finance', 'Load peer from Yahoo Finance')}
-                              className="h-5 w-5 rounded bg-bg hover:bg-indigo-600 hover:text-white border border-border disabled:opacity-40 text-ink-muted inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                              className="h-6 w-6 rounded-lg bg-bg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 border border-border disabled:opacity-40 text-ink-muted inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
                             >
                               {isRowLoading ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -3163,7 +3163,7 @@ export const MultipleModelsView: React.FC<{
                             </button>
                           </div>
                         </td>
-                        <td className="py-1.5 px-1 max-w-[90px] 2xl:max-w-[160px]">
+                        <td className="py-2 px-2 max-w-[115px] 2xl:max-w-[175px] font-sans">
                           {editNumbers ? (
                             <YellowTextInput
                               value={p.company}
@@ -3180,7 +3180,7 @@ export const MultipleModelsView: React.FC<{
                             </span>
                           )}
                         </td>
-                        <td className="py-1.5 px-1 2xl:px-1.5 text-right border-l border-border/50 whitespace-nowrap">
+                        <td className="py-2 px-2 text-right border-l border-border/60 whitespace-nowrap">
                           {editNumbers ? (
                             <YellowNumberInput
                               value={p.stockPrice}
@@ -3197,7 +3197,7 @@ export const MultipleModelsView: React.FC<{
                         {tableMode === 'full' && (
                           <>
                             <td
-                              className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                              className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                               title={isNum(p.sharesOutstanding) ? `${fmtNum(p.sharesOutstanding, 2)} K` : ''}
                             >
                               {editNumbers ? (
@@ -3213,13 +3213,13 @@ export const MultipleModelsView: React.FC<{
                               )}
                             </td>
                             <td
-                              className="py-1.5 px-1 2xl:px-1.5 text-right font-medium text-ink-muted whitespace-nowrap"
+                              className="py-2 px-2 text-right font-medium text-ink-muted whitespace-nowrap"
                               title={isNum(pr?.equityValue) ? `$${fmtNum(pr?.equityValue, 2)} K` : ''}
                             >
                               {fmtFromK(pr?.equityValue, true)}
                             </td>
                             <td
-                              className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                              className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                               title={isNum(p.netDebt) ? `$${fmtNum(p.netDebt, 2)} K` : ''}
                             >
                               {editNumbers ? (
@@ -3233,13 +3233,13 @@ export const MultipleModelsView: React.FC<{
                               )}
                             </td>
                             <td
-                              className="py-1.5 px-1 2xl:px-1.5 text-right font-semibold text-ink whitespace-nowrap"
+                              className="py-2 px-2 text-right font-semibold text-ink whitespace-nowrap"
                               title={isNum(pr?.enterpriseValue) ? `$${fmtNum(pr?.enterpriseValue, 2)} K` : ''}
                             >
                               {fmtFromK(pr?.enterpriseValue, true)}
                             </td>
                             <td
-                              className="py-1.5 px-1 2xl:px-1.5 text-right border-l border-border/50 whitespace-nowrap text-ink-muted"
+                              className="py-2 px-2 text-right border-l border-border/60 whitespace-nowrap text-ink-muted"
                               title={isNum(p.revenue) ? `$${fmtNum(p.revenue, 2)} K` : ''}
                             >
                               {editNumbers ? (
@@ -3253,7 +3253,7 @@ export const MultipleModelsView: React.FC<{
                               )}
                             </td>
                             <td
-                              className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                              className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                               title={isNum(p.ebitda) ? `$${fmtNum(p.ebitda, 2)} K` : ''}
                             >
                               {editNumbers ? (
@@ -3267,7 +3267,7 @@ export const MultipleModelsView: React.FC<{
                               )}
                             </td>
                             <td
-                              className="py-1.5 px-1 2xl:px-1.5 text-right whitespace-nowrap text-ink-muted"
+                              className="py-2 px-2 text-right whitespace-nowrap text-ink-muted"
                               title={isNum(p.netIncome) ? `$${fmtNum(p.netIncome, 2)} K` : ''}
                             >
                               {editNumbers ? (
@@ -3282,21 +3282,21 @@ export const MultipleModelsView: React.FC<{
                             </td>
                           </>
                         )}
-                        <td className="py-1.5 px-1 2xl:px-1.5 text-right font-bold text-ink border-l border-border/60 whitespace-nowrap">
+                        <td className="py-2 px-2 text-right font-bold text-ink border-l border-border/60 whitespace-nowrap">
                           {fmtMult(pr?.evRevenue)}
                         </td>
-                        <td className="py-1.5 px-1 2xl:px-1.5 text-right font-bold text-ink whitespace-nowrap">
+                        <td className="py-2 px-2 text-right font-bold text-ink whitespace-nowrap">
                           {fmtMult(pr?.evEbitda)}
                         </td>
-                        <td className="py-1.5 px-1 2xl:px-1.5 text-right font-bold text-ink whitespace-nowrap">
+                        <td className="py-2 px-2 text-right font-bold text-ink whitespace-nowrap">
                           {fmtMult(pr?.pe)}
                         </td>
-                        <td className="py-1.5 px-0.5 text-center">
+                        <td className="py-2 px-1 text-center">
                           {state.peers.length > 1 && (
                             <button
                               type="button"
                               onClick={() => removePeer(idx)}
-                              className="p-0.5 rounded hover:bg-rose-500/20 text-ink-faint hover:text-rose-400 cursor-pointer"
+                              className="p-1 rounded-lg hover:bg-rose-500/15 text-ink-faint hover:text-rose-400 cursor-pointer transition-colors"
                               title={tx('Премахни конкурент', 'Remove peer')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -3308,11 +3308,11 @@ export const MultipleModelsView: React.FC<{
                   })}
 
                   {/* VISUAL SEPARATOR */}
-                  <tr className="bg-bg/80 h-2">
+                  <tr className="bg-bg/70 h-2">
                     <td colSpan={leftSpan + 4} />
                   </tr>
 
-                  {/* ROWS 16-21: PEER STATISTICS (High -> Low, aligned directly under Valuation columns 1:1 with Excel) */}
+                  {/* PEER STATISTICS (High -> Low) */}
                   {(
                     [
                       { label: 'High', key: 'high' as const, active: false },
@@ -3335,30 +3335,32 @@ export const MultipleModelsView: React.FC<{
                       key={row.key}
                       className={
                         row.active
-                          ? 'bg-indigo-500/15 dark:bg-indigo-500/20 font-extrabold'
-                          : 'bg-sky-500/[0.06] dark:bg-sky-500/[0.08]'
+                          ? 'bg-indigo-500/10 dark:bg-indigo-500/15 font-extrabold'
+                          : 'bg-bg/35 hover:bg-bg/55 transition-colors'
                       }
                     >
                       <td
                         colSpan={leftSpan}
-                        className="py-1.5 px-3 font-bold text-ink"
+                        className={`py-2 px-3 font-sans font-bold text-ink ${
+                          row.active ? 'border-l-[3px] border-l-indigo-500' : ''
+                        }`}
                       >
                         <div className="flex items-center gap-2">
                           <span>{row.label}</span>
                           {row.active && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-gradient-to-r from-indigo-600 to-violet-600 text-white">
+                            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-2xs">
                               {tx('Избрана база', 'Selected Basis')}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="py-1.5 px-1 2xl:px-2 text-right font-extrabold text-ink border-l border-border/60 whitespace-nowrap">
+                      <td className="py-2 px-2 text-right font-extrabold text-ink border-l border-border/60 whitespace-nowrap">
                         {fmtStatMult(res.stats.evRevenue[row.key])}
                       </td>
-                      <td className="py-1.5 px-1 2xl:px-2 text-right font-extrabold text-ink whitespace-nowrap">
+                      <td className="py-2 px-2 text-right font-extrabold text-ink whitespace-nowrap">
                         {fmtStatMult(res.stats.evEbitda[row.key])}
                       </td>
-                      <td className="py-1.5 px-1 2xl:px-2 text-right font-extrabold text-ink whitespace-nowrap">
+                      <td className="py-2 px-2 text-right font-extrabold text-ink whitespace-nowrap">
                         {fmtStatMult(res.stats.pe[row.key])}
                       </td>
                       <td />
@@ -3366,30 +3368,30 @@ export const MultipleModelsView: React.FC<{
                   ))}
 
                   {/* VISUAL SEPARATOR */}
-                  <tr className="bg-bg/80 h-2">
+                  <tr className="bg-bg/70 h-2">
                     <td colSpan={leftSpan + 4} />
                   </tr>
 
-                  {/* ROW 23: TARGET IMPLIED VALUATION SUBHEADER (Exact Excel Row 23) */}
-                  <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] uppercase tracking-wider font-extrabold">
-                    <td colSpan={leftSpan} className="py-2 px-3">
+                  {/* TARGET IMPLIED VALUATION SUBHEADER (RayVes Platform Style) */}
+                  <tr className="bg-bg/85 border-y border-border text-[10px] uppercase tracking-wider font-extrabold font-sans">
+                    <td colSpan={leftSpan} className="py-2.5 px-3 text-ink">
                       {state.targetCompany || state.targetTicker || 'Target Company'} — {tx('Оценка по конкуренти', 'Peer Implied Valuation')} ({basis === 'median' ? 'Median' : 'Average'})
                     </td>
-                    <td className="py-2 px-2 text-right text-indigo-300 border-l border-slate-700/80 whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-right text-indigo-500 dark:text-indigo-400 border-l border-border/70 whitespace-nowrap">
                       EV/REV
                     </td>
-                    <td className="py-2 px-2 text-right text-sky-300 whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-right text-sky-600 dark:text-sky-400 whitespace-nowrap">
                       EV/EBITDA
                     </td>
-                    <td className="py-2 px-2 text-right text-emerald-300 whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                       P/E
                     </td>
                     <td />
                   </tr>
 
-                  {/* ROW 24: Implied Enterprise Value */}
+                  {/* Implied Enterprise Value */}
                   <tr className="bg-card">
-                    <td colSpan={leftSpan} className="py-2 px-3 font-semibold text-ink-muted">
+                    <td colSpan={leftSpan} className="py-2 px-3 font-sans font-semibold text-ink-muted">
                       <span className="inline-flex items-center">
                         Implied Enterprise Value
                         <InfoBadge
@@ -3421,9 +3423,9 @@ export const MultipleModelsView: React.FC<{
                     <td />
                   </tr>
 
-                  {/* ROW 25: Net Debt */}
+                  {/* Net Debt */}
                   <tr className="bg-bg/30">
-                    <td colSpan={leftSpan} className="py-2 px-3 font-semibold text-ink-faint">
+                    <td colSpan={leftSpan} className="py-2 px-3 font-sans font-semibold text-ink-faint">
                       (−) Net Debt
                     </td>
                     <td className="py-2 px-2 text-right text-ink-faint border-l border-border/60 whitespace-nowrap">
@@ -3438,9 +3440,9 @@ export const MultipleModelsView: React.FC<{
                     <td />
                   </tr>
 
-                  {/* ROW 26: Implied Market Value */}
+                  {/* Implied Market Value */}
                   <tr className="bg-card">
-                    <td colSpan={leftSpan} className="py-2 px-3 font-bold text-ink">
+                    <td colSpan={leftSpan} className="py-2 px-3 font-sans font-bold text-ink">
                       <span className="inline-flex items-center">
                         Implied Market Value
                         <InfoBadge
@@ -3472,9 +3474,9 @@ export const MultipleModelsView: React.FC<{
                     <td />
                   </tr>
 
-                  {/* ROW 27: Shares Outstanding */}
+                  {/* Shares Outstanding */}
                   <tr className="bg-bg/30">
-                    <td colSpan={leftSpan} className="py-2 px-3 font-semibold text-ink-faint">
+                    <td colSpan={leftSpan} className="py-2 px-3 font-sans font-semibold text-ink-faint">
                       (÷) Shares Outstanding
                     </td>
                     <td className="py-2 px-2 text-right text-ink-faint border-l border-border/60 whitespace-nowrap">
@@ -3489,9 +3491,9 @@ export const MultipleModelsView: React.FC<{
                     <td />
                   </tr>
 
-                  {/* ROW 28: Implied Value Per Share (Exact Excel Blue/Indigo Result Row) */}
-                  <tr className="bg-indigo-500/15 dark:bg-indigo-500/20 font-extrabold border-t-2 border-indigo-500/40">
-                    <td colSpan={leftSpan} className="py-2.5 px-3 text-ink uppercase text-[11px]">
+                  {/* Implied Value Per Share (RayVes Accent Result Row) */}
+                  <tr className="bg-emerald-500/[0.08] dark:bg-emerald-500/[0.12] font-extrabold border-t-2 border-emerald-500/35">
+                    <td colSpan={leftSpan} className="py-3 px-3 font-sans text-ink uppercase text-[11px] tracking-wider">
                       <span className="inline-flex items-center">
                         Implied Value Per Share ($)
                         <InfoBadge
@@ -3502,17 +3504,17 @@ export const MultipleModelsView: React.FC<{
                         />
                       </span>
                     </td>
-                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-extrabold text-indigo-400 border-l border-border/60 whitespace-nowrap">
+                    <td className="py-3 px-2 text-right text-xs xl:text-sm font-extrabold text-indigo-600 dark:text-indigo-400 border-l border-border/60 whitespace-nowrap">
                       {isNum(res.implied.evRevenue.impliedPrice)
                         ? `$${fmtNum(res.implied.evRevenue.impliedPrice, 2)}`
                         : 'n/a'}
                     </td>
-                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-extrabold text-sky-400 whitespace-nowrap">
+                    <td className="py-3 px-2 text-right text-xs xl:text-sm font-extrabold text-sky-600 dark:text-sky-400 whitespace-nowrap">
                       {isNum(res.implied.evEbitda.impliedPrice)
                         ? `$${fmtNum(res.implied.evEbitda.impliedPrice, 2)}`
                         : 'n/a'}
                     </td>
-                    <td className="py-2.5 px-1 2xl:px-2 text-right text-xs 2xl:text-sm font-extrabold text-emerald-400 whitespace-nowrap">
+                    <td className="py-3 px-2 text-right text-xs xl:text-sm font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                       {isNum(res.implied.pe.impliedPrice)
                         ? `$${fmtNum(res.implied.pe.impliedPrice, 2)}`
                         : 'n/a'}
