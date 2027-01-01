@@ -1291,18 +1291,18 @@ export const WeightedSummaryTable: React.FC<{
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse tabular-nums">
           <thead>
-            <tr className="bg-bg/50 text-ink-faint border-b border-border">
-              <th className="px-3 py-2 text-left font-bold">{tx('Сценарий', 'Scenario')}</th>
-              <th className="px-3 py-2 text-right font-bold">{tx('Тегло', 'Weight')}</th>
-              <th className="px-3 py-2 text-right font-bold">Intrinsic Value</th>
+            <tr className="bg-bg/50 text-ink-faint border-b border-border text-[11px]">
+              <th className="px-2.5 py-2 text-left font-bold whitespace-nowrap">{tx('Сценарий', 'Scenario')}</th>
+              <th className="px-2 py-2 text-right font-bold whitespace-nowrap">{tx('Тегло', 'Weight')}</th>
+              <th className="px-2.5 py-2 text-right font-bold whitespace-nowrap">Intrinsic Value</th>
               {shares && (
-                <th className="px-3 py-2 text-right font-bold text-indigo-400">
-                  {tx('Цена / акция ($)', 'Price / Share ($)')}
+                <th className="px-2.5 py-2 text-right font-bold text-indigo-400 whitespace-nowrap">
+                  {tx('Цена / акция', 'Price / Share')}
                 </th>
               )}
-              <th className="px-3 py-2 text-right font-bold">IV × Weight</th>
-              <th className="px-3 py-2 text-right font-bold">{tx('Средна Стойност', 'Average Value')}</th>
-              <th className="px-3 py-2 text-center font-bold">{tx('Сигнал', 'Signal')}</th>
+              <th className="px-2.5 py-2 text-right font-bold whitespace-nowrap">IV × Weight</th>
+              <th className="px-2.5 py-2 text-right font-bold whitespace-nowrap">{tx('Средна Стойност', 'Avg Value')}</th>
+              <th className="px-2 py-2 text-center font-bold whitespace-nowrap">{tx('Сигнал', 'Signal')}</th>
             </tr>
           </thead>
           <tbody>
@@ -1315,13 +1315,13 @@ export const WeightedSummaryTable: React.FC<{
                   : null;
               return (
                 <tr key={r.key} className="border-b border-border/70">
-                  <td className="px-3 py-2 font-bold text-ink">{r.label}</td>
-                  <td className="px-3 py-1.5 text-right">
+                  <td className="px-2.5 py-2 font-bold text-ink whitespace-nowrap">{r.label}</td>
+                  <td className="px-2 py-1.5 text-right">
                     {onWeightChange ? (
                       <YellowPercentInput
                         value={r.weight}
                         onChange={(w) => onWeightChange(r.key, w)}
-                        className="w-24"
+                        className="w-20"
                       />
                     ) : (
                       <span className="font-bold text-ink-muted">
@@ -1329,23 +1329,23 @@ export const WeightedSummaryTable: React.FC<{
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-right font-bold text-ink">
+                  <td className="px-2.5 py-2 text-right font-bold text-ink whitespace-nowrap">
                     {fmtNum(r.intrinsicValue, decimals)}
                   </td>
                   {shares && (
-                    <td className="px-3 py-2 text-right font-extrabold text-indigo-400">
+                    <td className="px-2.5 py-2 text-right font-extrabold text-indigo-400 whitespace-nowrap">
                       ${fmtNum(rowPrice, 2)}
                     </td>
                   )}
-                  <td className="px-3 py-2 text-right text-ink-faint">
+                  <td className="px-2.5 py-2 text-right text-ink-faint whitespace-nowrap">
                     {fmtNum(r.weightedValue, decimals)}
                   </td>
                   {idx === 0 && (
                     <td
                       rowSpan={3}
-                      className="px-3 py-2 text-right bg-indigo-500/5 border-l border-border align-middle"
+                      className="px-2.5 py-2 text-right bg-indigo-500/5 border-l border-border align-middle whitespace-nowrap"
                     >
-                      <div className="font-extrabold text-base text-ink">
+                      <div className="font-extrabold text-sm text-ink">
                         {fmtNum(table.averageIntrinsicValue, decimals)}
                       </div>
                       {fairPricePerShare !== null && (
@@ -1353,7 +1353,7 @@ export const WeightedSummaryTable: React.FC<{
                           <span className="text-[10px] font-bold uppercase tracking-wider text-ink-faint block">
                             {tx('Справедлива цена', 'Fair Value')}
                           </span>
-                          <span className="text-lg font-extrabold text-emerald-400">
+                          <span className="text-base font-extrabold text-emerald-400">
                             ${fmtNum(fairPricePerShare, 2)}
                           </span>
                         </div>
@@ -1363,10 +1363,10 @@ export const WeightedSummaryTable: React.FC<{
                   {idx === 0 && (
                     <td
                       rowSpan={3}
-                      className="px-3 py-2 text-center border-l border-border align-middle"
+                      className="px-2 py-2 text-center border-l border-border align-middle whitespace-nowrap"
                     >
                       <span
-                        className={`inline-block px-3 py-1 rounded-xl text-xs font-extrabold tracking-wider border ${
+                        className={`inline-block px-2.5 py-1 rounded-xl text-xs font-extrabold tracking-wider border ${
                           table.buySell === 'BUY'
                             ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
                             : 'bg-rose-500/15 border-rose-500/35 text-rose-400'
@@ -1375,8 +1375,8 @@ export const WeightedSummaryTable: React.FC<{
                         {table.buySell}
                       </span>
                       {impliedMarketPrice !== null && (
-                        <div className="mt-2 text-[10px] text-ink-faint">
-                          {tx('Пазарна цена:', 'Market Price:')}
+                        <div className="mt-1.5 text-[10px] text-ink-faint">
+                          {tx('Пазарна:', 'Market:')}
                           <strong className="block text-xs text-ink-muted font-bold">
                             ${fmtNum(impliedMarketPrice, 2)}
                           </strong>
@@ -1442,17 +1442,14 @@ export const UnitConverterCard: React.FC<{
 }) => {
   const { tx } = useLanguage();
   return (
-  <div className="bg-card border border-border rounded-2xl p-4 shadow-xs text-xs space-y-3 tabular-nums">
-    <div className="font-extrabold uppercase tracking-wider text-ink border-b border-border/70 pb-2 flex items-center justify-between">
-      <span className="flex items-center gap-1.5">
-        <ArrowRight className="w-3.5 h-3.5 text-indigo-400" />
-        {tx('Конвертор Млрд. / Трл. → Хил. (K)', 'Converter B / T → Thousands (K)')}
-      </span>
-      <span className="text-[10px] font-semibold normal-case text-ink-faint">Yahoo / Macrotrends</span>
+  <div className="bg-card border border-border rounded-2xl p-3.5 shadow-xs text-xs flex flex-col justify-between gap-2.5 tabular-nums h-full">
+    <div className="font-extrabold uppercase tracking-wider text-[11px] text-ink border-b border-border/70 pb-2 flex items-center gap-1.5">
+      <ArrowRight className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+      <span className="truncate">{tx('Конвертор B / T → K', 'Converter B / T → K')}</span>
     </div>
-    <div className="grid grid-cols-2 gap-3 items-center">
-      <div>
-        <div className="text-[11px] text-ink-faint mb-1 font-semibold">
+    <div className="grid grid-cols-2 gap-2 items-center">
+      <div className="min-w-0">
+        <div className="text-[10px] text-ink-faint mb-1 font-semibold truncate">
           {tx('Милиарди (B)', 'Billions (B)')}
         </div>
         <YellowNumberInput
@@ -1461,18 +1458,18 @@ export const UnitConverterCard: React.FC<{
           className="w-full"
         />
       </div>
-      <div>
-        <div className="text-[11px] text-ink-faint mb-1 font-semibold">
+      <div className="min-w-0">
+        <div className="text-[10px] text-ink-faint mb-1 font-semibold truncate">
           {tx('В хиляди (K)', 'In Thousands (K)')}
         </div>
-        <div className="px-3 py-1.5 rounded-xl bg-bg border border-border font-extrabold text-indigo-400 text-right">
+        <div className="px-2 py-1.5 rounded-xl bg-bg border border-border font-extrabold text-indigo-400 text-right truncate" title={fmtNum(billionsOut, 0)}>
           {fmtNum(billionsOut, 0)}
         </div>
       </div>
     </div>
-    <div className="grid grid-cols-2 gap-3 items-center">
-      <div>
-        <div className="text-[11px] text-ink-faint mb-1 font-semibold">
+    <div className="grid grid-cols-2 gap-2 items-center">
+      <div className="min-w-0">
+        <div className="text-[10px] text-ink-faint mb-1 font-semibold truncate">
           {tx('Трилиони (T)', 'Trillions (T)')}
         </div>
         <YellowNumberInput
@@ -1481,11 +1478,11 @@ export const UnitConverterCard: React.FC<{
           className="w-full"
         />
       </div>
-      <div>
-        <div className="text-[11px] text-ink-faint mb-1 font-semibold">
+      <div className="min-w-0">
+        <div className="text-[10px] text-ink-faint mb-1 font-semibold truncate">
           {tx('В хиляди (K)', 'In Thousands (K)')}
         </div>
-        <div className="px-3 py-1.5 rounded-xl bg-bg border border-border font-extrabold text-indigo-400 text-right">
+        <div className="px-2 py-1.5 rounded-xl bg-bg border border-border font-extrabold text-indigo-400 text-right truncate" title={fmtNum(trillionsOut, 0)}>
           {fmtNum(trillionsOut, 0)}
         </div>
       </div>

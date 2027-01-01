@@ -1212,8 +1212,8 @@ export const Dcf10View: React.FC<{
       />
 
       {/* Secondary Market Cap DCF Valuation + Unit Converter */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-9 min-w-0">
           <WeightedSummaryTable
             title={tx('Market Cap DCF — Оценка на Пазарната Капитализация (в хил.)', 'Market Cap DCF — Total Equity Valuation (in K)')}
             table={res.marketCapTable}
@@ -1253,7 +1253,7 @@ export const Dcf10View: React.FC<{
             }
           />
         </div>
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-3 min-w-0">
           <UnitConverterCard
             billions={state.billionsInput}
             onBillionsChange={(billionsInput) =>
@@ -1399,8 +1399,8 @@ export const FcfMultipleView: React.FC<{
       />
 
       {/* Market Cap Table + Converter */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-9 min-w-0">
           <WeightedSummaryTable
             title={tx('Оценка на цялата компания (Market Cap Intrinsic Value vs Текущ Market Cap)', 'Total Company Valuation (Market Cap Intrinsic Value vs Current Market Cap)')}
             table={res.primaryTable}
@@ -1413,7 +1413,7 @@ export const FcfMultipleView: React.FC<{
             decimals={2}
           />
         </div>
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-3 min-w-0">
           <UnitConverterCard
             billions={state.billionsInput}
             onBillionsChange={(billionsInput) =>
