@@ -3649,19 +3649,6 @@ export const StockValuationView: React.FC<{
   const diffAbs = fv - curPrice;
   const isWeightExact = Math.abs(res.totalWeight - 1) <= 0.001;
 
-  // Detect active preset so the selected preset pill lights up in RayVes purple-indigo
-  const activePreset: 'aed' | 'equal' | 'cashflow' | 'growth' | 'dividend' | null = (() => {
-    const w = state.modelWeights;
-    const eq = (a: Num, b: number) => Math.abs(v(a) - b) < 0.002;
-    if (eq(w.dcf, 0.3) && eq(w.fcfMultiple, 0.3) && eq(w.evEbitda, 0.2) && eq(w.pe, 0.2) && eq(w.dividend, 0) && eq(w.peterLynch, 0) && eq(w.multiple, 0)) return 'aed';
-    if (eq(w.dcf, 0.45) && eq(w.fcfMultiple, 0.45) && eq(w.evEbitda, 0.1) && eq(w.pe, 0) && eq(w.dividend, 0) && eq(w.peterLynch, 0) && eq(w.multiple, 0)) return 'cashflow';
-    if (eq(w.dcf, 0.25) && eq(w.fcfMultiple, 0.15) && eq(w.evEbitda, 0.1) && eq(w.pe, 0.2) && eq(w.peterLynch, 0.2) && eq(w.dividend, 0) && eq(w.multiple, 0.1)) return 'growth';
-    if (eq(w.dcf, 0.25) && eq(w.fcfMultiple, 0.2) && eq(w.evEbitda, 0.1) && eq(w.pe, 0.15) && eq(w.dividend, 0.3) && eq(w.peterLynch, 0) && eq(w.multiple, 0)) return 'dividend';
-    const activeW = [w.dcf, w.fcfMultiple, w.evEbitda, w.pe, w.dividend, w.peterLynch, w.multiple].map((x) => v(x)).filter((x) => x > 0.001);
-    if (activeW.length >= 2 && isWeightExact && activeW.every((x) => Math.abs(x - activeW[0]) < 0.005)) return 'equal';
-    return null;
-  })();
-
   type ModelWeightKey = keyof StockValuationState['modelWeights'];
 
   const modelRows: {
@@ -3817,87 +3804,6 @@ export const StockValuationView: React.FC<{
       }
     });
     onChange({ ...state, modelWeights: next });
-  };
-
-  const applyPreset = (
-    preset: 'aed' | 'equal' | 'cashflow' | 'growth' | 'dividend'
-  ) => {
-    if (preset === 'aed') {
-      onChange({
-        ...state,
-        modelWeights: {
-          dcf: 0.3,
-          fcfMultiple: 0.3,
-          evEbitda: 0.2,
-          pe: 0.2,
-          peterLynch: 0,
-          dividend: 0,
-          multiple: 0,
-        },
-      });
-    } else if (preset === 'cashflow') {
-      onChange({
-        ...state,
-        modelWeights: {
-          dcf: 0.45,
-          fcfMultiple: 0.45,
-          evEbitda: 0.1,
-          pe: 0,
-          peterLynch: 0,
-          dividend: 0,
-          multiple: 0,
-        },
-      });
-    } else if (preset === 'growth') {
-      onChange({
-        ...state,
-        modelWeights: {
-          dcf: 0.25,
-          fcfMultiple: 0.15,
-          evEbitda: 0.1,
-          pe: 0.2,
-          peterLynch: 0.2,
-          dividend: 0,
-          multiple: 0.1,
-        },
-      });
-    } else if (preset === 'dividend') {
-      onChange({
-        ...state,
-        modelWeights: {
-          dcf: 0.25,
-          fcfMultiple: 0.2,
-          evEbitda: 0.1,
-          pe: 0.15,
-          peterLynch: 0,
-          dividend: 0.3,
-          multiple: 0,
-        },
-      });
-    } else if (preset === 'equal') {
-      const positiveKeys = modelRows.filter((m) => v(m.value) > 0).map((m) => m.key);
-      const keys = positiveKeys.length > 0 ? positiveKeys : modelRows.map((m) => m.key);
-      const next: StockValuationState['modelWeights'] = {
-        dcf: 0,
-        fcfMultiple: 0,
-        evEbitda: 0,
-        pe: 0,
-        peterLynch: 0,
-        dividend: 0,
-        multiple: 0,
-      };
-      let running = 0;
-      keys.forEach((k, idx) => {
-        if (idx === keys.length - 1) {
-          next[k] = Number(Math.max(0, 1 - running).toFixed(4));
-        } else {
-          const share = Number((1 / keys.length).toFixed(4));
-          next[k] = share;
-          running += share;
-        }
-      });
-      onChange({ ...state, modelWeights: next });
-    }
   };
 
   const maxModelVal =
@@ -4155,7 +4061,7 @@ export const StockValuationView: React.FC<{
             </div>
 
             {/* Donut Ring + Active Legend */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-1 py-1">
               <div className="relative w-28 h-28 shrink-0">
                 <svg viewBox="0 0 108 108" className="w-full h-full -rotate-90">
                   <circle
@@ -4200,7 +4106,7 @@ export const StockValuationView: React.FC<{
               <div className="flex-1 min-w-0 space-y-1.5 text-[11px] tabular-nums">
                 {activeModels.length === 0 ? (
                   <p className="text-ink-faint italic">
-                    {tx('Включи поне един модел от списъка отдолу или избери готов пресет.', 'Enable at least one model below or pick a preset.')}
+                    {tx('Включи поне един модел от списъка отдолу.', 'Enable at least one model below.')}
                   </p>
                 ) : (
                   activeModels.map((m) => (
@@ -4222,38 +4128,6 @@ export const StockValuationView: React.FC<{
                   ))
                 )}
               </div>
-            </div>
-
-            {/* Quick Presets Row */}
-            <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-faint mr-0.5">
-                {tx('Пресети:', 'Presets:')}
-              </span>
-              {(
-                [
-                  { id: 'aed', label: tx('АЕД (30/30/20/20)', 'Core (30/30/20/20)') },
-                  { id: 'equal', label: tx('Равни', 'Equal') },
-                  { id: 'cashflow', label: 'Cash Flow' },
-                  { id: 'growth', label: 'Growth' },
-                  { id: 'dividend', label: tx('Дивидентна', 'Dividend') },
-                ] as const
-              ).map((p) => {
-                const isSelected = activePreset === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => applyPreset(p.id)}
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-all ${
-                      isSelected
-                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30'
-                        : 'bg-card hover:bg-indigo-500/15 hover:text-indigo-400 hover:border-indigo-500/40 border-border text-ink-muted'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
             </div>
           </div>
         </div>
