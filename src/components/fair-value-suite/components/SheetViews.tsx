@@ -1139,7 +1139,7 @@ export const Dcf10View: React.FC<{
         modelSubtitle={tx('3-сценариен 10-годишен DCF модел с терминален растеж завинаги (Perpetual Growth) + оценка по Market Cap', '3-scenario 10-year DCF model with Perpetual Growth terminal value & Market Cap bridge')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
+        priceLabel={tx('Пазарна цена', 'Market Price')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
         extraLeftLabel={tx('Акции в обръщение (K)', 'Shares Out (K)')}
@@ -1235,7 +1235,7 @@ export const Dcf10View: React.FC<{
             extraHeader={
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-ink-faint flex items-center">
-                  Market Cap DCF (E34):
+                  Market Cap DCF:
                   <InfoBadge
                     title="Market Cap DCF"
                     textBg={comments.D33}
@@ -1300,10 +1300,10 @@ export const FcfMultipleView: React.FC<{
         modelSubtitle={tx('10-годишен DCF модел с изходен FCF Multiple (Price / FCF) на 10-тата година', '10-year FCF projection with Year-10 Price / FCF terminal multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel="Market Cap (E1, K)"
+        priceLabel="Market Cap (K)"
         priceValue={state.marketCap}
         onPriceChange={(marketCap) => onChange({ ...state, marketCap })}
-        extraLeftLabel="Free Cash Flow (B2, K)"
+        extraLeftLabel="Free Cash Flow (K)"
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         extraLeftComment={comments.B2}
@@ -1317,7 +1317,7 @@ export const FcfMultipleView: React.FC<{
         title={tx('Справедлива Цена на Акция (FCF Multiple Per-Share)', 'Fair Value Per Share (FCF Multiple)')}
         table={res.perShareTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel={tx('Пазарна цена (E42)', 'Market Price (E42)')}
+        marketBenchmarkLabel={tx('Пазарна цена', 'Market Price')}
         onWeightChange={(key, w) =>
           onChange({
             ...state,
@@ -1333,7 +1333,7 @@ export const FcfMultipleView: React.FC<{
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="text-ink dark:text-white font-bold">
-              {tx('Брой акции в обръщение (E41, в хил.):', 'Shares Outstanding (E41, in K):')}
+              {tx('Брой акции в обръщение (в хил.):', 'Shares Outstanding (in K):')}
             </span>
             <YellowNumberInput
               value={state.sharesOutstanding}
@@ -1345,7 +1345,7 @@ export const FcfMultipleView: React.FC<{
           </div>
           <div className="flex items-center gap-2">
             <span className="text-ink dark:text-white font-bold">
-              {tx('Пазарна цена на акция (E42):', 'Market Price per Share (E42):')}
+              {tx('Пазарна цена на акция:', 'Market Price per Share:')}
             </span>
             <YellowNumberInput
               value={state.marketPrice}
@@ -1471,7 +1471,7 @@ export const EvEbitdaView: React.FC<{
         modelSubtitle={tx('10-годишна проекция на EBITDA и оценка чрез изходен EV/EBITDA мултипъл', '10-year EBITDA projection with Year-10 EV/EBITDA exit multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
+        priceLabel={tx('Пазарна цена', 'Market Price')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
         extraLeftLabel={tx('Акции в обръщение (K)', 'Shares Out (K)')}
@@ -1571,7 +1571,7 @@ export const EvEbitdaView: React.FC<{
         extraHeaderAlign="center"
         extraHeader={
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-ink-faint">Market Cap DCF (E34):</span>
+            <span className="text-[11px] text-ink-faint">Market Cap DCF:</span>
             <YellowNumberInput
               value={state.marketCapDcf}
               onChange={(marketCapDcf) =>
@@ -1614,10 +1614,10 @@ export const PeView: React.FC<{
         modelSubtitle={tx('10-годишна проекция на EPS и обратно дисконтиране от терминалния P/E Multiple', '10-year EPS projection discounted back from terminal P/E multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
+        priceLabel={tx('Пазарна цена', 'Market Price')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel="EPS TTM (B2)"
+        extraLeftLabel="EPS TTM"
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         extraLeftComment={comments.D5}
@@ -1630,7 +1630,7 @@ export const PeView: React.FC<{
         title={tx('Справедлива Цена на Акция (P/E Multiple Fair Value)', 'Fair Value Per Share (P/E Multiple)')}
         table={res.summaryTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
+        marketBenchmarkLabel={tx('Пазарна цена', 'Market Price')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
@@ -1698,10 +1698,10 @@ export const DividendsView: React.FC<{
         modelSubtitle={tx('10-годишна проекция на дивидента за 1 дял + терминален Dividend Multiple', '10-year dividend per share projection + terminal Dividend Multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
+        priceLabel={tx('Пазарна цена', 'Market Price')}
         priceValue={state.marketCap}
         onPriceChange={(marketCap) => onChange({ ...state, marketCap })}
-        extraLeftLabel={tx('Дивидент / акция (B2)', 'Dividend / Share (B2)')}
+        extraLeftLabel={tx('Дивидент / акция', 'Dividend / Share')}
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         dataDate={state.dataDate}
@@ -1713,7 +1713,7 @@ export const DividendsView: React.FC<{
         title={tx('Справедлива Цена по Дивидентен Модел', 'Fair Value Per Share (Dividend Model)')}
         table={res.primaryTable}
         marketBenchmark={state.marketCap}
-        marketBenchmarkLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
+        marketBenchmarkLabel={tx('Пазарна цена', 'Market Price')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
@@ -1994,7 +1994,7 @@ export const PeterLynchView: React.FC<{
           <div className="bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-ink dark:text-white">
-                Peter Lynch Fair Price (F14 = Growth × EPS × PEG)
+                Peter Lynch Fair Price (Growth × EPS × PEG)
               </span>
               <div className="mt-1.5 flex items-baseline gap-3 flex-wrap">
                 <span className="text-2xl font-mono font-extrabold tabular-nums text-ink">
@@ -3562,10 +3562,10 @@ export const RandomMultipleView: React.FC<{
         modelSubtitle={tx('Проекция на базова метрика (Revenue / FCF) и обратно дисконтиране от избран мултипъл на 10-тата година', '10-year projection of any base metric (Revenue / FCF) discounted back from Year-10 multiple')}
         companyValue={state.company}
         onCompanyChange={(company) => onChange({ ...state, company })}
-        priceLabel={tx('Market Cap / Цена (E1)', 'Market Cap / Price (E1)')}
+        priceLabel={tx('Market Cap / Цена', 'Market Cap / Price')}
         priceValue={state.marketPrice}
         onPriceChange={(marketPrice) => onChange({ ...state, marketPrice })}
-        extraLeftLabel={tx('Базова метрика (B2)', 'Base Metric (B2)')}
+        extraLeftLabel={tx('Базова метрика', 'Base Metric')}
         extraLeftValue={state.baseValue}
         onExtraLeftChange={(baseValue) => onChange({ ...state, baseValue })}
         dataDate={state.dataDate}
@@ -3577,7 +3577,7 @@ export const RandomMultipleView: React.FC<{
         title={tx('Справедлива Стойност по Избран Множител (Random Multiple)', 'Fair Value by Custom Multiple (Random Multiple)')}
         table={res.summaryTable}
         marketBenchmark={state.marketPrice}
-        marketBenchmarkLabel={tx('Текущ Market Cap (E1)', 'Current Market Cap (E1)')}
+        marketBenchmarkLabel={tx('Текущ Market Cap', 'Current Market Cap')}
         onWeightChange={(key, w) =>
           onChange({ ...state, weights: { ...state.weights, [key]: w } })
         }
