@@ -1155,7 +1155,6 @@ export const Dcf10View: React.FC<{
       {/* Primary Hero Valuation Card (Per-Share Fair Value) */}
       <HeroValuationCard
         title={tx('Справедлива Цена на Акция (DCF 10Y Fair Value)', 'Fair Value Per Share (DCF 10Y)')}
-        subtitle={tx('Претеглена стойност от 3-те сценария', 'Probability-weighted across 3 scenarios')}
         table={res.perShareTable}
         marketBenchmark={state.marketPrice}
         marketBenchmarkLabel={tx('Пазарна цена', 'Market Price')}
@@ -1316,7 +1315,6 @@ export const FcfMultipleView: React.FC<{
       {/* Per-Share Hero Valuation Card */}
       <HeroValuationCard
         title={tx('Справедлива Цена на Акция (FCF Multiple Per-Share)', 'Fair Value Per Share (FCF Multiple)')}
-        subtitle={tx('Изчислена спрямо броя акции и пазарната цена', 'Implied per share from shares outstanding and market price')}
         table={res.perShareTable}
         marketBenchmark={state.marketPrice}
         marketBenchmarkLabel={tx('Пазарна цена (E42)', 'Market Price (E42)')}
@@ -1500,7 +1498,6 @@ export const EvEbitdaView: React.FC<{
 
       <HeroValuationCard
         title={tx('Справедлива Цена на Акция (EV/EBITDA Fair Value)', 'Fair Value Per Share (EV/EBITDA)')}
-        subtitle={tx('Претеглена стойност от 3-те сценария', 'Probability-weighted across 3 scenarios')}
         table={res.perShareTable}
         marketBenchmark={state.marketPrice}
         marketBenchmarkLabel={tx('Пазарна цена', 'Market Price')}
@@ -1631,7 +1628,6 @@ export const PeView: React.FC<{
 
       <HeroValuationCard
         title={tx('Справедлива Цена на Акция (P/E Multiple Fair Value)', 'Fair Value Per Share (P/E Multiple)')}
-        subtitle={tx('Обратно дисконтирана от 10-тата година', 'Discounted back from Year 10')}
         table={res.summaryTable}
         marketBenchmark={state.marketPrice}
         marketBenchmarkLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
@@ -1715,7 +1711,6 @@ export const DividendsView: React.FC<{
 
       <HeroValuationCard
         title={tx('Справедлива Цена по Дивидентен Модел', 'Fair Value Per Share (Dividend Model)')}
-        subtitle={tx('Дисконтирани бъдещи дивиденти + терминален дивидент мултипъл', 'Discounted future dividends + terminal dividend multiple')}
         table={res.primaryTable}
         marketBenchmark={state.marketCap}
         marketBenchmarkLabel={tx('Пазарна цена (E1)', 'Market Price (E1)')}
@@ -3580,7 +3575,6 @@ export const RandomMultipleView: React.FC<{
 
       <HeroValuationCard
         title={tx('Справедлива Стойност по Избран Множител (Random Multiple)', 'Fair Value by Custom Multiple (Random Multiple)')}
-        subtitle={tx('Обратно дисконтирана от Година 10 с Margin of Safety', 'Discounted back from Year 10 with Margin of Safety')}
         table={res.summaryTable}
         marketBenchmark={state.marketPrice}
         marketBenchmarkLabel={tx('Текущ Market Cap (E1)', 'Current Market Cap (E1)')}
