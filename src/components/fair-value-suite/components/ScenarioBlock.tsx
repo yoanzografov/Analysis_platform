@@ -256,9 +256,6 @@ export const ScenarioBlocks: React.FC<ScenarioBlocksProps> = ({
                             {tx('= Всички 3', '= All 3')}
                           </button>
                         )}
-                        <span className="text-[10px] text-indigo-400 font-mono font-bold">
-                          D{rowOffset}
-                        </span>
                       </div>
                     </div>
                     <YellowNumberInput
