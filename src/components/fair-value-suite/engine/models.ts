@@ -1162,26 +1162,26 @@ export function computeStockValuation(
   const fcfToNetIncome = div(state.freeCashFlow, state.netIncome);
 
   const modelValues = {
-    dcf: state.useLinkedModels && linked?.dcf !== undefined ? linked.dcf : state.manualModels.dcf,
+    dcf: linked?.dcf !== undefined ? linked.dcf : state.manualModels.dcf,
     fcfMultiple:
-      state.useLinkedModels && linked?.fcfMultiple !== undefined
+      linked?.fcfMultiple !== undefined
         ? linked.fcfMultiple
         : state.manualModels.fcfMultiple,
     evEbitda:
-      state.useLinkedModels && linked?.evEbitda !== undefined
+      linked?.evEbitda !== undefined
         ? linked.evEbitda
         : state.manualModels.evEbitda,
-    pe: state.useLinkedModels && linked?.pe !== undefined ? linked.pe : state.manualModels.pe,
+    pe: linked?.pe !== undefined ? linked.pe : state.manualModels.pe,
     peterLynch:
-      state.useLinkedModels && linked?.peterLynch !== undefined
+      linked?.peterLynch !== undefined
         ? linked.peterLynch
         : (state.manualModels.peterLynch ?? 0),
     dividend:
-      state.useLinkedModels && linked?.dividend !== undefined
+      linked?.dividend !== undefined
         ? linked.dividend
         : state.manualModels.dividend,
     multiple:
-      state.useLinkedModels && linked?.peersMultiple !== undefined
+      linked?.peersMultiple !== undefined
         ? linked.peersMultiple
         : state.manualModels.multiple,
   };

@@ -3954,32 +3954,6 @@ export const StockValuationView: React.FC<{
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Segmented Mode Switch */}
-            <div className="inline-flex items-center bg-bg border border-border rounded-xl p-0.5 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => onChange({ ...state, useLinkedModels: true })}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  state.useLinkedModels
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-600/30'
-                    : 'text-ink-muted hover:text-indigo-400'
-                }`}
-              >
-                {tx('🔗 Автоматично', '🔗 Auto-Linked')}
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange({ ...state, useLinkedModels: false })}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  !state.useLinkedModels
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-600/30'
-                    : 'text-ink-muted hover:text-indigo-400'
-                }`}
-              >
-                {tx('✍️ Ръчно', '✍️ Manual')}
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={onReset}
@@ -4402,38 +4376,21 @@ export const StockValuationView: React.FC<{
 
                     {/* Fair Value Price */}
                     <td className="py-2 px-2 text-right whitespace-nowrap">
-                      {!state.useLinkedModels ? (
-                        <YellowNumberInput
-                          value={state.manualModels[m.key] ?? 0}
-                          onChange={(nextVal) =>
-                            onChange({
-                              ...state,
-                              manualModels: {
-                                ...state.manualModels,
-                                [m.key]: nextVal,
-                              },
-                            })
-                          }
-                          prefix="$"
-                          className="w-28 py-1!"
-                        />
-                      ) : (
-                        <div className="flex flex-col items-end">
-                          <span className="font-extrabold text-sm text-ink">
-                            ${fmtNum(m.value, 2)}
+                      <div className="flex flex-col items-end">
+                        <span className="font-extrabold text-sm text-ink">
+                          ${fmtNum(m.value, 2)}
+                        </span>
+                        {val > 0 && curPrice > 0 && (
+                          <span
+                            className={`text-[10px] font-bold ${
+                              val >= curPrice ? 'text-emerald-400' : 'text-rose-400'
+                            }`}
+                          >
+                            {val >= curPrice ? '+' : ''}
+                            {fmtPct(val / curPrice - 1, 2)}
                           </span>
-                          {val > 0 && curPrice > 0 && (
-                            <span
-                              className={`text-[10px] font-bold ${
-                                val >= curPrice ? 'text-emerald-400' : 'text-rose-400'
-                              }`}
-                            >
-                              {val >= curPrice ? '+' : ''}
-                              {fmtPct(val / curPrice - 1, 2)}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </td>
 
                     {/* Comparison Bar vs Market Price */}
