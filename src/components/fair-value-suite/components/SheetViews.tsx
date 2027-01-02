@@ -26,6 +26,12 @@ import GoogleFinanceChart from '../../GoogleFinanceChart';
 import MetricTooltipLabel from '../../MetricTooltipLabel';
 import { lookupStatisticTooltip } from '../../../data/statisticsTooltips';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import { StockAnalysisData } from '../../../types/stockAnalysis';
+import {
+  OverviewMetricChartModals,
+  OverviewStatementMetricKey,
+  OverviewValuationMetricKey,
+} from './OverviewMetricChartModals';
 import {
   Dcf10State,
   EvEbitdaState,
@@ -66,50 +72,9 @@ import { fmtCompact, fmtNum, fmtPct } from '../utils/format';
 // ============================================================================
 // 1. OVERVIEW VIEW (1:1 Stocks Overview 2-Col Key Stats + GoogleFinanceChart)
 // ============================================================================
-interface OverviewAnalysisSnapshot {
-  currency?: string;
-  overview?: {
-    currentPrice?: number;
-    dailyChangePct?: number;
-    marketCap?: number;
-    marketCapGrowth?: number | null;
-    revenueGrowth?: number | null;
-    netIncomeGrowth?: number | null;
-    epsGrowth?: number | null;
-    sharesOut?: number | null;
-    peRatio?: number | null;
-    forwardPE?: number | null;
-    dividendYield?: number | null;
-    dividendAmount?: number | null;
-    exDividendDate?: string | null;
-    volume?: number | null;
-    open?: number | null;
-    previousClose?: number | null;
-    dayLow?: number | null;
-    dayHigh?: number | null;
-    week52Low?: number | null;
-    week52High?: number | null;
-    beta?: number | null;
-    analystsRecommendation?: string | null;
-    priceTarget?: number | null;
-    nextEarningsDate?: string | null;
-  };
-  financials?: {
-    revenue?: number | null;
-    netIncome?: number | null;
-  };
-  metrics?: {
-    epsTrailing?: number | null;
-  };
-  forecast?: {
-    recommendationKey?: string | null;
-    targetMean?: number | null;
-  };
-}
-
 const overviewAnalysisCache = new Map<
   string,
-  { data: OverviewAnalysisSnapshot; ts: number }
+  { data: StockAnalysisData; ts: number }
 >();
 
 function formatOverviewCurrencyLarge(
@@ -150,13 +115,17 @@ export const OverviewView: React.FC<{
   >('idle');
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
   const [analysisData, setAnalysisData] =
-    useState<OverviewAnalysisSnapshot | null>(() => {
+    useState<StockAnalysisData | null>(() => {
       const sym = state.symbol.trim().toUpperCase();
       if (!sym) return null;
       const hit = overviewAnalysisCache.get(sym);
       return hit && Date.now() - hit.ts < 300_000 ? hit.data : null;
     });
   const [analysisLoading, setAnalysisLoading] = useState<boolean>(false);
+  const [valuationModalKey, setValuationModalKey] =
+    useState<OverviewValuationMetricKey | null>(null);
+  const [statementModalKey, setStatementModalKey] =
+    useState<OverviewStatementMetricKey | null>(null);
 
   const lastFetchedRef = useRef<string>(state.symbol.trim().toUpperCase());
   const userEditedTickerRef = useRef<boolean>(false);
@@ -187,7 +156,7 @@ export const OverviewView: React.FC<{
       cache: 'no-store',
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((json: OverviewAnalysisSnapshot | null) => {
+      .then((json: StockAnalysisData | null) => {
         if (!json) return;
         overviewAnalysisCache.set(sym, { data: json, ts: Date.now() });
         setAnalysisData(json);
@@ -373,6 +342,24 @@ export const OverviewView: React.FC<{
     );
   };
 
+  const openValuationModal = (metricKey: OverviewValuationMetricKey) => {
+    if (!cleanSym) return;
+    setStatementModalKey(null);
+    setValuationModalKey(metricKey);
+    if (!analysisData && !analysisLoading) {
+      fetchAnalysisDetails(cleanSym, false);
+    }
+  };
+
+  const openStatementModal = (metricKey: OverviewStatementMetricKey) => {
+    if (!cleanSym) return;
+    setValuationModalKey(null);
+    setStatementModalKey(metricKey);
+    if (!analysisData && !analysisLoading) {
+      fetchAnalysisDetails(cleanSym, false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Compact Executive Ticker & Live Price Header */}
@@ -550,11 +537,11 @@ export const OverviewView: React.FC<{
           {/* Sub-column 1 */}
           <div className="divide-y divide-border/60 sm:border-r sm:border-border/60 sm:pr-4">
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openValuationModal('market_cap')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори детайлна графика Market Cap в Stocks Deep Analysis',
-                'Open Market Cap chart in Stocks Deep Analysis'
+                'Кликни за интерактивна графика Market Cap (Valuation Charts)',
+                'Click for interactive Market Cap chart (Valuation Charts)'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -580,11 +567,11 @@ export const OverviewView: React.FC<{
             </div>
 
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openStatementModal('revenue')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори историческа графика на приходите (Revenue)',
-                'Open historical Revenue chart'
+                'Кликни за историческа графика на приходите (Revenue)',
+                'Click for historical Revenue chart'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -612,11 +599,11 @@ export const OverviewView: React.FC<{
             </div>
 
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openStatementModal('net_income')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори историческа графика на нетната печалба (Net Income)',
-                'Open historical Net Income chart'
+                'Кликни за историческа графика на нетната печалба (Net Income)',
+                'Click for historical Net Income chart'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -644,11 +631,11 @@ export const OverviewView: React.FC<{
             </div>
 
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openStatementModal('eps_diluted')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори историческа графика на EPS (Diluted)',
-                'Open historical EPS (Diluted) chart'
+                'Кликни за историческа графика на EPS (Diluted)',
+                'Click for historical EPS (Diluted) chart'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -674,11 +661,11 @@ export const OverviewView: React.FC<{
             </div>
 
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openStatementModal('shares_diluted')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори историческа графика на броя акции (Shares Out)',
-                'Open historical Shares Out chart'
+                'Кликни за историческа графика на броя акции (Shares Out)',
+                'Click for historical Shares Out chart'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -695,11 +682,11 @@ export const OverviewView: React.FC<{
             </div>
 
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openValuationModal('pe')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори интерактивна графика P/E Ratio',
-                'Open interactive P/E Ratio chart'
+                'Кликни за интерактивна графика P/E Ratio (Valuation Charts)',
+                'Click for interactive P/E Ratio chart (Valuation Charts)'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -716,11 +703,11 @@ export const OverviewView: React.FC<{
             </div>
 
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openValuationModal('pe_forward')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори интерактивна графика Forward P/E',
-                'Open interactive Forward P/E chart'
+                'Кликни за интерактивна графика Forward P/E (Valuation Charts)',
+                'Click for interactive Forward P/E chart (Valuation Charts)'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -737,11 +724,11 @@ export const OverviewView: React.FC<{
             </div>
 
             <div
-              onClick={openInStocksAnalysis}
+              onClick={() => openValuationModal('dividend_yield')}
               className="group py-2 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between hover:bg-indigo-500/8 transition-colors cursor-pointer"
               title={tx(
-                'Отвори детайли за дивидентите',
-                'Open dividend details'
+                'Кликни за интерактивна графика Dividend Yield (Valuation Charts)',
+                'Click for interactive Dividend Yield chart (Valuation Charts)'
               )}
             >
               <span className="text-ink-faint group-hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5">
@@ -1117,6 +1104,26 @@ export const OverviewView: React.FC<{
           />
         </div>
       </div>
+
+      {/* 1:1 Interactive Chart Modals matching Stocks -> Overview */}
+      <OverviewMetricChartModals
+        ticker={cleanSym}
+        companyName={state.companyName}
+        currentPrice={activeStockPrice}
+        marketCapAbs={marketCapAbs}
+        sharesAbs={sharesAbs}
+        currencyCode={currencyCode}
+        currencySymbol={currencySymbol}
+        analysisData={analysisData}
+        analysisLoading={analysisLoading}
+        valuationMetricKey={valuationModalKey}
+        statementMetricKey={statementModalKey}
+        onClose={() => {
+          setValuationModalKey(null);
+          setStatementModalKey(null);
+        }}
+        onOpenInStocks={openInStocksAnalysis}
+      />
     </div>
   );
 };
