@@ -53,7 +53,7 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
 
     try {
       const result = parseBrokerCsv(text);
-      if (result.summary.totalPositions === 0 && result.summary.totalTransactions === 0) {
+      if (result.summary.totalPositions === 0 && result.summary.totalTransactions === 0 && result.summary.totalDividends === 0) {
         setErrorMessage(tx('Не бяха открити валидни позиции или трансакции. Моля, проверете дали файлът е правилен CSV отчет.', 'No valid positions or transactions found. Please verify that the file is a valid CSV export.'));
         setParsedData(null);
         return;
@@ -68,6 +68,7 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith('.csv') && !file.name.toLowerCase().endsWith('.txt')) {
@@ -104,6 +105,15 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
     }
   };
 
+  const handleResetAndClose = () => {
+    setParsedData(null);
+    setErrorMessage('');
+    setFileName('');
+    setPastedText('');
+    setSelectedBrokerHelp(null);
+    onClose();
+  };
+
   const handleConfirmImport = () => {
     if (!parsedData) return;
 
@@ -115,7 +125,7 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
       baseCurrency: parsedData.baseCurrency,
       mode: importMode
     });
-    onClose();
+    handleResetAndClose();
   };
 
   return (
@@ -143,7 +153,7 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
             </div>
           </div>
           <button 
-            onClick={onClose}
+            onClick={handleResetAndClose}
             className="w-8 h-8 rounded-xl bg-card border border-border/80 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-card-hover transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -154,12 +164,39 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
         <div className="px-5 py-3 bg-bg/20 border-b border-border/40 flex items-center justify-between gap-2 overflow-x-auto text-[11px] font-bold no-scrollbar">
           <span className="text-ink-faint uppercase text-[10px] tracking-wider shrink-0">{tx('Поддържани платформи:', 'Supported platforms:')}</span>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="px-2 py-1 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20">Interactive Brokers</span>
+            <button
+              type="button"
+              onClick={() => setSelectedBrokerHelp(prev => prev === 'ibkr' ? null : 'ibkr')}
+              className={`px-2 py-1 rounded-lg border cursor-pointer transition-all inline-flex items-center gap-1 ${
+                selectedBrokerHelp === 'ibkr'
+                  ? 'bg-red-500/20 text-red-300 border-red-500/50'
+                  : 'bg-red-500/10 hover:bg-red-500/15 text-red-400 border-red-500/20'
+              }`}
+              title={tx('Кликни за инструкция как да изтеглиш CSV от Interactive Brokers', 'Click for step-by-step IBKR CSV export guide')}
+            >
+              <span>Interactive Brokers</span>
+              <HelpCircle className="w-3 h-3" />
+            </button>
             <span className="px-2 py-1 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">Trading 212</span>
             <span className="px-2 py-1 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20">Revolut</span>
             <span className="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Excel / Google Sheets CSV</span>
           </div>
         </div>
+
+        {/* IBKR Export Quick Guide */}
+        {selectedBrokerHelp === 'ibkr' && (
+          <div className="mx-5 mt-3 p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-ink-muted space-y-1.5">
+            <div className="font-extrabold text-indigo-400 flex items-center justify-between">
+              <span>{tx('Как да изтеглиш CSV от Interactive Brokers (3 стъпки):', 'How to export CSV from Interactive Brokers (3 steps):')}</span>
+              <button type="button" onClick={() => setSelectedBrokerHelp(null)} className="text-[11px] text-ink-faint hover:text-ink cursor-pointer">✕</button>
+            </div>
+            <ol className="list-decimal list-inside space-y-1 text-[11px]">
+              <li>{tx('Влез в IBKR Client Portal → Performance & Reports → Statements.', 'Log in to IBKR Client Portal → Performance & Reports → Statements.')}</li>
+              <li>{tx('Избери Activity Statement (Default) → избери период (напр. Year to Date или Custom Date Range).', 'Open Activity Statement (Default) → select Period (e.g. Year to Date or Custom Date Range).')}</li>
+              <li>{tx('Натисни CSV (Download) и плъзни файла тук — разпознаваме Open Positions, Trades, Dividends, Cash и европейските борси (.DE, .AS, .L).', 'Click CSV (Download) and drop the file here — we auto-import Open Positions, Trades, Dividends, Cash, and EU exchanges (.DE, .AS, .L).')}</li>
+            </ol>
+          </div>
+        )}
 
         {/* Modal Body */}
         <div className="p-5 flex-1 overflow-y-auto space-y-4 custom-mini-scroll">
@@ -264,7 +301,7 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
               </div>
 
               {/* Badges Metrics */}
-              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+              <div className={`grid ${parsedData.cashBalance !== undefined ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-2 text-center text-xs`}>
                 <div className="p-2 rounded-xl bg-bg border border-border/50">
                   <span className="text-ink-faint block text-[10px] uppercase font-bold">{tx('Позиции', 'Positions')}</span>
                   <span className="text-base font-black text-ink font-mono">{parsedData.summary.totalPositions}</span>
@@ -277,6 +314,14 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
                   <span className="text-ink-faint block text-[10px] uppercase font-bold">{tx('Дивиденти', 'Dividends')}</span>
                   <span className="text-base font-black text-amber-400 font-mono">{parsedData.summary.totalDividends}</span>
                 </div>
+                {parsedData.cashBalance !== undefined && (
+                  <div className="p-2 rounded-xl bg-bg border border-border/50">
+                    <span className="text-ink-faint block text-[10px] uppercase font-bold">{tx('Кеш', 'Cash')} ({parsedData.baseCurrency || 'EUR'})</span>
+                    <span className="text-base font-black text-emerald-400 font-mono">
+                      {(parsedData.baseCurrency === 'USD' ? '$' : '€')}{parsedData.cashBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Sample Tickers Preview */}
@@ -334,7 +379,7 @@ export default function BrokerImportModal({ isOpen, onClose, onImport }: Props) 
         <div className="p-4 border-t border-border/80 flex items-center justify-between bg-bg/40">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleResetAndClose}
             className="px-4 py-2 rounded-xl text-xs font-extrabold text-ink-muted hover:text-ink border border-border hover:bg-card-hover transition-all cursor-pointer"
           >
             {tx('Отказ', 'Cancel')}

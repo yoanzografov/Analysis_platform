@@ -280,8 +280,27 @@ export default function PortfolioTracker({
         }
       });
       newPos = Array.from(existingMap.values());
-      newTx = [...data.transactions, ...history];
-      newDivs = [...data.dividends, ...divRecords];
+      const existingTxKeys = new Set(
+        history.map(t => `${t.date}|${t.ticker.toUpperCase()}|${t.type}|${t.shares}|${t.buyPrice}|${t.sellPrice ?? ''}`)
+      );
+      const uniqueNewTx = data.transactions.filter(t => {
+        const key = `${t.date}|${t.ticker.toUpperCase()}|${t.type}|${t.shares}|${t.buyPrice}|${t.sellPrice ?? ''}`;
+        if (existingTxKeys.has(key)) return false;
+        existingTxKeys.add(key);
+        return true;
+      });
+      newTx = [...uniqueNewTx, ...history];
+
+      const existingDivKeys = new Set(
+        divRecords.map(d => `${d.date}|${d.ticker.toUpperCase()}|${d.amount}`)
+      );
+      const uniqueNewDivs = data.dividends.filter(d => {
+        const key = `${d.date}|${d.ticker.toUpperCase()}|${d.amount}`;
+        if (existingDivKeys.has(key)) return false;
+        existingDivKeys.add(key);
+        return true;
+      });
+      newDivs = [...uniqueNewDivs, ...divRecords];
     }
 
     if (onSetAllPositions) onSetAllPositions(newPos);
@@ -291,7 +310,7 @@ export default function PortfolioTracker({
       onUpdateCash(data.cashBalance);
       setCashInput(data.cashBalance.toString());
     }
-    if (data.baseCurrency && onSetBaseCurrency) {
+    if (data.baseCurrency) {
       handleSetBaseCurrency(data.baseCurrency);
     }
 

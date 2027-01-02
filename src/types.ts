@@ -81,6 +81,7 @@ export interface PortfolioTransaction {
   shares: number;
   buyPrice: number;
   currency?: 'USD' | 'EUR' | 'GBP';
+  fee?: number;
   sellPrice?: number;
   pnlVal?: number;
   pnlPct?: number;
