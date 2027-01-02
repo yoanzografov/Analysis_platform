@@ -297,12 +297,16 @@ function parseIbkrActivityStatement(lines: string[]): ParsedBrokerData {
   }
 
   const instrumentMap = new Map<string, InstrumentMeta>();
+  const realizedBySymbolInBase = new Map<string, number>();
   let baseCurrency: 'EUR' | 'USD' = 'EUR';
   let baseSummaryCash: number | undefined;
   let cashBalanceEUR: number | undefined;
   let cashBalanceUSD: number | undefined;
+  let dividendsTotalNative: number | undefined;
+  let dividendsTotalInBase: number | undefined;
 
-  // PASS 1: Extract Account Information (Base Currency) & Financial Instrument Information (Company Name + Exchange)
+  // PASS 1: Extract Account Information (Base Currency), Financial Instrument Information (Company Name + Exchange),
+  // Realized & Unrealized Performance Summary (exact base-currency Realized P/L), and Dividends Base Currency Total
   {
     let currentSection = '';
     let sectionHeaders: string[] = [];
@@ -341,6 +345,34 @@ function parseIbkrActivityStatement(lines: string[]): ParsedBrokerData {
           const s = part.trim();
           if (s) instrumentMap.set(s, meta);
         });
+        continue;
+      }
+
+      if (cells[1] === 'Data' && currentSection === 'Realized & Unrealized Performance Summary') {
+        const rowData = cells.slice(2);
+        const row: Record<string, string> = {};
+        sectionHeaders.forEach((h, idx) => { row[h] = rowData[idx] || ''; });
+        const assetCat = row['asset category'] || '';
+        const rawSym = (row['symbol'] || '').trim().toUpperCase();
+        if (!rawSym || !isEquityAssetCategory(assetCat)) continue;
+        const realizedTotal = cleanNum(row['realized total']);
+        if (realizedTotal !== 0) {
+          realizedBySymbolInBase.set(rawSym, (realizedBySymbolInBase.get(rawSym) || 0) + realizedTotal);
+        }
+        continue;
+      }
+
+      if (cells[1] === 'Data' && currentSection === 'Dividends') {
+        const currCol = (cells[2] || '').trim().toLowerCase();
+        const amt = cleanNum(cells[cells.length - 1]);
+        if (currCol === 'total' && amt > 0) {
+          dividendsTotalNative = amt;
+        } else if (
+          (currCol === 'total in eur' && baseCurrency === 'EUR') ||
+          (currCol === 'total in usd' && baseCurrency === 'USD')
+        ) {
+          if (amt > 0) dividendsTotalInBase = amt;
+        }
       }
     }
   }
@@ -420,6 +452,7 @@ function parseIbkrActivityStatement(lines: string[]): ParsedBrokerData {
             companyName,
             shares: parseFloat(qty.toFixed(6)),
             buyPrice: parseFloat(costPrice.toFixed(4)),
+            closePrice: closePrice > 0 ? parseFloat(closePrice.toFixed(4)) : undefined,
             currency,
             buyDate: new Date().toISOString().split('T')[0],
             notes: meta?.listingExch ? `Interactive Brokers (${meta.listingExch})` : 'Interactive Brokers',
@@ -501,6 +534,8 @@ function parseIbkrActivityStatement(lines: string[]): ParsedBrokerData {
 
       const meta = instrumentMap.get(rawTicker);
       const rawCurr = (row['currency'] || 'USD').trim().toUpperCase();
+      const divCurrency: 'USD' | 'EUR' | 'GBP' =
+        rawCurr === 'EUR' ? 'EUR' : rawCurr === 'GBP' ? 'GBP' : 'USD';
       const ticker = normalizeTicker(rawTicker, meta?.listingExch, rawCurr);
 
       dividends.push({
@@ -508,6 +543,7 @@ function parseIbkrActivityStatement(lines: string[]): ParsedBrokerData {
         date: parseDateIso(dateRaw),
         ticker,
         amount: parseFloat(amount.toFixed(2)),
+        currency: divCurrency,
       });
       continue;
     }
@@ -533,6 +569,57 @@ function parseIbkrActivityStatement(lines: string[]): ParsedBrokerData {
   const transactions = (orderTrades.length > 0 ? orderTrades : rawTradesFallback).sort((a, b) =>
     b.date.localeCompare(a.date)
   );
+
+  // Attach exact IBKR base-currency Realized P/L (historical trade-date FX) from Realized & Unrealized Performance Summary
+  if (realizedBySymbolInBase.size > 0) {
+    const normalizedRealizedBase = new Map<string, number>();
+    realizedBySymbolInBase.forEach((val, rawSym) => {
+      const meta = instrumentMap.get(rawSym);
+      const norm = normalizeTicker(rawSym, meta?.listingExch);
+      normalizedRealizedBase.set(norm, (normalizedRealizedBase.get(norm) || 0) + val);
+    });
+
+    const sellsByTicker = new Map<string, PortfolioTransaction[]>();
+    transactions.forEach(t => {
+      if (t.type === 'Продажба' && t.pnlVal !== undefined) {
+        const list = sellsByTicker.get(t.ticker) || [];
+        list.push(t);
+        sellsByTicker.set(t.ticker, list);
+      }
+    });
+
+    sellsByTicker.forEach((sells, ticker) => {
+      const exactBaseTotal = normalizedRealizedBase.get(ticker);
+      if (exactBaseTotal === undefined) return;
+      if (sells.length === 1) {
+        sells[0].pnlInBase = parseFloat(exactBaseTotal.toFixed(4));
+        sells[0].baseCurrency = baseCurrency;
+      } else {
+        const nativeSum = sells.reduce((acc, s) => acc + (s.pnlVal || 0), 0);
+        if (Math.abs(nativeSum) > 0.0001) {
+          const ratio = exactBaseTotal / nativeSum;
+          sells.forEach(s => {
+            s.pnlInBase = parseFloat(((s.pnlVal || 0) * ratio).toFixed(4));
+            s.baseCurrency = baseCurrency;
+          });
+        }
+      }
+    });
+  }
+
+  // Attach exact IBKR base-currency Dividend equivalent (historical pay-date FX) from "Dividends,Data,Total in EUR/USD"
+  if (dividends.length > 0 && dividendsTotalInBase !== undefined && dividendsTotalInBase > 0) {
+    const parsedDivNativeSum = dividends.reduce((acc, d) => acc + d.amount, 0);
+    const denom = dividendsTotalNative && dividendsTotalNative > 0 ? dividendsTotalNative : parsedDivNativeSum;
+    if (denom > 0) {
+      const ratio = dividendsTotalInBase / denom;
+      dividends.forEach(d => {
+        d.amountInBase = parseFloat((d.amount * ratio).toFixed(4));
+        d.baseCurrency = baseCurrency;
+      });
+    }
+  }
+
   dividends.sort((a, b) => b.date.localeCompare(a.date));
 
   let effectiveCash: number | undefined;

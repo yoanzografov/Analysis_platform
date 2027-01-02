@@ -3688,7 +3688,12 @@ export default function App() {
         onAddPosition={handleAddPosition}
         onUpdatePosition={handleUpdatePosition}
         onDeletePosition={handleDeletePosition}
-        onSetAllPositions={(newPositions) => setPositions(newPositions)}
+        onSetAllPositions={(newPositions) => {
+          setPositions(newPositions);
+          setTimeout(() => {
+            fetchRealStockPricesDirect(stocksRef.current, newPositions);
+          }, 50);
+        }}
         onSetTransactions={(newTxList) => setTransactions(newTxList)}
         onSetDividends={(newDivList) => setDividends(newDivList)}
         onUpdateCash={(newCash) => setCashBalance(newCash)}

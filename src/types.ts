@@ -63,6 +63,7 @@ export interface PortfolioPosition {
   companyName?: string;
   shares: number;
   buyPrice: number;
+  closePrice?: number;
   currency?: 'USD' | 'EUR' | 'GBP';
   fee?: number;
   buyDate?: string;
@@ -84,6 +85,8 @@ export interface PortfolioTransaction {
   fee?: number;
   sellPrice?: number;
   pnlVal?: number;
+  pnlInBase?: number;
+  baseCurrency?: 'EUR' | 'USD';
   pnlPct?: number;
 }
 
@@ -91,6 +94,9 @@ export interface PortfolioDividendRecord {
   id: string;
   ticker: string;
   amount: number;
+  currency?: 'USD' | 'EUR' | 'GBP';
+  amountInBase?: number;
+  baseCurrency?: 'EUR' | 'USD';
   date: string;
 }
 

@@ -964,30 +964,58 @@ export default function PortfolioTracker({
   // Portfolio Dashboard Calculations in Base Currency
   let totalCostBasis = 0;
   let totalCurrentValue = 0;
-  let totalDivEarned = divRecords.reduce((acc, r) => acc + convertToBase(r.amount || 0, (r as any).currency || 'USD'), 0);
+  const getDivValueInBase = (r: PortfolioDividendRecord) =>
+    r.amountInBase !== undefined && r.baseCurrency === baseCurrency
+      ? r.amountInBase
+      : convertToBase(r.amount || 0, r.currency || 'USD');
+  const getTxPnlInBase = (h: PortfolioTransaction) =>
+    h.pnlInBase !== undefined && h.baseCurrency === baseCurrency
+      ? h.pnlInBase
+      : convertToBase(h.pnlVal || 0, h.currency || 'USD');
+
+  let totalDivEarned = divRecords.reduce((acc, r) => acc + getDivValueInBase(r), 0);
 
   const enrichedHoldings = activeHoldings.map(pos => {
     const cleanTicker = pos.ticker.trim().toUpperCase();
     const baseTicker = cleanTicker.split('.')[0].split(':')[1] || cleanTicker.split('.')[0];
-    const matching = stocks.find(s => {
-      const sClean = s.ticker.trim().toUpperCase();
-      const sBase = sClean.split('.')[0].split(':')[1] || sClean.split('.')[0];
-      return sClean === cleanTicker || sBase === baseTicker;
-    });
+    const hasExchangeSuffix = cleanTicker.includes('.') && !['BRK.B', 'BRK.A', 'BF.B', 'BF.A', 'HEI.A'].includes(cleanTicker);
+    const isEurTicker = cleanTicker.endsWith('.DE') || cleanTicker.endsWith('.PA') || cleanTicker.endsWith('.AS') || cleanTicker.includes('ETR:') || cleanTicker.includes('EPA:') || cleanTicker.includes('AMS:') || ['SXR8', 'VWCE', 'QDVE', 'IS3N', 'EUNL', '4GLD', 'MEUD', 'JGPI', 'VHYL', 'XNAS', 'STMPA', 'VU'].includes(cleanTicker);
 
     const altDotTicker = cleanTicker.includes('-') ? cleanTicker.replace('-', '.') : cleanTicker.replace('.', '-');
-    const quote = portfolioPrices[cleanTicker] || portfolioPrices[altDotTicker] || portfolioPrices[baseTicker];
+    const exactQuote = portfolioPrices[cleanTicker] || portfolioPrices[altDotTicker];
+    const fallbackQuote = !hasExchangeSuffix ? portfolioPrices[baseTicker] : undefined;
+    const rawQuote = exactQuote || fallbackQuote;
 
-    // Native price from exchange
-    const curPrice = (matching?.currentPrice && matching.currentPrice > 0) 
-      ? matching.currentPrice 
-      : (quote?.currentPrice && quote.currentPrice > 0)
+    const inferredPosCurr: 'USD' | 'EUR' | 'GBP' =
+      pos.currency ||
+      (rawQuote?.currency === 'EUR' || rawQuote?.currency === 'USD' || rawQuote?.currency === 'GBP' ? rawQuote.currency : undefined) ||
+      (isEurTicker ? 'EUR' : (cleanTicker.endsWith('.L') ? 'GBP' : 'USD'));
+
+    // Reject quote if its currency conflicts with the position's known currency
+    const quote = rawQuote && (!rawQuote.currency || rawQuote.currency === inferredPosCurr) ? rawQuote : undefined;
+
+    const matching = stocks.find(s => {
+      const sClean = s.ticker.trim().toUpperCase();
+      if (sClean === cleanTicker || sClean === altDotTicker) return true;
+      const sBase = sClean.split('.')[0].split(':')[1] || sClean.split('.')[0];
+      if (sBase !== baseTicker) return false;
+      // Only allow base-ticker match when currencies don't conflict
+      const sCurr = (s.currency || '').trim().toUpperCase();
+      if (sCurr && sCurr !== inferredPosCurr) return false;
+      return true;
+    });
+
+    // Prefer fresh live exchange quote from portfolioPrices, then matching stock table quote, then broker closePrice, then buyPrice
+    const curPrice =
+      (quote?.currentPrice && quote.currentPrice > 0)
         ? quote.currentPrice
-        : ((matching?.priceOfCalc && matching.priceOfCalc > 0) ? matching.priceOfCalc : pos.buyPrice);
+        : (matching?.currentPrice && matching.currentPrice > 0)
+          ? matching.currentPrice
+          : (pos.closePrice && pos.closePrice > 0)
+            ? pos.closePrice
+            : ((matching?.priceOfCalc && matching.priceOfCalc > 0) ? matching.priceOfCalc : pos.buyPrice);
 
-    const isEurTicker = cleanTicker.endsWith('.DE') || cleanTicker.endsWith('.PA') || cleanTicker.endsWith('.AS') || cleanTicker.includes('ETR:') || cleanTicker.includes('EPA:') || cleanTicker.includes('AMS:') || ['SXR8', 'VWCE', 'QDVE', 'IS3N', 'EUNL', '4GLD', 'MEUD', 'JGPI', 'VHYL', 'XNAS', 'STMPA', 'VU'].includes(cleanTicker);
-    const quoteCurr = (quote?.currency === 'EUR' || quote?.currency === 'USD' || quote?.currency === 'GBP') ? quote.currency : undefined;
-    const posCurrency: 'USD' | 'EUR' | 'GBP' = pos.currency || quoteCurr || (isEurTicker ? 'EUR' : (cleanTicker.endsWith('.L') ? 'GBP' : 'USD'));
+    const posCurrency: 'USD' | 'EUR' | 'GBP' = inferredPosCurr;
     const posSymbol = posCurrency === 'EUR' ? '€' : (posCurrency === 'GBP' ? '£' : '$');
 
     // Native position accounting (matches broker statements)
@@ -1061,8 +1089,8 @@ export default function PortfolioTracker({
   });
 
   // Additional metric calculations in Portfolio Base Currency
-  const realizedPnLSum = filteredHistory.reduce((acc, h) => acc + convertToBase(h.pnlVal || 0, h.currency || 'USD'), 0);
-  const totalDividendsSum = divRecords.reduce((acc, r) => acc + convertToBase(r.amount || 0, (r as any).currency || 'USD'), 0);
+  const realizedPnLSum = filteredHistory.reduce((acc, h) => acc + getTxPnlInBase(h), 0);
+  const totalDividendsSum = divRecords.reduce((acc, r) => acc + getDivValueInBase(r), 0);
   const unrealizedProfitCount = enrichedHoldings.filter(h => h.pnlVal >= 0).length;
   const unrealizedLossCount = enrichedHoldings.filter(h => h.pnlVal < 0).length;
   const realizedProfitCount = filteredHistory.filter(h => (h.pnlVal || 0) > 0).length;
@@ -1941,7 +1969,7 @@ export default function PortfolioTracker({
               className="px-3.5 py-2 rounded-xl text-xs font-black bg-transparent hover:bg-card-hover border border-border text-indigo-400 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs h-9 shrink-0"
             >
               <History className="w-4 h-4 text-indigo-400" />
-              <span>{tx('{tr("История на транзакциите", "Transaction History")}', 'Transactions')} ({filteredHistory.length})</span>
+              <span>{tx('История на транзакциите', 'Transactions')} ({filteredHistory.length})</span>
             </button>
 
             {/* 4. Получени дивиденти */}
@@ -2363,11 +2391,11 @@ export default function PortfolioTracker({
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono font-bold text-ink">{tx.shares}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-ink">${tx.buyPrice.toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-black text-ink">${(tx.shares * tx.buyPrice).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-ink">{(tx.currency === 'EUR' ? '€' : tx.currency === 'GBP' ? '£' : '$')}{(tx.type === 'Продажба' && tx.sellPrice !== undefined ? tx.sellPrice : tx.buyPrice).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-black text-ink">{(tx.currency === 'EUR' ? '€' : tx.currency === 'GBP' ? '£' : '$')}{(tx.shares * (tx.type === 'Продажба' && tx.sellPrice !== undefined ? tx.sellPrice : tx.buyPrice)).toFixed(2)}</td>
                       <td className="py-2.5 px-3 text-right font-mono font-black">
                         <span className={tx.pnlVal !== undefined ? (tx.pnlVal >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-ink-faint'}>
-                          {tx.pnlVal !== undefined ? `${tx.pnlVal >= 0 ? '+' : ''}$${tx.pnlVal.toFixed(2)}` : '—'}
+                          {tx.pnlVal !== undefined ? `${tx.pnlVal >= 0 ? '+' : '-'}${tx.currency === 'EUR' ? '€' : tx.currency === 'GBP' ? '£' : '$'}${Math.abs(tx.pnlVal).toFixed(2)}` : '—'}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center">
@@ -3098,7 +3126,7 @@ export default function PortfolioTracker({
               </h3>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                  {tr("Общо:", "Total:")} ${totalDivEarned.toFixed(2)}
+                  {tr("Общо:", "Total:")} {baseSymbol}{totalDivEarned.toFixed(2)}
                 </span>
                 <button 
                   onClick={() => setIsDividendsModalOpen(false)}
@@ -3243,7 +3271,9 @@ export default function PortfolioTracker({
                       <span className="text-[10px] text-ink-faint font-mono shrink-0">{formatDateDDMMYYYY(rec.date)}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono font-extrabold text-emerald-400">+${rec.amount.toFixed(2)}</span>
+                      <span className="font-mono font-extrabold text-emerald-400">
+                        +{rec.currency === 'EUR' ? '€' : rec.currency === 'GBP' ? '£' : '$'}{rec.amount.toFixed(2)}
+                      </span>
                       <button 
                         onClick={() => handleDeleteDividendRecord(rec.id)}
                         className="text-ink-faint hover:text-red-400 transition-colors cursor-pointer"
